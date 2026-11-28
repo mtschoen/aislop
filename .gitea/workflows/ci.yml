@@ -85,48 +85,14 @@ permissions:
   contents: read
 
 jobs:
-  # Gitea commit-status writes are authorized through the Code unit. A
-  # job-level contents:write grant keeps that permission away from every
-  # other CI job while allowing this job to post pr-crew/coverage.
-  coverage:
-    name: Coverage
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Detect toolchain baked into the runner image
-        id: baked
-        shell: bash
-        run: bash ci/baked-toolchain.sh node
-
-      - uses: actions/setup-node@v6
-        if: steps.baked.outputs.node != 'true'
-        with:
-          # 22.23.3 exactly: Node 22 is a named fleet alternate for this repo
-          # only (upstream rejected single-version CI), and the fleet image
-          # toolcache carries 22.23.3 so setup-node resolves it offline.
-          node-version: 22.23.3
-          package-manager-cache: false
-
-      - name: Install dependencies
-        run: pnpm install --prefer-offline --frozen-lockfile
-
-      - name: Measure coverage
-        run: pnpm test:coverage --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
-
-      - name: Post coverage status
-        if: ${{ always() }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 ci/post-coverage-status.py --cobertura "coverage/cobertura-coverage.xml"
-
   test-ubuntu:
     name: Build & test (ubuntu-latest, node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Gitea authorizes commit-status writes through the Code unit. Permissions
+    # apply to the whole matrix; only the Node 22 leg posts the status.
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -135,6 +101,8 @@ jobs:
       NODE_OPTIONS: "--disable-warning=UNDICI-EHPA"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
@@ -151,7 +119,18 @@ jobs:
         run: pnpm build
 
       - name: Test
+        if: matrix.node-version != '22.23.3'
         run: pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
+
+      - name: Measure coverage
+        if: matrix.node-version == '22.23.3'
+        run: pnpm test:coverage --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
+
+      - name: Post coverage status
+        if: ${{ always() && matrix.node-version == '22.23.3' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 ci/post-coverage-status.py --cobertura "coverage/cobertura-coverage.xml"
 
   test-windows:
     name: Build & test (windows-latest, host node)

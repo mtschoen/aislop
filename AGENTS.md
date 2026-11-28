@@ -93,9 +93,10 @@ neither tool is installed, and a provisioning failure does not undo the restore.
 - **CI:** Node 22 + 24, typecheck + build + test + self-scan.
 - **Fork verification backstop:** `.gitea/workflows/ci.yml` runs Ubuntu Node
   22/24, Windows host-Node, coverage status, quality gate, and C# lint on pushes
-  to `schoen/main`, `feat/**`, `fix/**`. Coverage posts `pr-crew/coverage` for
-  the default-branch gate. Check it green before pushing branches to GitHub to
-  save cloud minutes and PR churn.
+  to `schoen/main`, `feat/**`, `fix/**`. The Ubuntu Node 22 leg runs the suite
+  with coverage and posts `pr-crew/coverage` for the default-branch gate.
+  Check it green before pushing branches to GitHub to save cloud minutes and
+  PR churn.
 
 ## Cross-platform and writing rules
 

@@ -58,7 +58,7 @@ const captureStatusPost = async (
 describe("Gitea coverage status", () => {
 	it("uses the persistent pnpm volume without competing archive restores (issue 188)", () => {
 		const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8"));
-		for (const jobName of ["coverage", "test-ubuntu", "quality-gate", "dotnet-lint"]) {
+		for (const jobName of ["test-ubuntu", "quality-gate", "dotnet-lint"]) {
 			const steps = workflow.jobs[jobName].steps;
 			const setupSteps = steps.filter((step: { uses?: string }) =>
 				step.uses?.startsWith("actions/setup-node@"),
@@ -76,28 +76,34 @@ describe("Gitea coverage status", () => {
 		expect(workflow.jobs["test-ubuntu"].strategy.matrix["node-version"]).toEqual(["22.23.3", 24]);
 	});
 
-	it("measures source coverage and always posts the pr-crew status", async () => {
+	it("runs coverage and always posts its status only on the Node 22 leg", () => {
 		const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8"));
-		const coverageJob = workflow.jobs.coverage;
-
-		expect(coverageJob.permissions).toEqual({ contents: "write" });
-		expect(coverageJob.steps).toContainEqual(
-			expect.objectContaining({
+		expect(workflow.jobs).not.toHaveProperty("coverage");
+		const ubuntuJob = workflow.jobs["test-ubuntu"];
+		expect(workflow.permissions).toEqual({ contents: "read" });
+		expect(ubuntuJob.permissions).toEqual({ contents: "write" });
+		expect(ubuntuJob.steps.slice(-3)).toEqual([
+			{
+				name: "Test",
+				if: "matrix.node-version != '22.23.3'",
+				run: "pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}",
+			},
+			{
 				name: "Measure coverage",
-				// The step must go through the test:coverage script so vitest.config.ts's
-				// coverage reporters apply; extra vitest flags after it are allowed.
-				run: expect.stringMatching(/^pnpm test:coverage(\s|$)/),
-			}),
-		);
-		expect(coverageJob.steps).toContainEqual(
-			expect.objectContaining({
+				if: "matrix.node-version == '22.23.3'",
+				run: "pnpm test:coverage --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}",
+			},
+			{
 				name: "Post coverage status",
-				if: "${{ always() }}",
+				if: "${{ always() && matrix.node-version == '22.23.3' }}",
 				env: { GITHUB_TOKEN: "${{ github.token }}" },
 				run: 'python3 ci/post-coverage-status.py --cobertura "coverage/cobertura-coverage.xml"',
-			}),
-		);
+			},
+		]);
+	});
 
+	it("provisions quality gate tools using the repository pins", async () => {
+		const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8"));
 		const qualityGateJob = workflow.jobs["quality-gate"];
 		const toolProvisionStep = qualityGateJob.steps.find(
 			(step: { name?: string }) =>
