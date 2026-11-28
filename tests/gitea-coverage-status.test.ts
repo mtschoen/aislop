@@ -82,16 +82,16 @@ describe("Gitea coverage status", () => {
 		const ubuntuJob = workflow.jobs["test-ubuntu"];
 		expect(workflow.permissions).toEqual({ contents: "read" });
 		expect(ubuntuJob.permissions).toEqual({ contents: "write" });
-		expect(ubuntuJob.steps.slice(-3)).toEqual([
+		expect(ubuntuJob.steps.slice(-5, -2)).toEqual([
 			{
 				name: "Test",
 				if: "matrix.node-version != '22.23.3'",
-				run: "pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}",
+				run: "pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }} ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}",
 			},
 			{
 				name: "Measure coverage",
 				if: "matrix.node-version == '22.23.3'",
-				run: "pnpm test:coverage --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}",
+				run: "pnpm test:coverage --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }} ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}",
 			},
 			{
 				name: "Post coverage status",
@@ -99,6 +99,48 @@ describe("Gitea coverage status", () => {
 				env: { GITHUB_TOKEN: "${{ github.token }}" },
 				run: 'python3 ci/post-coverage-status.py --cobertura "coverage/cobertura-coverage.xml"',
 			},
+		]);
+	});
+
+	it("uploads timing reports for both Ubuntu matrix legs on default-branch pushes", () => {
+		const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8"));
+		const steps = workflow.jobs["test-ubuntu"].steps;
+		expect(steps).toContainEqual(
+			expect.objectContaining({
+				id: "timing_fetch",
+				if: "github.event_name == 'push' && github.ref == 'refs/heads/schoen/main'",
+				"continue-on-error": true,
+				env: { REPORTER_SHA: "${{ vars.TIMING_REPORT_SHA }}" },
+			}),
+		);
+		expect(steps).toContainEqual(
+			expect.objectContaining({
+				id: "timing_start",
+				if: "steps.timing_fetch.outcome == 'success'",
+				"continue-on-error": true,
+			}),
+		);
+		expect(steps.slice(-2)).toEqual([
+			expect.objectContaining({
+				id: "timing_report",
+				if: "always() && steps.timing_start.outcome == 'success'",
+				"continue-on-error": true,
+				env: expect.objectContaining({
+					JOB_CONTEXT:
+						"${{ github.workflow }} / Build & test (ubuntu-latest, node ${{ matrix.node-version }}) (${{ github.event_name }})",
+				}),
+				run: expect.stringContaining("--artifact-dir TestResults --junit-glob 'junit-vitest.xml'"),
+			}),
+			expect.objectContaining({
+				if: "always() && steps.timing_report.outcome == 'success'",
+				"continue-on-error": true,
+				uses: "ChristopherHX/gitea-upload-artifact@81f940d004763f986ba3582c007fd842dd5cb0d7",
+				with: {
+					name: "ci-timings-test-ubuntu-${{ matrix.node-version }}",
+					path: "${{ steps.timing_fetch.outputs.directory }}/ci-timings.json",
+					"retention-days": 7,
+				},
+			}),
 		]);
 	});
 
