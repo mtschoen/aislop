@@ -155,6 +155,9 @@ jobs:
 
   test-windows:
     name: Build & test (windows-latest, host node)
+    # Set the repository Actions variable WINDOWS_CI to "off" while no Windows
+    # runner is online: the job then reports Skipped instead of queueing forever.
+    if: vars.WINDOWS_CI != 'off'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -233,13 +236,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Require both legs to pass
+        env:
+          WINDOWS_CI: ${{ vars.WINDOWS_CI }}
         run: |
-          if [ "${{ needs.test-ubuntu.result }}" != "success" ] || [ "${{ needs.test-windows.result }}" != "success" ]; then
-            echo "test-ubuntu: ${{ needs.test-ubuntu.result }}"
-            echo "test-windows: ${{ needs.test-windows.result }}"
+          # With WINDOWS_CI=off the Windows leg is skipped by design, not passed; any other skip is a failure.
+          echo "test-ubuntu: ${{ needs.test-ubuntu.result }}"
+          echo "test-windows: ${{ needs.test-windows.result }}"
+          windows_result="${{ needs.test-windows.result }}"
+          if [ "$WINDOWS_CI" = "off" ] && [ "$windows_result" = "skipped" ]; then
+            windows_result=success
+          fi
+          if [ "${{ needs.test-ubuntu.result }}" != "success" ] || [ "$windows_result" != "success" ]; then
             exit 1
           fi
-          echo "All Build & test legs passed."
+          echo "Build & test gate satisfied."
 
   quality-gate:
     name: Quality gate

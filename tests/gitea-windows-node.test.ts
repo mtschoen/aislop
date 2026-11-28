@@ -10,6 +10,7 @@ interface WorkflowStep {
 	shell?: string;
 	run: string;
 	if?: string;
+	env?: Record<string, string>;
 	"continue-on-error"?: boolean;
 }
 
@@ -17,11 +18,18 @@ const packageManifest = JSON.parse(fs.readFileSync("package.json", "utf8")) as {
 	engines: { node: string };
 };
 const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8")) as {
-	jobs: { "test-windows": { steps: WorkflowStep[] } };
+	jobs: {
+		"test-windows": { if?: string; steps: WorkflowStep[] };
+		check: { if?: string; needs?: string[]; steps: WorkflowStep[] };
+	};
 };
-const windowsSteps = workflow.jobs["test-windows"].steps;
+const windowsJob = workflow.jobs["test-windows"];
+const windowsSteps = windowsJob.steps;
 const guardStep = windowsSteps.find((step) => step.name?.startsWith("Verify host Node"));
 if (!guardStep) throw new Error("Windows host Node verification step is missing");
+const checkJob = workflow.jobs.check;
+const checkStep = checkJob.steps.find((step) => step.name === "Require both legs to pass");
+if (!checkStep) throw new Error("Aggregate Build & test gate step is missing");
 
 const powershellExecutable = process.env.PWSH_PATH ?? "pwsh";
 const powershellProbe = spawnSync(powershellExecutable, [
@@ -165,4 +173,123 @@ describe("Gitea Windows host Node supported-range guard", () => {
 		expect(result.error).toBeUndefined();
 		expect(result.status, result.stdout + result.stderr).not.toBe(0);
 	});
+
+	it.skipIf(process.platform === "win32")(
+		"wires WINDOWS_CI and enforces the aggregate Build & test gate policy while preserving original leg results",
+		() => {
+			expect(windowsJob.if).toBe("vars.WINDOWS_CI != 'off'");
+			expect(checkJob.needs).toEqual(["test-ubuntu", "test-windows"]);
+			expect(checkJob.if).toBe("${{ always() }}");
+			expect(checkStep.env).toEqual({ WINDOWS_CI: "${{ vars.WINDOWS_CI }}" });
+
+			const directory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-build-test-gate-"));
+			try {
+				const cases = [
+					{
+						id: "normal-success",
+						windowsCi: "",
+						ubuntu: "success",
+						windows: "success",
+						expectedStatus: 0,
+						expectedLog: "Build & test gate satisfied.",
+					},
+					{
+						id: "configured-skip",
+						windowsCi: "off",
+						ubuntu: "success",
+						windows: "skipped",
+						expectedStatus: 0,
+						expectedLog: "Build & test gate satisfied.",
+					},
+					{
+						id: "unconfigured-skip-unset",
+						windowsCi: "",
+						ubuntu: "success",
+						windows: "skipped",
+						expectedStatus: 1,
+						expectedLog: "",
+					},
+					{
+						id: "unconfigured-skip-on",
+						windowsCi: "on",
+						ubuntu: "success",
+						windows: "skipped",
+						expectedStatus: 1,
+						expectedLog: "",
+					},
+					{
+						id: "linux-failure-with-configured-skip",
+						windowsCi: "off",
+						ubuntu: "failure",
+						windows: "skipped",
+						expectedStatus: 1,
+						expectedLog: "",
+					},
+					{
+						id: "windows-failure-with-off",
+						windowsCi: "off",
+						ubuntu: "success",
+						windows: "failure",
+						expectedStatus: 1,
+						expectedLog: "",
+					},
+					{
+						id: "windows-cancelled-with-off",
+						windowsCi: "off",
+						ubuntu: "success",
+						windows: "cancelled",
+						expectedStatus: 1,
+						expectedLog: "",
+					},
+				];
+				const stepBody = checkStep.run
+					.replaceAll("${{ needs.test-ubuntu.result }}", "$UBUNTU_RESULT")
+					.replaceAll("${{ needs.test-windows.result }}", "$WINDOWS_RESULT");
+				const harness = [
+					"run_gate() {",
+					'  WINDOWS_CI="$1" UBUNTU_RESULT="$2" WINDOWS_RESULT="$3" /bin/bash --noprofile --norc -e -c "$GATE_SCRIPT"',
+					"}",
+					...cases.map(
+						(entry) =>
+							`out="$(run_gate '${entry.windowsCi}' '${entry.ubuntu}' '${entry.windows}' 2>&1)" && status=0 || status=$?; printf '===CASE:${entry.id}:%s===\\n%s\\n===END===\\n' "$status" "$out"`,
+					),
+				].join("\n");
+
+				const result = spawnSync("/bin/bash", ["--noprofile", "--norc", "-c", harness], {
+					cwd: directory,
+					encoding: "utf8",
+					env: {
+						PATH: "/usr/bin:/bin",
+						HOME: directory,
+						TMPDIR: directory,
+						XDG_CONFIG_HOME: path.join(directory, "config"),
+						XDG_CACHE_HOME: path.join(directory, "cache"),
+						GATE_SCRIPT: stepBody,
+					},
+				});
+
+				expect(result.error).toBeUndefined();
+				expect(result.status, result.stdout + result.stderr).toBe(0);
+				for (const entry of cases) {
+					const pattern = new RegExp(
+						`===CASE:${entry.id}:(\\d+)===\\n([\\s\\S]*?)\\n===END===`,
+					);
+					const match = pattern.exec(result.stdout);
+					expect(match, `missing case output for ${entry.id}`).not.toBeNull();
+					const [, statusText, output] = match as RegExpExecArray;
+					expect(Number(statusText), `${entry.id}:\n${output}`).toBe(entry.expectedStatus);
+					expect(output, entry.id).toContain(`test-ubuntu: ${entry.ubuntu}`);
+					expect(output, entry.id).toContain(`test-windows: ${entry.windows}`);
+					expect(output, entry.id).not.toContain("All Build & test legs passed.");
+					if (entry.expectedLog) {
+						expect(output, entry.id).toContain(entry.expectedLog);
+					} else {
+						expect(output, entry.id).not.toContain("Build & test gate satisfied.");
+					}
+				}
+			} finally {
+				fs.rmSync(directory, { recursive: true, force: true });
+			}
+		},
+	);
 });
