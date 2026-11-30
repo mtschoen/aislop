@@ -1,6 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { findConfigDir, loadConfig, RULES_FILE } from "../../config/index.js";
+import {
+	CONFIG_DIR,
+	CONFIG_FILE,
+	findConfigDir,
+	loadConfig,
+	RULES_FILE,
+} from "../../config/index.js";
 import { runEngines } from "../../engines/orchestrator.js";
 import type { Diagnostic, EngineContext, EngineName } from "../../engines/types.js";
 import { calculateScore } from "../../scoring/index.js";
@@ -48,8 +54,36 @@ const existingAbsolutePaths = (cwd: string, files: string[]): string[] => {
 	}
 };
 
+// The nearest directory at or above `start` that marks a project: a git checkout
+// (a ".git" directory or linked-worktree file) or an aislop project config. A bare
+// ".aislop" state folder without a config file (the user-level state under the home
+// directory) does not count.
+const findHookProjectRoot = (start: string): string | null => {
+	let current = path.resolve(start);
+	while (true) {
+		if (
+			fs.existsSync(path.join(current, ".git")) ||
+			fs.existsSync(path.join(current, CONFIG_DIR, CONFIG_FILE))
+		) {
+			return current;
+		}
+		const parent = path.dirname(current);
+		if (parent === current) return null;
+		current = parent;
+	}
+};
+
+// A hook scan enumerates the whole project under `cwd` before it narrows to the
+// edited files, and outside a git checkout that enumeration is a recursive disk walk.
+// So a file is only handed to the scan when it belongs to the same project as `cwd`:
+// a `cwd` in no project (for example the home directory) or an edited file in a
+// different, nested project yields no files, and the hook returns without scanning.
 export const resolveHookFiles = (cwd: string, files: string[]): string[] => {
-	return existingAbsolutePaths(cwd, files);
+	const projectRoot = findHookProjectRoot(cwd);
+	if (projectRoot === null) return [];
+	return existingAbsolutePaths(cwd, files).filter(
+		(filePath) => findHookProjectRoot(path.dirname(filePath)) === projectRoot,
+	);
 };
 
 export const runScopedScan = async (

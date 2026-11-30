@@ -75,6 +75,7 @@ describe("runScopedScan", () => {
 
 	it("preserves valid relative and absolute files inside the hook cwd", () => {
 		const root = makeTempProject();
+		fs.mkdirSync(path.join(root, ".git"));
 		const relativePath = path.join("src", "inside.ts");
 		const absolutePath = path.join(root, relativePath);
 		fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
@@ -82,6 +83,42 @@ describe("runScopedScan", () => {
 
 		expect(resolveHookFiles(root, [relativePath])).toEqual([absolutePath]);
 		expect(resolveHookFiles(root, [absolutePath])).toEqual([absolutePath]);
+	});
+
+	it("hands no files to the scan when the hook cwd is in no project", () => {
+		const home = makeTempProject();
+		fs.mkdirSync(path.join(home, ".aislop", "hook-state"), { recursive: true });
+		const nestedRepo = path.join(home, "notes");
+		fs.mkdirSync(path.join(nestedRepo, ".git"), { recursive: true });
+		const nestedFile = path.join(nestedRepo, "note.md");
+		const looseFile = path.join(home, "AGENTS.md");
+		fs.writeFileSync(nestedFile, "note\n");
+		fs.writeFileSync(looseFile, "agents\n");
+
+		expect(resolveHookFiles(home, [nestedFile, looseFile])).toEqual([]);
+	});
+
+	it("drops an edited file that belongs to a different project than the hook cwd", () => {
+		const root = makeTempProject();
+		fs.mkdirSync(path.join(root, ".git"));
+		const nestedRepo = path.join(root, "vendor", "other");
+		fs.mkdirSync(path.join(nestedRepo, ".git"), { recursive: true });
+		const nestedFile = path.join(nestedRepo, "other.ts");
+		const ownFile = path.join(root, "own.ts");
+		fs.writeFileSync(nestedFile, "export const other = 1;\n");
+		fs.writeFileSync(ownFile, "export const own = 1;\n");
+
+		expect(resolveHookFiles(root, [nestedFile, ownFile])).toEqual([ownFile]);
+	});
+
+	it("treats an aislop project config as a project marker", () => {
+		const root = makeTempProject();
+		fs.mkdirSync(path.join(root, ".aislop"));
+		fs.writeFileSync(path.join(root, ".aislop", "config.yml"), "version: 1\n");
+		const file = path.join(root, "a.ts");
+		fs.writeFileSync(file, "export const a = 1;\n");
+
+		expect(resolveHookFiles(root, [file])).toEqual([file]);
 	});
 
 	it("spawns nothing but git while collecting scan evidence", async () => {

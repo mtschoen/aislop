@@ -92,6 +92,7 @@ describe("runPiHook (integration)", () => {
 
 	beforeEach(() => {
 		cwd = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-pi-"));
+		fs.mkdirSync(path.join(cwd, ".git"));
 	});
 
 	afterEach(() => {
