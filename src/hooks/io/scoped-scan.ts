@@ -73,6 +73,16 @@ const findHookProjectRoot = (start: string): string | null => {
 	}
 };
 
+// True when `cwd` is in a project and, if a file path is given, that file belongs to the
+// same project. Hooks that would otherwise enumerate the project (a recursive disk walk
+// outside a git checkout) use this to return early for a project-less cwd.
+export const isHookTargetInCwdProject = (cwd: string, filePath?: string): boolean => {
+	const projectRoot = findHookProjectRoot(cwd);
+	if (projectRoot === null) return false;
+	if (!filePath) return true;
+	return findHookProjectRoot(path.dirname(path.resolve(cwd, filePath))) === projectRoot;
+};
+
 // A hook scan enumerates the whole project under `cwd` before it narrows to the
 // edited files, and outside a git checkout that enumeration is a recursive disk walk.
 // So a file is only handed to the scan when it belongs to the same project as `cwd`:

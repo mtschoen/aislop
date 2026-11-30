@@ -2,7 +2,7 @@ import path from "node:path";
 import { buildHookScanCompletedProps, track } from "../../telemetry/index.js";
 import { buildFeedback } from "../feedback.js";
 import { acquireHookLock } from "../io/scan-lock.js";
-import { resolveHookFiles, runScopedScan } from "../io/scoped-scan.js";
+import { isHookTargetInCwdProject, resolveHookFiles, runScopedScan } from "../io/scoped-scan.js";
 import { appendSessionFiles, captureBaseline, readBaseline } from "../quality-gate/baseline.js";
 import { evaluateStopGate } from "./runtime.js";
 
@@ -147,6 +147,10 @@ export const runClaudeFileChangedHook = async (
 	const raw = await getStdin();
 	const input = parseClaudeFileChangedStdin(raw);
 	const cwd = input.cwd && path.isAbsolute(input.cwd) ? input.cwd : process.cwd();
+
+	// Capturing a baseline enumerates the whole project under cwd; with no project (for
+	// example a home directory) that is a recursive disk walk, so skip it entirely.
+	if (!isHookTargetInCwdProject(cwd, input.file_path)) return 0;
 
 	const release = acquireHookLock(cwd);
 	if (!release) return 0;
