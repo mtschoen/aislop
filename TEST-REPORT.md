@@ -1,30 +1,30 @@
 # aislop - Test Report
 
-`2026-12-01T04:03:39-08:00`
+`2026-12-01T04:34:16-08:00`
 
 | Field | Value |
 |-------|-------|
 | **Status** | PASS |
 | **Mode** | best-effort |
-| **Tests** | 4252 total (4174 passed, 0 failed, 78 skipped), Windows Node 22.19.0 |
-| **Git** | fada1aa (pr-crew/direct-issue-29514-1333f38b working tree) |
-| **Coverage** | 16956/19836 lines (85.48%), 2880 uncovered; 0 exclusion annotations |
-| **Lint** | aislop: 95 findings (0 errors, 12 warnings, 83 info), inherited baseline; TypeScript: 0 errors |
+| **Tests** | 4252 total (4229 passed, 0 failed, 23 skipped), Linux Node 26.13.1 |
+| **Git** | d56340c (pr-crew/direct-issue-29570-c43a4172 working tree) |
+| **Coverage** | 17033/19836 lines (85.86%), 2803 uncovered; 0 exclusion annotations |
+| **Lint** | aislop: 95 findings (0 errors, 6 warnings, 89 info), inherited baseline; TypeScript: 0 errors |
 
 ## Coverage
 
 | Measure | Covered | Total | Percent |
 |---------|---------|-------|---------|
-| Statements | 19147 | 23058 | 83.03% |
-| Branches | 11416 | 15336 | 74.43% |
-| Functions | 3008 | 3544 | 84.87% |
-| Lines | 16956 | 19836 | 85.48% |
+| Statements | 19237 | 23058 | 83.42% |
+| Branches | 11487 | 15336 | 74.90% |
+| Functions | 3024 | 3544 | 85.32% |
+| Lines | 17033 | 19836 | 85.86% |
 
 ## Lint
 
 | Tool | Findings | Errors | Warnings | Info |
 |------|----------|--------|----------|------|
-| aislop full scan | 95 | 0 | 12 | 83 |
+| aislop full scan | 95 | 0 | 6 | 89 |
 | Biome (changed source and test files) | 0 | 0 | 0 | 0 |
 | TypeScript | 0 | 0 | 0 | 0 |
 
@@ -38,7 +38,8 @@ pnpm test
 pnpm test:coverage --testTimeout=90000
 pnpm typecheck
 pnpm scan
-pnpm vitest run tests/knip-scope.test.ts
-pnpm exec biome check src/utils/source-file-policy.ts src/utils/discovery-classifiers.ts tests/knip-scope.test.ts
+pnpm vitest run tests/gitea-coverage-status.test.ts
+pnpm exec biome check tests/gitea-coverage-status.test.ts
+node dist/cli.js ci .
 git diff --check
 ```
