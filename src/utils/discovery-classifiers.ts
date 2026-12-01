@@ -52,6 +52,8 @@ const JAVA_SIGNALS = ["pom.xml", "build.gradle", "build.gradle.kts"];
 const EXTENSION_LANGUAGES: Record<string, Language> = {
 	".ts": "typescript",
 	".tsx": "typescript",
+	".mts": "typescript",
+	".cts": "typescript",
 	".js": "javascript",
 	".jsx": "javascript",
 	".mjs": "javascript",

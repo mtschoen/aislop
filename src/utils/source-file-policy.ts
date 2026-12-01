@@ -5,6 +5,8 @@ import { isGeneratedArtifactFile } from "./generated-files.js";
 const SOURCE_EXTENSIONS = new Set([
 	".ts",
 	".tsx",
+	".mts",
+	".cts",
 	".js",
 	".jsx",
 	".mjs",

@@ -1,8 +1,38 @@
+import { detectSourceLanguages } from "../../utils/discover.js";
+import { toProjectPath } from "../../utils/source-file-policy.js";
 import type { Diagnostic, Engine, EngineContext, EngineFailure, EngineResult } from "../types.js";
 import { checkComplexity } from "./complexity.js";
 import { detectDuplicateBlocks } from "./duplicate-block.js";
 import { runKnip } from "./knip.js";
 import { detectRepeatedChainedCalls } from "./repeated-chained-call.js";
+
+const hasJavaScriptOrTypeScript = (languages: readonly string[]): boolean =>
+	languages.includes("typescript") || languages.includes("javascript");
+
+const isJavaScriptManifest = (relativePath: string): boolean =>
+	relativePath === "package.json" || relativePath.endsWith("/package.json");
+
+const selectKnipPromise = (context: EngineContext): Promise<Diagnostic[]> | null => {
+	if (context.config.allowProjectLocalTools === false) return null;
+	if (context.dependencyAuditScope !== "files") {
+		return hasJavaScriptOrTypeScript(context.languages) ? runKnip(context.rootDirectory) : null;
+	}
+	const selectedPaths = new Set(
+		[
+			...(context.files ?? []),
+			...(context.testFiles ?? []),
+			...(context.dependencyAuditFiles ?? []),
+		].map((filePath) => toProjectPath(context.rootDirectory, filePath)),
+	);
+	const normalizedPaths = [...selectedPaths];
+	const hasEligibleSelection =
+		hasJavaScriptOrTypeScript(detectSourceLanguages(normalizedPaths)) ||
+		normalizedPaths.some(isJavaScriptManifest);
+	if (!hasEligibleSelection) return null;
+	return runKnip(context.rootDirectory).then((knipDiagnostics) =>
+		knipDiagnostics.filter((diagnostic) => selectedPaths.has(diagnostic.filePath)),
+	);
+};
 
 export const codeQualityEngine: Engine = {
 	name: "code-quality",
@@ -13,13 +43,10 @@ export const codeQualityEngine: Engine = {
 		const promises: Promise<Diagnostic[]>[] = [];
 		const checkNames: string[] = [];
 
-		const canRunProjectLocalTools = context.config.allowProjectLocalTools !== false;
-		if (
-			canRunProjectLocalTools &&
-			(context.languages.includes("typescript") || context.languages.includes("javascript"))
-		) {
+		const knipPromise = selectKnipPromise(context);
+		if (knipPromise) {
 			checkNames.push("knip");
-			promises.push(runKnip(context.rootDirectory));
+			promises.push(knipPromise);
 		}
 
 		checkNames.push("complexity", "repeated-chained-call", "duplicate-block");
