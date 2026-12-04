@@ -67,6 +67,49 @@ const PUBLIC_HELP_COMMANDS: string[][] = [
 	["version", "--help"],
 	["commands", "--help"],
 ];
+
+const CORE_HELP_EXPECTATIONS: Readonly<Record<string, readonly string[]>> = {
+	"aislop scan --help": [
+		"Score a project and print findings",
+		"--changes",
+		"--staged",
+		"--base <ref>",
+		"--include <patterns>",
+		"--exclude <patterns>",
+	],
+	"aislop fix --help": [
+		"Auto-fix findings or hand off to a coding agent",
+		"--safe",
+		"--dry-run",
+		"--changes",
+		"--staged",
+		"--base <ref>",
+		"--claude",
+		"--codex",
+		"--opencode",
+		"--crush",
+	],
+	"aislop ci --help": [
+		"Run the quality gate for CI",
+		"--changes",
+		"--staged",
+		"--base <ref>",
+		"--human",
+		"--sarif",
+	],
+	"aislop init --help": ["Create aislop config and optional CI workflow", "--strict"],
+	"aislop rules --help": ["Explain rules, severity, and fix mode", "--search"],
+	"aislop badge --help": [
+		"Print score badge URL and README markdown",
+		"--owner <owner>",
+		"--repo <repo>",
+		"--json",
+	],
+	"aislop trend --help": ["Show local score history", "--limit <n>"],
+	"aislop trends --help": ["Show local score history", "--limit <n>"],
+	"aislop update --help": ["Check npm for the latest aislop version", "upgrade"],
+};
+
 describe("cli ergonomics", () => {
 	it("uses the installed command in top-level help and keeps npx for one-off latest runs", () => {
 		const result = runCli(["--help"]);
@@ -110,9 +153,7 @@ describe("cli ergonomics", () => {
 		try {
 			const missing = runCli(["fix", missingPath]);
 			expect(missing.status).toBe(1);
-			expect(`${missing.stdout}${missing.stderr}`).toContain(
-				`Path does not exist: ${missingPath}`,
-			);
+			expect(`${missing.stdout}${missing.stderr}`).toContain(`Path does not exist: ${missingPath}`);
 		} finally {
 			rmSync(tempRoot, { recursive: true, force: true });
 		}
@@ -202,13 +243,17 @@ describe("cli ergonomics", () => {
 	});
 
 	it.for(
-		PUBLIC_HELP_COMMANDS.map((commandArguments) => ({
-			commandArguments,
-			commandLabel: `aislop ${commandArguments.join(" ")}`,
-		})),
+		PUBLIC_HELP_COMMANDS.map((commandArguments) => {
+			const commandLabel = `aislop ${commandArguments.join(" ")}`;
+			return {
+				commandArguments,
+				commandLabel,
+				expectedSubstrings: CORE_HELP_EXPECTATIONS[commandLabel] ?? [],
+			};
+		}),
 	)(
 		"$commandLabel renders help without argument-routing errors",
-		({ commandArguments, commandLabel }) => {
+		({ commandArguments, commandLabel, expectedSubstrings }) => {
 			const result = runCli(commandArguments);
 			expect(result.status, commandLabel).toBe(0);
 			if (commandArguments.length === 1 && commandArguments[0] === "--help") {
@@ -216,76 +261,13 @@ describe("cli ergonomics", () => {
 			} else {
 				expect(result.stdout, commandLabel).toContain("Usage:");
 			}
+			for (const expectedSubstring of expectedSubstrings) {
+				expect(result.stdout, commandLabel).toContain(expectedSubstring);
+			}
 			expect(result.stderr, commandLabel).not.toContain("too many arguments");
 			expect(result.stderr, commandLabel).not.toContain("unknown command");
 		},
 	);
-
-	it("keeps existing core command help complete and aligned with registered flags", () => {
-		const scan = runCli(["scan", "--help"]);
-		const fix = runCli(["fix", "--help"]);
-		const ci = runCli(["ci", "--help"]);
-		const init = runCli(["init", "--help"]);
-		const rules = runCli(["rules", "--help"]);
-		const badge = runCli(["badge", "--help"]);
-		const trend = runCli(["trend", "--help"]);
-		const trends = runCli(["trends", "--help"]);
-		const update = runCli(["update", "--help"]);
-
-		expect(scan.status).toBe(0);
-		expect(scan.stdout).toContain("Score a project and print findings");
-		expect(scan.stdout).toContain("--changes");
-		expect(scan.stdout).toContain("--staged");
-		expect(scan.stdout).toContain("--base <ref>");
-		expect(scan.stdout).toContain("--include <patterns>");
-		expect(scan.stdout).toContain("--exclude <patterns>");
-
-		expect(fix.status).toBe(0);
-		expect(fix.stdout).toContain("Auto-fix findings or hand off to a coding agent");
-		expect(fix.stdout).toContain("--safe");
-		expect(fix.stdout).toContain("--dry-run");
-		expect(fix.stdout).toContain("--changes");
-		expect(fix.stdout).toContain("--staged");
-		expect(fix.stdout).toContain("--base <ref>");
-		expect(fix.stdout).toContain("--claude");
-		expect(fix.stdout).toContain("--codex");
-		expect(fix.stdout).toContain("--opencode");
-		expect(fix.stdout).toContain("--crush");
-
-		expect(ci.status).toBe(0);
-		expect(ci.stdout).toContain("Run the quality gate for CI");
-		expect(ci.stdout).toContain("--changes");
-		expect(ci.stdout).toContain("--staged");
-		expect(ci.stdout).toContain("--base <ref>");
-		expect(ci.stdout).toContain("--human");
-		expect(ci.stdout).toContain("--sarif");
-
-		expect(init.status).toBe(0);
-		expect(init.stdout).toContain("Create aislop config and optional CI workflow");
-		expect(init.stdout).toContain("--strict");
-
-		expect(rules.status).toBe(0);
-		expect(rules.stdout).toContain("Explain rules, severity, and fix mode");
-		expect(rules.stdout).toContain("--search");
-
-		expect(badge.status).toBe(0);
-		expect(badge.stdout).toContain("Print score badge URL and README markdown");
-		expect(badge.stdout).toContain("--owner <owner>");
-		expect(badge.stdout).toContain("--repo <repo>");
-		expect(badge.stdout).toContain("--json");
-
-		expect(trend.status).toBe(0);
-		expect(trend.stdout).toContain("Show local score history");
-		expect(trend.stdout).toContain("--limit <n>");
-
-		expect(trends.status).toBe(0);
-		expect(trends.stdout).toContain("Show local score history");
-		expect(trends.stdout).toContain("--limit <n>");
-
-		expect(update.status).toBe(0);
-		expect(update.stdout).toContain("Check npm for the latest aislop version");
-		expect(update.stdout).toContain("upgrade");
-	}, 60_000);
 
 	it("renders scan scope as an aligned display row", () => {
 		const result = runCli(["scan", "--changes"]);
