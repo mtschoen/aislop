@@ -111,7 +111,6 @@ jobs:
 
       - name: Fetch pinned timing reporter
         id: timing_fetch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/schoen/main'
         continue-on-error: true
         shell: bash
         env:
@@ -190,6 +189,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Fetch pinned timing reporter
+        id: timing_fetch
+        continue-on-error: true
+        shell: pwsh
+        env:
+          REPORTER_SHA: ${{ vars.TIMING_REPORT_SHA }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ($env:REPORTER_SHA -cnotmatch '^[0-9a-f]{40}$') {
+            throw "Invalid TIMING_REPORT_SHA"
+          }
+          $base = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { (Get-Location).Path }
+          $directory = Join-Path $base ("timings." + [System.Guid]::NewGuid().ToString("N"))
+          New-Item -ItemType Directory -Force -Path $directory | Out-Null
+          $reporterPath = Join-Path $directory "timing_report.py"
+          Invoke-WebRequest -TimeoutSec 30 -Uri "https://gitea.fleet.sticktoitive.net/schoen/schoen-lab/raw/commit/$($env:REPORTER_SHA)/ci/timing_report.py" -OutFile $reporterPath
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "directory=$directory"
+
+      - name: Stamp job start
+        id: timing_start
+        if: steps.timing_fetch.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          DIRECTORY: ${{ steps.timing_fetch.outputs.directory }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $reporterPath = Join-Path $env:DIRECTORY "timing_report.py"
+          $startStamp = Join-Path $env:DIRECTORY "start.json"
+          python $reporterPath --write-start-stamp $startStamp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Verify host Node satisfies the engines.node supported range
         shell: pwsh
         run: |
@@ -251,7 +282,34 @@ jobs:
 
       - name: Test
         shell: pwsh
-        run: pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
+        run: >-
+          pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
+          ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}
+
+      - name: Write test timings even if tests failed
+        id: timing_report
+        if: always() && steps.timing_start.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          DIRECTORY: ${{ steps.timing_fetch.outputs.directory }}
+          JOB_CONTEXT: ${{ github.workflow }} / Build & test (windows-latest, host node) (${{ github.event_name }})
+        run: |
+          $ErrorActionPreference = "Stop"
+          $reporterPath = Join-Path $env:DIRECTORY "timing_report.py"
+          $startStamp = Join-Path $env:DIRECTORY "start.json"
+          $outputPath = Join-Path $env:DIRECTORY "ci-timings.json"
+          python $reporterPath --artifact-dir TestResults --junit-glob junit-vitest.xml --job-name $env:JOB_CONTEXT --start-stamp $startStamp --output $outputPath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload test timings
+        if: always() && steps.timing_report.outcome == 'success'
+        continue-on-error: true
+        uses: ChristopherHX/gitea-upload-artifact@81f940d004763f986ba3582c007fd842dd5cb0d7
+        with:
+          name: ci-timings-test-windows
+          path: ${{ steps.timing_fetch.outputs.directory }}/ci-timings.json
+          retention-days: 7
 
   # Stable gate over both OS legs. always() + an explicit result check is
   # deliberate: a gate that merely skips when a leg fails would otherwise

@@ -102,25 +102,26 @@ describe("Gitea coverage status", () => {
 		]);
 	});
 
-	it("uploads timing reports for both Ubuntu matrix legs on default-branch pushes", () => {
+	it("uploads timing reports for Ubuntu and Windows legs on all events", () => {
 		const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8"));
-		const steps = workflow.jobs["test-ubuntu"].steps;
-		expect(steps).toContainEqual(
+		const ubuntuSteps = workflow.jobs["test-ubuntu"].steps;
+		const ubuntuFetch = ubuntuSteps.find((step: { id?: string }) => step.id === "timing_fetch");
+		expect(ubuntuFetch).toEqual(
 			expect.objectContaining({
 				id: "timing_fetch",
-				if: "github.event_name == 'push' && github.ref == 'refs/heads/schoen/main'",
 				"continue-on-error": true,
 				env: { REPORTER_SHA: "${{ vars.TIMING_REPORT_SHA }}" },
 			}),
 		);
-		expect(steps).toContainEqual(
+		expect(ubuntuFetch).not.toHaveProperty("if");
+		expect(ubuntuSteps).toContainEqual(
 			expect.objectContaining({
 				id: "timing_start",
 				if: "steps.timing_fetch.outcome == 'success'",
 				"continue-on-error": true,
 			}),
 		);
-		expect(steps.slice(-2)).toEqual([
+		expect(ubuntuSteps.slice(-2)).toEqual([
 			expect.objectContaining({
 				id: "timing_report",
 				if: "always() && steps.timing_start.outcome == 'success'",
@@ -137,6 +138,54 @@ describe("Gitea coverage status", () => {
 				uses: "ChristopherHX/gitea-upload-artifact@81f940d004763f986ba3582c007fd842dd5cb0d7",
 				with: {
 					name: "ci-timings-test-ubuntu-${{ matrix.node-version }}",
+					path: "${{ steps.timing_fetch.outputs.directory }}/ci-timings.json",
+					"retention-days": 7,
+				},
+			}),
+		]);
+
+		const windowsSteps = workflow.jobs["test-windows"].steps;
+		const windowsFetch = windowsSteps.find((step: { id?: string }) => step.id === "timing_fetch");
+		expect(windowsFetch).toEqual(
+			expect.objectContaining({
+				id: "timing_fetch",
+				"continue-on-error": true,
+				shell: "pwsh",
+				env: { REPORTER_SHA: "${{ vars.TIMING_REPORT_SHA }}" },
+			}),
+		);
+		expect(windowsFetch).not.toHaveProperty("if");
+		expect(windowsSteps).toContainEqual(
+			expect.objectContaining({
+				id: "timing_start",
+				if: "steps.timing_fetch.outcome == 'success'",
+				"continue-on-error": true,
+				shell: "pwsh",
+			}),
+		);
+		expect(windowsSteps.slice(-3)).toEqual([
+			{
+				name: "Test",
+				shell: "pwsh",
+				run: "pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }} ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}",
+			},
+			expect.objectContaining({
+				id: "timing_report",
+				if: "always() && steps.timing_start.outcome == 'success'",
+				"continue-on-error": true,
+				shell: "pwsh",
+				env: expect.objectContaining({
+					JOB_CONTEXT:
+						"${{ github.workflow }} / Build & test (windows-latest, host node) (${{ github.event_name }})",
+				}),
+				run: expect.stringContaining("--artifact-dir TestResults --junit-glob junit-vitest.xml"),
+			}),
+			expect.objectContaining({
+				if: "always() && steps.timing_report.outcome == 'success'",
+				"continue-on-error": true,
+				uses: "ChristopherHX/gitea-upload-artifact@81f940d004763f986ba3582c007fd842dd5cb0d7",
+				with: {
+					name: "ci-timings-test-windows",
 					path: "${{ steps.timing_fetch.outputs.directory }}/ci-timings.json",
 					"retention-days": 7,
 				},
