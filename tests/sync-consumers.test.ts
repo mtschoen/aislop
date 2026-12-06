@@ -3,15 +3,21 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it as baseIt, vi } from "vitest";
+import { afterAll, describe, expect, it as baseIt, vi } from "vitest";
 
 interface InheritedGitOverrides {
 	forRoot: (temporaryRoot: string) => NodeJS.ProcessEnv;
 }
 
-const it = baseIt.extend<{ inheritedGitOverrides: InheritedGitOverrides }>({
+const it = baseIt.extend<{
+	inheritedGitOverrides: InheritedGitOverrides;
+	seedRepositories: boolean;
+}>({
 	inheritedGitOverrides: { forRoot: () => ({}) },
+	seedRepositories: true,
 });
+
+const itWithoutRepositories = it.extend({ seedRepositories: false });
 
 const SCRIPT = path.resolve("scripts/sync_consumers.sh");
 const OLD_PIN = "a".repeat(40);
@@ -109,12 +115,21 @@ const git = (cwd: string, ...args: string[]): string => {
 	return result.stdout.trim();
 };
 
-const commitFile = (relativePath: string, content: string, message: string): void => {
-	const target = path.join(workDir, relativePath);
+const commitFileIn = (
+	repositoryDir: string,
+	relativePath: string,
+	content: string,
+	message: string,
+): void => {
+	const target = path.join(repositoryDir, relativePath);
 	fs.mkdirSync(path.dirname(target), { recursive: true });
 	fs.writeFileSync(target, content);
-	git(workDir, "add", "-A");
-	git(workDir, "commit", "-q", "-m", message);
+	git(repositoryDir, "add", "-A");
+	git(repositoryDir, "commit", "-q", "-m", message);
+};
+
+const commitFile = (relativePath: string, content: string, message: string): void => {
+	commitFileIn(workDir, relativePath, content, message);
 };
 
 const bareGit = (...args: string[]): string => git(bareDir, ...args);
@@ -280,7 +295,76 @@ const runSync = (options: RunSyncOptions = {}): SyncResult => {
 	return { status: result.status, output: `${result.stdout}${result.stderr}`, requests };
 };
 
-it.beforeEach(({ inheritedGitOverrides }) => {
+interface SeedFixture {
+	root: string;
+	bareDir: string;
+	workDir: string;
+	bareUrl: string;
+}
+
+let seedFixture: SeedFixture | undefined;
+
+const seedRepositoriesInto = (
+	targetRoot: string,
+	targetBareDir: string,
+	targetWorkDir: string,
+	targetTrapDir?: string,
+): void => {
+	if (targetTrapDir) {
+		fs.mkdirSync(targetTrapDir, { recursive: true });
+		git(targetTrapDir, "init", "-q", "--bare", "--initial-branch=main");
+	}
+	fs.mkdirSync(targetBareDir, { recursive: true });
+	git(targetBareDir, "init", "-q", "--bare", "--initial-branch=main");
+	git(targetRoot, "init", "-q", "--initial-branch=main", targetWorkDir);
+	git(targetWorkDir, "config", "user.name", "tester");
+	git(targetWorkDir, "config", "user.email", "tester@example.invalid");
+	git(targetWorkDir, "remote", "add", "origin", pathToFileURL(targetBareDir).href);
+	commitFileIn(targetWorkDir, ".aislop/fork-commit", `${OLD_PIN}\n`, "chore: initial pin");
+	git(targetWorkDir, "push", "-q", "origin", "main");
+};
+
+const ensureSeedFixture = (): SeedFixture => {
+	if (seedFixture) return seedFixture;
+	const seedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-sync-consumers-seed-"));
+	const seedBareDir = path.join(seedRoot, "remote", "consumer.git");
+	const seedWorkDir = path.join(seedRoot, "work");
+	const previousEmptyConfigurationPath = emptyConfigurationPath;
+	const seedEmptyConfigurationPath = path.join(seedRoot, "empty-git-config");
+	fs.writeFileSync(seedEmptyConfigurationPath, "");
+	emptyConfigurationPath = seedEmptyConfigurationPath;
+	try {
+		seedRepositoriesInto(seedRoot, seedBareDir, seedWorkDir);
+	} catch (error) {
+		fs.rmSync(seedRoot, { recursive: true, force: true });
+		throw error;
+	} finally {
+		emptyConfigurationPath = previousEmptyConfigurationPath;
+	}
+	seedFixture = {
+		root: seedRoot,
+		bareDir: seedBareDir,
+		workDir: seedWorkDir,
+		bareUrl: pathToFileURL(seedBareDir).href,
+	};
+	return seedFixture;
+};
+
+const copySeededRepositories = (targetBareDir: string, targetWorkDir: string): void => {
+	const seed = ensureSeedFixture();
+	fs.mkdirSync(path.dirname(targetBareDir), { recursive: true });
+	fs.cpSync(seed.bareDir, targetBareDir, { recursive: true });
+	fs.cpSync(seed.workDir, targetWorkDir, { recursive: true });
+	const workGitConfigPath = path.join(targetWorkDir, ".git", "config");
+	const originalConfig = fs.readFileSync(workGitConfigPath, "utf-8");
+	const updatedConfig = originalConfig.replaceAll(seed.bareUrl, pathToFileURL(targetBareDir).href);
+	if (updatedConfig === originalConfig) {
+		throw new Error(`Failed to rewrite origin URL in ${workGitConfigPath}`);
+	}
+	fs.writeFileSync(workGitConfigPath, updatedConfig);
+};
+
+it.beforeEach(({ inheritedGitOverrides, seedRepositories }) => {
 	root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-sync-consumers-"));
 	bareDir = path.join(root, "remote", "consumer.git");
 	workDir = path.join(root, "work");
@@ -288,19 +372,16 @@ it.beforeEach(({ inheritedGitOverrides }) => {
 	requestLog = path.join(root, "requests.log");
 	emptyConfigurationPath = path.join(root, "empty-git-config");
 	fs.writeFileSync(emptyConfigurationPath, "");
-	for (const [name, value] of Object.entries(inheritedGitOverrides.forRoot(root))) {
+	const overrides = inheritedGitOverrides.forRoot(root);
+	for (const [name, value] of Object.entries(overrides)) {
 		if (value !== undefined) vi.stubEnv(name, value);
 	}
-	fs.mkdirSync(trapDir, { recursive: true });
-	git(trapDir, "init", "-q", "--bare", "--initial-branch=main");
-	fs.mkdirSync(bareDir, { recursive: true });
-	git(bareDir, "init", "-q", "--bare", "--initial-branch=main");
-	git(root, "init", "-q", "--initial-branch=main", workDir);
-	git(workDir, "config", "user.name", "tester");
-	git(workDir, "config", "user.email", "tester@example.invalid");
-	git(workDir, "remote", "add", "origin", pathToFileURL(bareDir).href);
-	commitFile(".aislop/fork-commit", `${OLD_PIN}\n`, "chore: initial pin");
-	git(workDir, "push", "-q", "origin", "main");
+	if (!seedRepositories) return;
+	if (Object.keys(overrides).length > 0) {
+		seedRepositoriesInto(root, bareDir, workDir, trapDir);
+	} else {
+		copySeededRepositories(bareDir, workDir);
+	}
 });
 
 it.afterEach(() => {
@@ -308,12 +389,18 @@ it.afterEach(() => {
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
+afterAll(() => {
+	if (!seedFixture) return;
+	fs.rmSync(seedFixture.root, { recursive: true, force: true });
+	seedFixture = undefined;
+});
+
 const pushBranch = (): void => {
 	git(workDir, "push", "-q", "--force", "origin", `HEAD:refs/heads/${BRANCH}`);
 };
 
 describe("sync_consumers.sh inherited Git configuration (issue 180)", () => {
-	it("filters override names regardless of casing", () => {
+	itWithoutRepositories("filters override names regardless of casing", () => {
 		vi.stubEnv("git_config_parameters", "inherited");
 		vi.stubEnv("Git_Dir", "inherited");
 

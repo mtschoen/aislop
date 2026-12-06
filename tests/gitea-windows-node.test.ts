@@ -19,14 +19,18 @@ const packageManifest = JSON.parse(fs.readFileSync("package.json", "utf8")) as {
 };
 const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8")) as {
 	jobs: {
+		"test-ubuntu": { steps: WorkflowStep[] };
 		"test-windows": { if?: string; steps: WorkflowStep[] };
 		check: { if?: string; needs?: string[]; steps: WorkflowStep[] };
 	};
 };
+const ubuntuSteps = workflow.jobs["test-ubuntu"].steps;
 const windowsJob = workflow.jobs["test-windows"];
 const windowsSteps = windowsJob.steps;
 const guardStep = windowsSteps.find((step) => step.name?.startsWith("Verify host Node"));
 if (!guardStep) throw new Error("Windows host Node verification step is missing");
+const windowsTestStep = windowsSteps.find((step) => step.name === "Test");
+if (!windowsTestStep) throw new Error("Windows Test step is missing");
 const checkJob = workflow.jobs.check;
 const checkStep = checkJob.steps.find((step) => step.name === "Require both legs to pass");
 if (!checkStep) throw new Error("Aggregate Build & test gate step is missing");
@@ -116,6 +120,19 @@ describe("Gitea Windows host Node supported-range guard", () => {
 		expect(guardStep["continue-on-error"]).toBeUndefined();
 		expect(laterStepIndexes).toHaveLength(3);
 		for (const index of laterStepIndexes) expect(guardIndex).toBeLessThan(index);
+	});
+
+	it("skips only tests/sync-consumers.test.ts on Windows pull_request runs and keeps Ubuntu unfiltered (issue 215)", () => {
+		expect(windowsTestStep.shell).toBe("pwsh");
+		expect(windowsTestStep.run.trim()).toBe(
+			"pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }} ${{ github.event_name == 'pull_request' && '--exclude=tests/sync-consumers.test.ts' || '' }} ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}",
+		);
+		for (const step of ubuntuSteps) {
+			if (step.name === "Test" || step.name === "Measure coverage") {
+				expect(step.run).not.toContain("--exclude=");
+				expect(step.run).not.toContain("sync-consumers.test.ts");
+			}
+		}
 	});
 
 	it("keeps the bounded predicate coupled to the manifest engine policy", () => {
