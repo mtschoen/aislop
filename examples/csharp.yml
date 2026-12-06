@@ -22,6 +22,12 @@ engines:
   architecture: false
   security: true
 
+format:
+  csharp:
+    # dotnet format subcommands to run; style and analyzers need a tuned .editorconfig,
+    # lint.csharp.projectEvaluation: true, and a restored project (see docs/rules.md).
+    subcommands: [whitespace]             # [whitespace, style, analyzers] mirrors a CI format gate
+
 lint:
   csharp:
     jb: true                              # run jb inspectcode if installed (jb/* rules)

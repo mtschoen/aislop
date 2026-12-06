@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **`format.csharp.subcommands`.** Opts the C# formatter into `dotnet format style` and `dotnet format analyzers` besides the default `whitespace`, reporting each diagnostic (for example IDE0003, IDE0049) as `csharp-formatting/<id>` with its file, line and message. Listing all three runs a single plain `dotnet format <target> --verify-no-changes`, the usual CI format gate, and opted-in findings are errors so they fail `aislop ci`. The default stays whitespace only. An unknown subcommand name is reported when the config is loaded.
 - **`lint.jbTimeout` raises the jb inspectcode time limit.** The limit was fixed at ten minutes, so a solution-wide pass on a loaded CI runner failed the lint engine with `Command timed out after 600000ms: jb`. The new key sets the limit in milliseconds for both the C# and C++ jb passes, defaults to `600000` (unchanged), and must be a positive integer no larger than `2147483647`.
 
 ### Fixed
@@ -97,7 +98,6 @@ Maintenance release. Three rule fixes from contributors, each removing findings 
 ### Changed
 
 - Patched transitive advisories in `fast-uri`, `qs` and `hono`, and refreshed `oxlint`, `knip`, `biome`, `smol-toml` and `expo-doctor`. The lint and unused-code engines are bundled, so their updates can change which findings a scan reports.
-
 
 ## 0.16.0 (2026-08-30)
 

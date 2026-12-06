@@ -15,6 +15,10 @@ engines:
   architecture: false    # opt-in, needs rules.yml
   security: true
 
+format:
+  csharp:
+    subcommands: [whitespace]   # add style, analyzers: see docs/rules.md
+
 quality:
   maxFunctionLoc: 80
   maxFileLoc: 400

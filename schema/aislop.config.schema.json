@@ -88,6 +88,43 @@
 				}
 			}
 		},
+		"format": {
+			"default": {
+				"csharp": {
+					"subcommands": [
+						"whitespace"
+					]
+				}
+			},
+			"type": "object",
+			"properties": {
+				"csharp": {
+					"default": {
+						"subcommands": [
+							"whitespace"
+						]
+					},
+					"type": "object",
+					"properties": {
+						"subcommands": {
+							"default": [
+								"whitespace"
+							],
+							"minItems": 1,
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"whitespace",
+									"style",
+									"analyzers"
+								]
+							}
+						}
+					}
+				}
+			}
+		},
 		"lint": {
 			"default": {
 				"typecheck": false,

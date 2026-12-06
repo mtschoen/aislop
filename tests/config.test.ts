@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import {
 	CONFIG_DIR,
@@ -260,6 +260,34 @@ describe("parseConfig", () => {
 		expect(cfg.lint.csharp.roslynator).toBe(false);
 		expect(cfg.lint.csharp.jb).toBe(true); // untouched default
 		expect(cfg.lint.csharp.jbSeverityFloor).toBe("SUGGESTION");
+	});
+
+	it("defaults C# formatting to the whitespace subcommand only", () => {
+		expect(parseConfig({}).format.csharp.subcommands).toEqual(["whitespace"]);
+		expect(DEFAULT_CONFIG.format.csharp.subcommands).toEqual(["whitespace"]);
+	});
+
+	it("accepts any list of known dotnet format subcommands", () => {
+		const cfg = parseConfig({
+			format: { csharp: { subcommands: ["whitespace", "style", "analyzers"] } },
+		});
+		expect(cfg.format.csharp.subcommands).toEqual(["whitespace", "style", "analyzers"]);
+	});
+
+	it("rejects an unknown dotnet format subcommand naming the offending value", () => {
+		expect(() =>
+			parseConfig({ format: { csharp: { subcommands: ["whitespace", "styel"] } } }),
+		).toThrow(
+			/format\.csharp\.subcommands: unknown subcommand "styel"; expected a non-empty list of whitespace, style, analyzers/,
+		);
+	});
+
+	it("rejects a subcommands value that is not a non-empty list", () => {
+		for (const subcommands of ["style", []]) {
+			expect(() => parseConfig({ format: { csharp: { subcommands } } })).toThrow(
+				/expected a non-empty list/,
+			);
+		}
 	});
 
 	it("provides cpp lint defaults and honors overrides", () => {
@@ -593,6 +621,42 @@ describe("loadConfig", () => {
 		expect(result).toEqual(DEFAULT_CONFIG);
 		expect(stderr).toContain(`Failed to parse ${path.join(aislopDir, CONFIG_FILE)}`);
 		expect(stderr).toContain("Using default configuration");
+	});
+
+	it("reports an unknown dotnet format subcommand and falls back to defaults", () => {
+		const aislopDir = path.join(tmpDir, CONFIG_DIR);
+		fs.mkdirSync(aislopDir);
+		fs.writeFileSync(
+			path.join(aislopDir, CONFIG_FILE),
+			"format:\n  csharp:\n    subcommands: [styel]\n",
+			"utf-8",
+		);
+		const written: string[] = [];
+		const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+			written.push(String(chunk));
+			return true;
+		});
+		try {
+			expect(loadConfig(tmpDir)).toEqual(DEFAULT_CONFIG);
+		} finally {
+			spy.mockRestore();
+		}
+		expect(written.join("")).toContain('unknown subcommand "styel"');
+	});
+
+	it("loads format.csharp.subcommands from config.yml", () => {
+		const aislopDir = path.join(tmpDir, CONFIG_DIR);
+		fs.mkdirSync(aislopDir);
+		fs.writeFileSync(
+			path.join(aislopDir, CONFIG_FILE),
+			"format:\n  csharp:\n    subcommands: [whitespace, style, analyzers]\n",
+			"utf-8",
+		);
+		expect(loadConfig(tmpDir).format.csharp.subcommands).toEqual([
+			"whitespace",
+			"style",
+			"analyzers",
+		]);
 	});
 
 	it("returns DEFAULT_CONFIG when config.yml is empty", () => {

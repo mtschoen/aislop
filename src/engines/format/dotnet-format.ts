@@ -1,71 +1,153 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { z } from "zod/v4";
 import { normalizeExcludePatterns } from "../../utils/exclude.js";
 import { expandBraceLists } from "../../utils/globs.js";
 import { toPosix } from "../../utils/paths.js";
 import { runSubprocess } from "../../utils/subprocess.js";
 import { runSerializedMsbuildPass } from "../msbuild-serial.js";
-import { findDotnetTargets } from "../dotnet-targets.js";
+import {
+	findDotnetTargets,
+	findFormatGateTargets,
+	MAXIMUM_PROJECT_TARGETS,
+} from "../dotnet-targets.js";
 import type { Diagnostic, EngineContext } from "../types.js";
+import {
+	type DotnetFormatPass,
+	dotnetFormatPassesFor,
+	isGateSelection,
+} from "./dotnet-format-subcommands.js";
 
-// `dotnet format whitespace --verify-no-changes --report <file>` writes a JSON
+// `dotnet format <subcommand> --verify-no-changes --report <file>` writes a JSON
 // array: [ { FileName, FilePath, FileChanges: [ { LineNumber, CharNumber,
 // DiagnosticId, FormatDescription } ] } ]. Exit code is 2 when changes are needed,
-// but the written report - not the code - is the signal. We deliberately run only
+// and a successful clean verification writes an empty array. By default we run only
 // the `whitespace` subcommand (the direct analogue of gofmt/rustfmt: pure layout):
 // the `analyzers` subcommand would overlap the roslynator lint engine, and `style`
 // rewrites are noisier than a formatter should be on a repo without a tuned
-// .editorconfig.
+// .editorconfig, and both load a full MSBuild workspace per target, which costs
+// several times what `whitespace` does. A repository whose .editorconfig is tuned
+// opts in to `style` and `analyzers` with `format.csharp.subcommands`.
 
-interface DotnetFormatFileChange {
-	LineNumber?: number;
-	CharNumber?: number;
-	DiagnosticId?: string;
-	FormatDescription?: string;
-}
-interface DotnetFormatFile {
-	FileName?: string;
-	FilePath?: string;
-	FileChanges?: DotnetFormatFileChange[];
-}
+const changeSchema = z.object({
+	LineNumber: z.number().int().optional(),
+	CharNumber: z.number().int().optional(),
+	DiagnosticId: z.string().min(1),
+	FormatDescription: z.string().optional(),
+});
+type DotnetFormatFileChange = z.infer<typeof changeSchema>;
+const reportSchema = z.array(
+	z
+		.object({
+			FileName: z.string().optional(),
+			FilePath: z.string().optional(),
+			FileChanges: z.array(changeSchema),
+		})
+		.refine((file) => Boolean(file.FilePath ?? file.FileName)),
+);
 
 const REPORT_FILENAME = ".aislop-dotnet-format.json";
 
-// One finding per unformatted file (mirroring gofmt), not per whitespace change -
-// a misformatted file emits dozens of changes that all mean "run the formatter".
-export const parseDotnetFormatReport = (json: string, rootDirectory: string): Diagnostic[] => {
-	if (!json) return [];
-	let report: DotnetFormatFile[];
+const toRelativePath = (raw: string, rootDirectory: string): string =>
+	toPosix(path.isAbsolute(raw) ? path.relative(rootDirectory, raw) : raw);
+
+// `style` and `analyzers` write FormatDescription as "<severity> <id>: <message>";
+// the id travels in the rule, so only the message is kept.
+const messageOf = (change: DotnetFormatFileChange, diagnosticId: string): string => {
+	const description = change.FormatDescription ?? "";
+	const marker = `${diagnosticId}: `;
+	const markerIndex = description.indexOf(marker);
+	const message = markerIndex === -1 ? description : description.slice(markerIndex + marker.length);
+	return message || "dotnet format reported a change";
+};
+
+const parseReportFiles = (json: string, strict: boolean): z.infer<typeof reportSchema> => {
 	try {
 		const parsed = JSON.parse(json);
-		if (!Array.isArray(parsed)) return [];
-		report = parsed as DotnetFormatFile[];
-	} catch {
+		if (strict) return reportSchema.parse(parsed);
+		return Array.isArray(parsed) ? parsed : [];
+	} catch (cause) {
+		if (strict) throw new Error("Invalid dotnet format report", { cause });
 		return [];
 	}
+};
 
+const DIAGNOSTIC_SEVERITY_WORDS = ["error", "warning", "info", "hidden"];
+
+// A `style` or `analyzers` change reads "<severity> <id>: <message>"; a whitespace
+// change reads as plain prose. The combined report of a plain `dotnet format` run
+// holds both, so this fixed spelling is what tells them apart.
+const isDiagnosticChange = (change: DotnetFormatFileChange): boolean => {
+	const description = change.FormatDescription ?? "";
+	return DIAGNOSTIC_SEVERITY_WORDS.some((word) =>
+		description.startsWith(`${word} ${change.DiagnosticId}: `),
+	);
+};
+
+const helpFor = (pass: DotnetFormatPass): string =>
+	pass === "all"
+		? "Run `aislop fix` to apply the dotnet format fix, where the analyzer offers one"
+		: `Run \`aislop fix\` to apply the dotnet format ${pass} fix, where the analyzer offers one`;
+
+// Whitespace changes become one finding per unformatted file (mirroring gofmt),
+// not per change - a misformatted file emits dozens of changes that all mean
+// "run the formatter". `style` and `analyzers` changes become one finding per
+// reported diagnostic, since each carries its own id, position and message.
+// `all` is a plain `dotnet format` report holding both kinds. `severity` is
+// `error` when the config opted in, because errors are what fail `aislop ci`.
+export const parseDotnetFormatReport = (
+	json: string,
+	rootDirectory: string,
+	pass: DotnetFormatPass = "whitespace",
+	severity: "warning" | "error" = "warning",
+): Diagnostic[] => {
 	const seen = new Set<string>();
 	const diagnostics: Diagnostic[] = [];
-	for (const file of report) {
-		if (!file.FileChanges || file.FileChanges.length === 0) continue;
+	for (const file of parseReportFiles(json, severity === "error")) {
 		const raw = file.FilePath ?? file.FileName;
-		if (!raw) continue;
-		const filePath = toPosix(path.isAbsolute(raw) ? path.relative(rootDirectory, raw) : raw);
-		if (seen.has(filePath)) continue;
-		seen.add(filePath);
-		diagnostics.push({
-			filePath,
-			engine: "format",
-			rule: "csharp-formatting",
-			severity: "warning",
-			message: "C# file is not formatted correctly",
-			help: "Run `aislop fix` to auto-format with dotnet format",
-			line: 0,
-			column: 0,
-			category: "Format",
-			fixable: true,
-		});
+		if (!raw || !file.FileChanges) continue;
+		const filePath = toRelativePath(raw, rootDirectory);
+		for (const change of file.FileChanges) {
+			const isDiagnostic = pass === "all" ? isDiagnosticChange(change) : pass !== "whitespace";
+			if (!isDiagnostic) {
+				const key = `${filePath}:whitespace`;
+				if (seen.has(key)) continue;
+				seen.add(key);
+				diagnostics.push({
+					filePath,
+					engine: "format",
+					rule: "csharp-formatting",
+					severity,
+					message: "C# file is not formatted correctly",
+					help: "Run `aislop fix` to auto-format with dotnet format",
+					line: 0,
+					column: 0,
+					category: "Format",
+					fixable: true,
+				});
+				continue;
+			}
+			const diagnosticId = change.DiagnosticId ?? "unknown";
+			const line = change.LineNumber ?? 0;
+			const column = change.CharNumber ?? 0;
+			const key = `${filePath}:${line}:${column}:${diagnosticId}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			diagnostics.push({
+				filePath,
+				engine: "format",
+				rule: `csharp-formatting/${diagnosticId}`,
+				severity,
+				message: messageOf(change, diagnosticId),
+				help: helpFor(pass),
+				line,
+				column,
+				category: "Format",
+				// The report names the diagnostic, not whether it has a code fix.
+				fixable: false,
+			});
+		}
 	}
 	return diagnostics;
 };
@@ -123,59 +205,90 @@ export const buildDotnetFormatExcludeScope = (
 const excludeOption = (scope: DotnetFormatExcludeScope): string[] =>
 	scope.excludeArguments.length > 0 ? ["--exclude", ...scope.excludeArguments] : [];
 
-// Run `dotnet format whitespace --verify-no-changes` for one target, returning the
-// per-file diagnostics. Failures are swallowed to [] so one unloadable project
-// can't sink the whole format pass (mirrors the roslynator lint path). Scoping
+// Run `dotnet format <subcommand> --verify-no-changes` for one target, returning
+// the diagnostics. Only legacy whitespace verification is best effort. Scoping
 // the check to the same excludes the fixer honors keeps a step's before/after
 // counts consistent; a pattern dotnet format cannot express is left to
 // filterExcludedDiagnostics, which reads nothing but the reported paths.
-const checkTarget = async (context: EngineContext, target: string): Promise<Diagnostic[]> =>
+const checkTarget = async (
+	context: EngineContext,
+	target: string,
+	pass: DotnetFormatPass,
+	severity: "warning" | "error",
+): Promise<Diagnostic[]> =>
 	withReportPath(async (reportPath) => {
 		const scope = buildDotnetFormatExcludeScope(context.excludePatterns);
 		try {
 			// `dotnet format <project|solution>` loads it through MSBuildWorkspace even in
 			// whitespace mode, so it shares obj/ with the lint passes.
-			await runSerializedMsbuildPass(context.rootDirectory, () =>
-				runSubprocess(
-					"dotnet",
-					[
-						"format",
-						"whitespace",
-						target,
-						"--no-restore",
-						...excludeOption(scope),
-						"--verify-no-changes",
-						"--report",
-						reportPath,
-					],
-					{ cwd: context.rootDirectory, timeout: 180000 },
-				),
+			const result = await runSerializedMsbuildPass(context.rootDirectory, () =>
+				runSubprocess("dotnet", buildDotnetFormatArguments(pass, target, scope, reportPath), {
+					cwd: context.rootDirectory,
+					timeout: 180000,
+				}),
 			);
-			let json: string;
-			try {
-				json = fs.readFileSync(reportPath, "utf-8");
-			} catch {
-				return [];
+			if (severity === "error" && result.exitCode !== 0 && result.exitCode !== 2) {
+				throw new Error(
+					`dotnet format exited with code ${result.exitCode}: ${result.stderr.trim()}`,
+				);
 			}
-			return parseDotnetFormatReport(json, context.rootDirectory);
-		} catch {
+			const json = fs.readFileSync(reportPath, "utf-8");
+			const findings = parseDotnetFormatReport(json, context.rootDirectory, pass, severity);
+			if (severity === "error" && result.exitCode === 2 && findings.length === 0) {
+				throw new Error("dotnet format reported changes but provided no findings");
+			}
+			return findings;
+		} catch (error) {
+			if (severity === "error") throw error;
 			return [];
 		}
 	});
 
+// `reportPath` present means verify mode; absent means rewrite in place. The `all`
+// pass is the plain `dotnet format <target>` command, which runs whitespace, style
+// and analyzers in one workspace load.
+export const buildDotnetFormatArguments = (
+	pass: DotnetFormatPass,
+	target: string,
+	scope: DotnetFormatExcludeScope,
+	reportPath?: string,
+): string[] => [
+	"format",
+	...(pass === "all" ? [] : [pass]),
+	target,
+	"--no-restore",
+	...excludeOption(scope),
+	...(reportPath ? ["--verify-no-changes", "--report", reportPath] : []),
+];
+
 export const runDotnetFormat = async (context: EngineContext): Promise<Diagnostic[]> => {
-	// Silent restore-evidence gate: the skip notice is the
-	// lint pass's job, and format-only skips have no scoring impact to explain.
-	const { targets } = findDotnetTargets(context);
-	if (targets.length === 0) return [];
+	const configured = context.config.format?.csharp.subcommands;
+	const severity = isGateSelection(configured) ? "error" : "warning";
+	const { targets, coldProjects, overCapProjects } =
+		severity === "error" ? findFormatGateTargets(context) : findDotnetTargets(context);
+	if (severity === "error" && (coldProjects.length || overCapProjects.length)) {
+		const reasons: string[] = [];
+		if (coldProjects.length) {
+			reasons.push(`${coldProjects.length} project(s) lack restore evidence; run dotnet restore`);
+		}
+		if (overCapProjects.length) {
+			reasons.push(
+				`${overCapProjects.length} project(s) exceed the ${MAXIMUM_PROJECT_TARGETS}-project cap; use a root solution that contains only visible projects`,
+			);
+		}
+		throw new Error(`Incomplete dotnet format verification: ${reasons.join(". ")}.`);
+	}
 	const diagnostics: Diagnostic[] = [];
 	const seen = new Set<string>();
-	for (const target of targets) {
-		for (const diagnostic of await checkTarget(context, target)) {
-			// A file shared across targets (sln + member projects) is reported once.
-			if (seen.has(diagnostic.filePath)) continue;
-			seen.add(diagnostic.filePath);
-			diagnostics.push(diagnostic);
+	for (const pass of dotnetFormatPassesFor(configured)) {
+		for (const target of targets) {
+			for (const diagnostic of await checkTarget(context, target, pass, severity)) {
+				// A file shared across targets (sln + member projects) is reported once.
+				const key = `${diagnostic.filePath}:${diagnostic.line}:${diagnostic.column}:${diagnostic.rule}`;
+				if (seen.has(key)) continue;
+				seen.add(key);
+				diagnostics.push(diagnostic);
+			}
 		}
 	}
 	return diagnostics;
@@ -188,7 +301,7 @@ export const runDotnetFormat = async (context: EngineContext): Promise<Diagnosti
 // vendored or explicitly excluded code. `runFormattingStep` screens for that
 // case first so the user sees the reason instead of a failed step.
 export const fixDotnetFormat = async (
-	context: Pick<EngineContext, "rootDirectory" | "excludePatterns">,
+	context: Pick<EngineContext, "rootDirectory" | "excludePatterns" | "config">,
 ): Promise<void> => {
 	const { rootDirectory } = context;
 	const scope = buildDotnetFormatExcludeScope(context.excludePatterns);
@@ -197,19 +310,23 @@ export const fixDotnetFormat = async (
 			`dotnet format cannot be scoped to the configured exclude patterns: ${scope.unsupportedPatterns.join(", ")}`,
 		);
 	}
-	const { targets } = findDotnetTargets(context);
-	for (const target of targets) {
-		const result = await runSerializedMsbuildPass(rootDirectory, () =>
-			runSubprocess(
-				"dotnet",
-				["format", "whitespace", target, "--no-restore", ...excludeOption(scope)],
-				{ cwd: rootDirectory, timeout: 180000 },
-			),
-		);
-		if (result.exitCode !== 0) {
-			throw new Error(
-				result.stderr || result.stdout || `dotnet format exited with code ${result.exitCode}`,
+	const configured = context.config.format?.csharp.subcommands;
+	const { targets } = isGateSelection(configured)
+		? findFormatGateTargets(context)
+		: findDotnetTargets(context);
+	for (const pass of dotnetFormatPassesFor(configured)) {
+		for (const target of targets) {
+			const result = await runSerializedMsbuildPass(rootDirectory, () =>
+				runSubprocess("dotnet", buildDotnetFormatArguments(pass, target, scope), {
+					cwd: rootDirectory,
+					timeout: 180000,
+				}),
 			);
+			if (result.exitCode !== 0) {
+				throw new Error(
+					result.stderr || result.stdout || `dotnet format exited with code ${result.exitCode}`,
+				);
+			}
 		}
 	}
 };

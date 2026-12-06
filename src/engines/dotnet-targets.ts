@@ -162,9 +162,8 @@ const solutionDeclaresAny = (
 
 const findSolutionOrProjects = (
 	root: string,
-	solutionExtensions: string[],
+	tool: "roslynator" | "jb" | "format-gate",
 	excludePatterns?: string[],
-	solutionMayEvaluateExcludedProjects = false,
 	inventory?: TargetInventory,
 ): DotnetTargetSelection => {
 	let entries: string[];
@@ -174,7 +173,7 @@ const findSolutionOrProjects = (
 		return emptySelection();
 	}
 	let solution: string | undefined;
-	for (const extension of solutionExtensions) {
+	for (const extension of tool === "roslynator" ? [".sln"] : [".sln", ".slnx"]) {
 		const candidates = entries
 			.filter((name) => name.endsWith(extension))
 			.map((name) => path.join(root, name));
@@ -189,15 +188,23 @@ const findSolutionOrProjects = (
 	if (
 		solution &&
 		!solutionDeclaresAny(root, solution, projects.gitIgnoredProjects) &&
-		(solutionMayEvaluateExcludedProjects ||
-			!solutionDeclaresAny(root, solution, projects.excludedProjects))
+		(tool === "jb" || !solutionDeclaresAny(root, solution, projects.excludedProjects))
 	) {
 		return {
 			...emptySelection(),
 			targets: [solution],
 		};
 	}
-	const visibleProjects = projects.visibleProjects.map((project) => path.resolve(root, project));
+	let visible = projects.visibleProjects;
+	if (solution && tool === "format-gate") {
+		// An excluded member forbids the solution pass, but does not bring unrelated
+		// projects into the gate (or allow the fixer to rewrite them).
+		const parsed = tryParseSolutionProjects(solution, root);
+		if (!parsed) throw new Error(`Cannot determine formatter scope for ${solution}`);
+		const members = new Set(parsed.map((project) => projectKey(project.relativePath)));
+		visible = visible.filter((project) => members.has(projectKey(project)));
+	}
+	const visibleProjects = visible.map((project) => path.resolve(root, project));
 	return selectRestoredProjects(visibleProjects, root);
 };
 
@@ -211,13 +218,12 @@ export const findDotnetTargets = (
 	context: Pick<EngineContext, "rootDirectory" | "excludePatterns">,
 	inventory?: TargetInventory,
 ): DotnetTargetSelection =>
-	findSolutionOrProjects(
-		context.rootDirectory,
-		[".sln"],
-		context.excludePatterns,
-		false,
-		inventory,
-	);
+	findSolutionOrProjects(context.rootDirectory, "roslynator", context.excludePatterns, inventory);
+
+export const findFormatGateTargets = (
+	context: Pick<EngineContext, "rootDirectory" | "excludePatterns">,
+): DotnetTargetSelection =>
+	findSolutionOrProjects(context.rootDirectory, "format-gate", context.excludePatterns);
 
 // Targets for the jb (ReSharper CLT) lint pass. Unlike roslynator, jb inspectcode
 // loads a .slnx solution natively, so prefer a single solution target - .sln
@@ -233,13 +239,7 @@ export const findJbTargets = (
 	context: Pick<EngineContext, "rootDirectory" | "excludePatterns">,
 	inventory?: TargetInventory,
 ): DotnetTargetSelection =>
-	findSolutionOrProjects(
-		context.rootDirectory,
-		[".sln", ".slnx"],
-		context.excludePatterns,
-		true,
-		inventory,
-	);
+	findSolutionOrProjects(context.rootDirectory, "jb", context.excludePatterns, inventory);
 
 // One advisory notice per lint pass - never one per project - telling the user
 // which build-backed C# work was skipped and how to include it. Mirrors

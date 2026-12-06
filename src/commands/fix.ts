@@ -320,6 +320,7 @@ const runFixBody = async (
 		quality: config.quality,
 		security: safe ? { ...config.security, audit: false } : config.security,
 		lint: config.lint,
+		format: config.format,
 		aiSlop: config.aiSlop,
 		architectureRulesPath: config.engines.architecture ? rulesPath : undefined,
 	};

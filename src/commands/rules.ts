@@ -28,6 +28,7 @@ const BUILTIN_RULES: { engine: string; rules: string[] }[] = [
 			"ruby-formatting",
 			"php-formatting",
 			"csharp-formatting",
+			"csharp-formatting/*",
 			"cpp-formatting",
 		],
 	},

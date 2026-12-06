@@ -564,3 +564,29 @@ jobs:
           validatePositive(positive.result, positive.report);
           console.log("[post-build] both analyzers ran Sample.csproj and emitted dotnet/AsyncFixer03");
           NODE
+
+      - name: Verify C# formatter solution scope and failure status
+        shell: bash
+        run: |
+          set -eu
+          cli="$PWD/dist/cli.js"
+          fixture="$PWD/tests/fixtures/dotnet/format-style-project"
+          cd "$(mktemp -d)"
+          cp -R "$fixture" Member
+          cp -R "$fixture" Outside
+          cp -R "$fixture/.aislop" .
+          echo '<Solution><Project Path="Member/FormatStyle.csproj" /></Solution>' > Gate.slnx
+          dotnet restore Gate.slnx
+          dotnet restore Outside/FormatStyle.csproj
+          node "$cli" ci . --json > default.json
+          printf '\nformat:\n  csharp:\n    subcommands: [whitespace, style, analyzers]\n' >> .aislop/config.yml
+          status=0; node "$cli" ci . --json > seeded.json || status=$?
+          test "$status" = 1
+          jq -e '[.diagnostics[] | [.filePath,.rule,.fixable]] | sort == [["Member/Seeded.cs","csharp-formatting/IDE0003",false],["Member/Seeded.cs","csharp-formatting/IDE0049",false]]' seeded.json
+          node "$cli" fix .
+          cmp Outside/Seeded.cs "$fixture/Seeded.cs"
+          node "$cli" ci . --json > clean.json
+          echo '{"sdk":{"version":"99.0.100","rollForward":"disable"}}' > global.json
+          status=0; node "$cli" ci . --json > failed.json || status=$?
+          test "$status" = 1
+          jq -e '.engines.format.failed and (.engines.format.failures | any(.tool == "dotnet format"))' failed.json

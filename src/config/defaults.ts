@@ -20,6 +20,9 @@ export const DEFAULT_CONFIG: AislopConfig = {
 		repeatedLiteralThreshold: 3,
 		maxTrackedFileBytes: 524288,
 	},
+	format: {
+		csharp: { subcommands: ["whitespace"] },
+	},
 	lint: {
 		typecheck: false,
 		expoDoctor: false,

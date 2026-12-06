@@ -30,6 +30,7 @@ export const createEngineContext = (
 		quality: config.quality,
 		security: config.security,
 		lint: config.lint,
+		format: config.format,
 		aiSlop: config.aiSlop,
 		overrides: config.overrides,
 		rules: config.rules,

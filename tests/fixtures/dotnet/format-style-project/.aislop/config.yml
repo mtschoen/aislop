@@ -1,0 +1,14 @@
+version: 1
+
+# Only the C# formatter runs, so a finding here comes from `dotnet format`.
+engines:
+  format: true
+  lint: false
+  code-quality: false
+  ai-slop: false
+  architecture: false
+  security: false
+
+lint:
+  csharp:
+    projectEvaluation: true

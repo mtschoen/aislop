@@ -1,5 +1,5 @@
 import { AI_SLOP_RULE_SCORE_IMPACTS } from "./rule-impact-ai-slop.js";
-import { maintainability, standard, strict } from "./rule-impact-builders.js";
+import { maintainability, mechanical, standard, strict } from "./rule-impact-builders.js";
 import { CORE_RULE_SCORE_IMPACTS } from "./rule-impact-core.js";
 import type { RuleScoreImpact } from "./rule-impact-types.js";
 
@@ -20,6 +20,10 @@ const WILDCARD_RULE_SCORE_IMPACTS: Array<[prefix: string, impact: RuleScoreImpac
 	["go/", standard("External Go lint rule uses standard lint impact.")],
 	["clippy/", standard("External clippy rule uses standard lint impact.")],
 	["rubocop/", standard("External rubocop rule uses standard lint impact.")],
+	[
+		"csharp-formatting/",
+		mechanical("C# dotnet format style and analyzer output is mechanical cleanup.", 12),
+	],
 	["typescript/", strict("TypeScript compiler diagnostics can break builds.")],
 	["expo-doctor/", maintainability("Expo Doctor findings are project-configuration hygiene.")],
 ];

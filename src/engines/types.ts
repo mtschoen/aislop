@@ -1,4 +1,4 @@
-import type { AislopConfig } from "../config/schema.js";
+import type { AislopConfig, DotnetFormatSubcommand } from "../config/schema.js";
 import type { Framework, Language } from "../utils/discover.js";
 
 export type Severity = "error" | "warning" | "info";
@@ -153,6 +153,11 @@ export interface EngineConfig {
 			jbProjects?: string;
 			jbSeverityFloor: "ERROR" | "WARNING" | "SUGGESTION" | "HINT";
 			jbExcludeTypes: string[];
+		};
+	};
+	format?: {
+		csharp: {
+			subcommands: DotnetFormatSubcommand[];
 		};
 	};
 	allowProjectLocalTools?: boolean;

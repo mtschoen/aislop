@@ -138,3 +138,20 @@ jobs:
           node dist/cli.js scan tests/fixtures/dotnet/sample-project --json > scan.json || true
           cat scan.json
           grep -q '"dotnet/' scan.json
+
+      - name: Restore dotnet format style fixture
+        run: dotnet restore tests/fixtures/dotnet/format-style-project/FormatStyle.csproj
+
+      - name: dotnet format style and analyzers stay opt-in
+        run: |
+          fixture=tests/fixtures/dotnet/format-style-project
+          node dist/cli.js scan "$fixture" --json > format-default.json || true
+          if grep -q 'csharp-formatting/' format-default.json; then
+            echo "default config reported a style finding"; exit 1
+          fi
+          optin="$RUNNER_TEMP/format-style-project"
+          cp -r "$fixture" "$optin"
+          printf '\nformat:\n  csharp:\n    subcommands: [whitespace, style, analyzers]\n' >> "$optin/.aislop/config.yml"
+          node dist/cli.js scan "$optin" --json > format-opt-in.json || true
+          grep -q '"csharp-formatting/IDE0003"' format-opt-in.json
+          grep -q '"csharp-formatting/IDE0049"' format-opt-in.json

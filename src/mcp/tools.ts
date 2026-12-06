@@ -51,6 +51,7 @@ const buildEngineContext = (
 			quality: config.quality,
 			security: config.security,
 			lint: config.lint,
+			format: config.format,
 			aiSlop: config.aiSlop,
 			architectureRulesPath: config.engines.architecture ? rulesPath : undefined,
 		},

@@ -3,6 +3,16 @@ import { formatConfigValue } from "./format-value.js";
 import { recoverFromIssues, type ValidationIssue, valueAtPath } from "./recovery.js";
 import { emitConfigWarning } from "./warnings.js";
 
+// The `dotnet format` subcommands aislop can run, in the order it runs them.
+// `whitespace` is the default; `style` and `analyzers` are opt-in because each
+// loads a full MSBuild workspace. Declared here, not in the engine, because
+// scripts/gen-config-schema.mjs loads this file with no module resolution.
+export const DOTNET_FORMAT_SUBCOMMANDS = ["whitespace", "style", "analyzers"] as const;
+
+export type DotnetFormatSubcommand = (typeof DOTNET_FORMAT_SUBCOMMANDS)[number];
+
+export const DEFAULT_DOTNET_FORMAT_SUBCOMMANDS: readonly DotnetFormatSubcommand[] = ["whitespace"];
+
 const DEFAULT_WEIGHTS: Record<string, number> = {
 	format: 0.3,
 	lint: 0.6,
@@ -43,6 +53,19 @@ const CsharpLintSchema = z.object({
 		.default(DEFAULT_JB_SEVERITY_FLOOR),
 	jbExcludeTypes: z.array(z.string()).default(() => ["InconsistentNaming"]),
 	jbProjects: z.string().optional(),
+});
+
+const CsharpFormatSchema = z.object({
+	subcommands: z
+		.array(z.enum(DOTNET_FORMAT_SUBCOMMANDS))
+		.min(1)
+		.default(() => [...DEFAULT_DOTNET_FORMAT_SUBCOMMANDS]),
+});
+
+const FormatConfigSchema = z.object({
+	csharp: CsharpFormatSchema.default(() => ({
+		subcommands: [...DEFAULT_DOTNET_FORMAT_SUBCOMMANDS],
+	})),
 });
 
 const CppLintSchema = z.object({
@@ -273,6 +296,9 @@ const AislopConfigSchema = z.object({
 		repeatedLiteralThreshold: 3,
 		maxTrackedFileBytes: 524288,
 	})),
+	format: FormatConfigSchema.default(() => ({
+		csharp: { subcommands: [...DEFAULT_DOTNET_FORMAT_SUBCOMMANDS] },
+	})),
 	lint: LintConfigSchema.default(() => ({
 		typecheck: false,
 		expoDoctor: false,
@@ -367,8 +393,30 @@ const reportValidationIssues = (
 	}
 };
 
+// An unknown subcommand would otherwise be swallowed by parseConfig's fall-back
+// to defaults, silently dropping every other setting. Naming the offending value
+// lets loadConfig report why the file was rejected.
+const assertKnownFormatSubcommands = (raw: Record<string, unknown>): void => {
+	const csharp = (raw.format as Record<string, unknown> | undefined)?.csharp as
+		| Record<string, unknown>
+		| undefined;
+	const subcommands = csharp?.subcommands;
+	if (subcommands === undefined) return;
+	const expected = `a non-empty list of ${DOTNET_FORMAT_SUBCOMMANDS.join(", ")}`;
+	if (!Array.isArray(subcommands) || subcommands.length === 0) {
+		throw new Error(`format.csharp.subcommands: expected ${expected}`);
+	}
+	const known: readonly unknown[] = DOTNET_FORMAT_SUBCOMMANDS;
+	const unknown = subcommands.filter((entry) => !known.includes(entry));
+	if (unknown.length === 0) return;
+	throw new Error(
+		`format.csharp.subcommands: unknown subcommand ${unknown.map((entry) => JSON.stringify(entry)).join(", ")}; expected ${expected}`,
+	);
+};
+
 export const parseConfig = (raw: unknown, onRecovery?: RecoveryReporter): AislopConfig => {
 	if (!raw || typeof raw !== "object") return defaults;
+	assertKnownFormatSubcommands(raw as Record<string, unknown>);
 
 	let input: unknown = Array.isArray(raw) ? [...raw] : { ...(raw as Record<string, unknown>) };
 	while (true) {

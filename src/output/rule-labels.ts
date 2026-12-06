@@ -231,6 +231,7 @@ const RULE_DESCRIPTIONS: Record<string, string> = {
 	"ruby-formatting": "Ruby file needs rubocop formatting.",
 	"php-formatting": "PHP file needs php-cs-fixer formatting.",
 	"csharp-formatting": "C# file needs dotnet format.",
+	"csharp-formatting/*": "C# style or analyzer finding from dotnet format.",
 };
 
 const prettifyFallback = (ruleId: string): string => {

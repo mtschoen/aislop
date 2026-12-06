@@ -14,7 +14,42 @@ Enforces consistent formatting using the best tool for each language.
 | Rust | cargo fmt |
 | Ruby | rubocop |
 | PHP | php-cs-fixer |
+| C# | dotnet format (`whitespace` by default; `style` and `analyzers` opt-in, see below; needs `lint.csharp.projectEvaluation: true`) |
 | C/C++ | clang-format (requires `.clang-format` in the repo) |
+
+### C# formatting: `dotnet format` subcommands
+
+By default the C# formatter runs only `dotnet format whitespace --verify-no-changes`, one finding per unformatted file (`csharp-formatting`). Whitespace is the direct analogue of gofmt: pure layout, cheap, and safe on a repository with no tuned `.editorconfig`. `dotnet format style` rewrites are noisier than a formatter should be without a tuned `.editorconfig`, and `dotnet format analyzers` overlaps the Roslynator lint pass, so neither runs unless asked for.
+
+A repository whose `.editorconfig` is tuned can add them with `format.csharp.subcommands`:
+
+```yaml
+format:
+  csharp:
+    subcommands: [whitespace, style, analyzers]   # default: [whitespace]
+```
+
+| Value | Runs | Findings |
+|---|---|---|
+| `whitespace` | `dotnet format whitespace` | One `csharp-formatting` finding per unformatted file |
+| `style` | `dotnet format style` | One `csharp-formatting/<id>` finding per diagnostic (for example `csharp-formatting/IDE0003`), with file, line, column and the analyzer message |
+| `analyzers` | `dotnet format analyzers` | One `csharp-formatting/<id>` finding per diagnostic from the third-party analyzers the project references |
+
+Listing all three runs exactly `dotnet format <target> --verify-no-changes`, the usual CI format gate, as a single invocation (one workspace load); a partial selection runs one invocation per listed subcommand. The list must be non-empty and hold only the names above: an unknown name makes aislop report the offending value and use the default configuration. Only the listed subcommands run, so a list without `whitespace` skips the whitespace pass.
+
+What opting in requires:
+
+- `lint.csharp.projectEvaluation: true`, because both subcommands load the project files, which can run repository-controlled MSBuild logic. The C# formatter stays off without it.
+- Restore evidence for each project (`obj/project.assets.json`, written by `dotnet restore` or a build). aislop passes `--no-restore`.
+- Time. `style` and `analyzers` load a full MSBuild workspace per target. With all three selected that is one `dotnet format` run per target; with a partial selection it is one per listed subcommand.
+- A project that `dotnet format` can load. It reports "Required references did not load" and finds nothing for projects whose references are unbuilt (for example a native or submodule dependency), so build those first and `exclude` folders such as a vendored submodule that the gate itself skips.
+- The rules and severities come from the repository's `.editorconfig`; aislop passes no `--severity` or `--diagnostics`, so `dotnet format`'s default severity (`warn`) applies, as it does for the plain command.
+
+**Severity.** With the default `[whitespace]` findings are warnings, as before. When `style` or `analyzers` is listed, every finding of this formatter (whitespace included) is an `error`: a score is density-based, so a few mechanical warnings in a large repository still round to 100 and would never fail `aislop ci`, while errors always do. Per-rule `rules:` overrides still apply on top.
+
+When `style` or `analyzers` is enabled, verification and rewrite prefer a root `.sln`, then `.slnx`. If the solution declares excluded or gitignored projects, only visible, restored member projects are eligible for individual passes. Opt-in verification fails before running the per-project passes if any in-scope project lacks restore evidence or would be dropped by the 32-project cap. Restore the projects, or use a root solution containing only visible projects to avoid the per-project cap. Default whitespace-only checks and rewrites keep their existing target selection behavior. An unsuccessful verification or unreadable report fails the format engine and `aislop ci`.
+
+`aislop fix` runs the selected passes. Only whitespace findings are labeled auto-fixable: the report does not say whether a style or analyzer diagnostic has a code fix. Diagnostics without a fix remain visible after verification.
 
 ## Linting
 

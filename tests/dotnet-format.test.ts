@@ -196,9 +196,14 @@ describe("dotnet format exclude scoping", () => {
 	const scopedContext = (
 		rootDirectory: string,
 		excludePatterns?: string[],
-	): Pick<EngineContext, "rootDirectory" | "excludePatterns"> => ({
+	): Pick<EngineContext, "rootDirectory" | "excludePatterns" | "config"> => ({
 		rootDirectory,
 		excludePatterns,
+		config: {
+			quality: { maxFunctionLoc: 80, maxFileLoc: 400, maxNesting: 5, maxParams: 6 },
+			security: { audit: false, auditTimeout: 0 },
+			lint: { typecheck: false, expoDoctor: false },
+		},
 	});
 
 	// The arguments dotnet format was told to exclude: everything between
