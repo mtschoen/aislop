@@ -58,7 +58,8 @@ const asSeverity = (raw: string | null): JbSeverity =>
 	raw === "ERROR" || raw === "SUGGESTION" || raw === "HINT" ? raw : "WARNING";
 
 // Regex parse (no XML dependency, matching dotnet.ts). Builds a TypeId->Severity
-// map from <IssueType> tags, then maps each <Issue> tag to a Diagnostic.
+// map from <IssueType> tags, then maps each <Issue> tag to a Diagnostic whose
+// severity is the issue's own Severity attribute, else its type's default.
 // Per-language floors and exclude sets are applied by the "Cpp" prefix test.
 // A parse exception propagates so the caller records the target as not-run.
 export const parseJbXml = (
@@ -87,7 +88,12 @@ export const parseJbXml = (
 		const isCpp = typeId.startsWith("Cpp");
 		const langOptions = isCpp ? options.cpp : options.csharp;
 		if (langOptions.excludeTypes.has(typeId)) continue;
-		const severity = severityByType.get(typeId) ?? "WARNING";
+		// jb writes a Severity on an <Issue> only when a settings layer (such as an
+		// .editorconfig promotion) moved it off the <IssueType> default; that
+		// per-issue value is the effective one.
+		const issueSeverity = attribute(tag, "Severity");
+		const severity =
+			issueSeverity !== null ? asSeverity(issueSeverity) : (severityByType.get(typeId) ?? "WARNING");
 		if (SEVERITY_RANK[severity] < SEVERITY_RANK[langOptions.severityFloor]) continue;
 
 		// jb reports File with backslash separators regardless of host OS, and on

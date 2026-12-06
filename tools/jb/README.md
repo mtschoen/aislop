@@ -7,13 +7,14 @@ suppressions and patterns on top of the jb defaults.
 
 ## aislop.DotSettings
 
-Currently ships one entry:
+Currently ships no inspection entries: the file is the carrier for the SSR
+patterns below. It does not suppress `InconsistentNaming`; that inspection binds
+to machine-global ReSharper configuration, so aislop hides it through the
+default `lint.csharp.jbExcludeTypes: [InconsistentNaming]`. A consumer opts in
+with `jbExcludeTypes: []`.
 
-- **InconsistentNaming suppression** (`DO_NOT_SHOW`): The `InconsistentNaming`
-  inspection binds to machine-global ReSharper configuration and ignores
-  solution-level settings, making its output unreliable and noisy in CLI usage.
-  aislop force-suppresses it via this settings file so the inspection count is
-  deterministic across machines.
+`--settings` layers on top of the solution's own `<Solution>.sln.DotSettings` or
+`.slnx.DotSettings`; it does not replace it (measured with jb 2026.2).
 
 ## TODO: SSR slop-pattern starter set (deferred)
 

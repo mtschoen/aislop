@@ -7,7 +7,7 @@ describe("bundled jb settings", () => {
 		const settingsPath = resolveBundledJbSettings();
 		expect(settingsPath).not.toBeNull();
 		const contents = fs.readFileSync(settingsPath as string, "utf-8");
-		expect(contents).toContain("=InconsistentNaming/@EntryIndexedValue");
-		expect(contents).toContain("DO_NOT_SHOW");
+		expect(contents).toContain("wpf:ResourceDictionary");
+		expect(contents).not.toContain("DO_NOT_SHOW");
 	});
 });

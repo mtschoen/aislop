@@ -104,7 +104,7 @@ lint:
     jb: true                              # run jb inspectcode if installed
     roslynator: true                      # run roslynator if installed
     jbSeverityFloor: WARNING              # ERROR | WARNING | SUGGESTION | HINT
-    jbExcludeTypes: [InconsistentNaming]  # CLI-unreliable; bound to machine-global config
+    jbExcludeTypes: [InconsistentNaming]  # default hides it (machine-global naming rules); [] opts in
     # jbProjects: "MyApp*"               # optional --project glob to scope big solutions
 ```
 
@@ -113,8 +113,8 @@ lint:
 | `projectEvaluation` | `false` | Allow MSBuild-backed lint, format, and NuGet audit passes. These may evaluate repository-controlled project files; enable only for repositories you trust. Forces `ci.failOnMissingTools: true`, overriding explicit `false`. Enabled C# analyzers with missing tools or no restored targets, and projects without restore evidence (including solution members), fail the gate. |
 | `jb` | `true` | Run jb inspectcode when installed |
 | `roslynator` | `true` | Run roslynator when installed |
-| `jbSeverityFloor` | `WARNING` | Drop jb findings below this severity |
-| `jbExcludeTypes` | `["InconsistentNaming"]` | Inspection type IDs to exclude from jb results |
+| `jbSeverityFloor` | `WARNING` | Drop jb findings below this severity. The effective severity decides: an issue's own `Severity` in the jb report (set when the solution's `.editorconfig` or `.DotSettings` moves it off the inspection default) wins over the inspection's default |
+| `jbExcludeTypes` | `["InconsistentNaming"]` | Inspection type IDs to exclude from jb results. Set `[]` to receive `InconsistentNaming` findings; the bundled settings no longer hide it |
 | `jbProjects` | (unset) | Optional `--project` glob passed to jb inspectcode to scope analysis in large solutions |
 
 #### jb time limit
