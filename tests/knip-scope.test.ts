@@ -241,6 +241,69 @@ describe("Knip file-scope gating and filtering", () => {
 	);
 
 	it.each([
+		{
+			id: "explicit-include-issue-219",
+			configInclude: ["src/changed.ts"],
+			optionInclude: ["src/changed.ts"],
+			expectedPairs: [{ rule: "knip/exports", filePath: "src/changed.ts" }],
+		},
+		{
+			id: "no-flag-full-scan-control",
+			configInclude: [],
+			optionInclude: undefined,
+			expectedPairs: [
+				{ rule: "knip/exports", filePath: "src/changed.ts" },
+				{ rule: "knip/exports", filePath: "src/untouched.ts" },
+				{ rule: "knip/types", filePath: "src/untouched.ts" },
+				{ rule: "knip/files", filePath: "src/untouched.ts" },
+				{ rule: "knip/binaries", filePath: "tests/untouched.test.ts" },
+				{ rule: "knip/dependencies", filePath: "package.json" },
+			],
+		},
+		{
+			id: "config-include-only-unchanged",
+			configInclude: ["src/changed.ts"],
+			optionInclude: undefined,
+			expectedPairs: [
+				{ rule: "knip/exports", filePath: "src/changed.ts" },
+				{ rule: "knip/exports", filePath: "src/untouched.ts" },
+				{ rule: "knip/types", filePath: "src/untouched.ts" },
+				{ rule: "knip/files", filePath: "src/untouched.ts" },
+				{ rule: "knip/binaries", filePath: "tests/untouched.test.ts" },
+				{ rule: "knip/dependencies", filePath: "package.json" },
+			],
+		},
+	])(
+		"scopes Knip findings only for explicit CLI include ($id)",
+		async ({ configInclude, optionInclude, expectedPairs }) => {
+			const configuration = {
+				...buildCodeQualityOnlyConfiguration(),
+				include: configInclude,
+			};
+
+			await scanCommand(rootDirectory, configuration, {
+				changes: false,
+				staged: false,
+				verbose: false,
+				json: true,
+				showHeader: false,
+				printBrand: false,
+				...(optionInclude ? { include: optionInclude } : {}),
+			});
+
+			const report = readCapturedJsonReport();
+			expect(runKnipMock).toHaveBeenCalledTimes(1);
+			expect(runKnipMock).toHaveBeenCalledWith(rootDirectory);
+			expect(
+				filterKnipDiagnostics(report.diagnostics).map(({ rule, filePath }) => ({
+					rule,
+					filePath,
+				})),
+			).toEqual(expectedPairs);
+		},
+	);
+
+	it.each([
 		{ id: "changes-mts", changes: true, staged: false, extension: "mts" },
 		{ id: "staged-mts", changes: false, staged: true, extension: "mts" },
 		{ id: "changes-cts", changes: true, staged: false, extension: "cts" },

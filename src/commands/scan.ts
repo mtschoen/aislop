@@ -109,37 +109,56 @@ const annotateResults = (
 	return { results: baselined?.results ?? contextResults, baselineSummary: baselined?.summary };
 };
 
-const runScanBody = async (prepared: PreparedScan, config: AislopConfig, options: ScanOptions) => {
-	const { resolvedDir: _resolvedDir, projectInfo, scanScope } = prepared;
-	const startTime = performance.now();
-	const showHeader = options.showHeader !== false;
-	const machineOutput = isMachineOutput(options);
-	const projectName = projectInfo.projectName ?? "project";
-	const language = languageLabelFor(projectInfo);
-	const printedHumanHeader = !machineOutput && showHeader;
-	const { files, scoreFileCount, scopeLabel, testFiles } = scanScope;
-	const scanCoverage = deriveScanCoverage(projectInfo.coverage, scoreFileCount);
+const shouldRestrictKnipToSelectedFiles = (options: ScanOptions): boolean =>
+	(options.command ?? "scan") === "scan" && Boolean(options.include?.length);
 
+const writeScanPreamble = (
+	prepared: PreparedScan,
+	options: ScanOptions,
+	printedHumanHeader: boolean,
+	machineOutput: boolean,
+): void => {
+	const { projectInfo, scanScope } = prepared;
 	if (printedHumanHeader) {
 		process.stdout.write(
 			renderHeader({
 				version: APP_VERSION,
 				command: "Scan result",
-				context: [projectName, language, `${scoreFileCount} files`],
+				context: [
+					projectInfo.projectName ?? "project",
+					languageLabelFor(projectInfo),
+					`${scanScope.scoreFileCount} files`,
+				],
 				brand: options.printBrand !== false,
 			}),
 		);
 	}
-
 	if (!machineOutput) {
-		process.stdout.write(renderScopeRow(`${files.length + testFiles.length} ${scopeLabel}`));
+		process.stdout.write(
+			renderScopeRow(
+				`${scanScope.files.length + scanScope.testFiles.length} ${scanScope.scopeLabel}`,
+			),
+		);
 	}
+};
+
+const runScanBody = async (prepared: PreparedScan, config: AislopConfig, options: ScanOptions) => {
+	const { projectInfo, scanScope } = prepared;
+	const startTime = performance.now();
+	const showHeader = options.showHeader !== false;
+	const machineOutput = isMachineOutput(options);
+	const printedHumanHeader = !machineOutput && showHeader;
+	const { scoreFileCount } = scanScope;
+	const scanCoverage = deriveScanCoverage(projectInfo.coverage, scoreFileCount);
+
+	writeScanPreamble(prepared, options, printedHumanHeader, machineOutput);
 
 	const { results: unannotated, suppressedCount } = await runScanEngines(
 		prepared,
 		config,
 		machineOutput,
 		options.command ?? "scan",
+		{ restrictKnipToSelectedFiles: shouldRestrictKnipToSelectedFiles(options) },
 	);
 	if (suppressedCount > 0 && !machineOutput) {
 		log.muted(`Suppressed ${suppressedCount} finding(s) via aislop-ignore directives`);

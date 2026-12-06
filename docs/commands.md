@@ -262,6 +262,8 @@ aislop scan --include "src/**"
 aislop scan --exclude "dist,generated"
 ```
 
+When `--include` is passed to `aislop scan`, Knip still analyzes the full project when eligible, but only reports findings whose file path matches the selected paths. Project-wide security dependency audits are unchanged by `--include`.
+
 ## Examples
 
 ```bash

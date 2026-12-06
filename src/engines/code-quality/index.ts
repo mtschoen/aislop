@@ -14,7 +14,7 @@ const isJavaScriptManifest = (relativePath: string): boolean =>
 
 const selectKnipPromise = (context: EngineContext): Promise<Diagnostic[]> | null => {
 	if (context.config.allowProjectLocalTools === false) return null;
-	if (context.dependencyAuditScope !== "files") {
+	if (context.dependencyAuditScope !== "files" && !context.restrictKnipToSelectedFiles) {
 		return hasJavaScriptOrTypeScript(context.languages) ? runKnip(context.rootDirectory) : null;
 	}
 	const selectedPaths = new Set(

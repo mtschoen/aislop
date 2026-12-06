@@ -90,6 +90,7 @@ export interface EngineContext {
 	readonly dependencyAuditFiles?: string[];
 	readonly dependencyAuditLanguages?: Language[];
 	readonly dependencyAuditScope?: "full" | "files";
+	readonly restrictKnipToSelectedFiles?: boolean;
 	readonly invokingCommand?: "ci" | "scan";
 	files?: string[];
 	testFiles?: string[];

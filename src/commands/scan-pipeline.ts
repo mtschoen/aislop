@@ -64,6 +64,7 @@ export const runScanEngines = async (
 	config: AislopConfig,
 	machineOutput: boolean,
 	invokingCommand: "ci" | "scan" = "scan",
+	options?: { restrictKnipToSelectedFiles?: boolean },
 ): Promise<{ results: EngineResult[]; suppressedCount: number }> => {
 	const { resolvedDir, scanScope, projectInfo } = prepared;
 	const configDir = findConfigDir(resolvedDir);
@@ -88,6 +89,7 @@ export const runScanEngines = async (
 			dependencyAuditFiles: scanScope.dependencyAuditFiles,
 			dependencyAuditLanguages: prepared.dependencyAuditLanguages,
 			dependencyAuditScope: scanScope.dependencyAuditScope,
+			restrictKnipToSelectedFiles: options?.restrictKnipToSelectedFiles,
 			invokingCommand,
 			files: scanScope.files,
 			excludePatterns: prepared.excludePatterns,
