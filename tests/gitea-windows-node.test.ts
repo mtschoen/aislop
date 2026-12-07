@@ -122,14 +122,16 @@ describe("Gitea Windows host Node supported-range guard", () => {
 		for (const index of laterStepIndexes) expect(guardIndex).toBeLessThan(index);
 	});
 
-	it("skips only tests/sync-consumers.test.ts on Windows pull_request runs and keeps Ubuntu unfiltered (issue 215)", () => {
+	it("skips sync-consumers on Windows PRs and cli-ergonomics on all PR test legs (issues 215, 222)", () => {
 		expect(windowsTestStep.shell).toBe("pwsh");
 		expect(windowsTestStep.run.trim()).toBe(
-			"pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }} ${{ github.event_name == 'pull_request' && '--exclude=tests/sync-consumers.test.ts' || '' }} ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}",
+			"pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }} ${{ github.event_name == 'pull_request' && '--exclude=tests/sync-consumers.test.ts --exclude=tests/cli-ergonomics.test.ts' || '' }} ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}",
 		);
 		for (const step of ubuntuSteps) {
 			if (step.name === "Test" || step.name === "Measure coverage") {
-				expect(step.run).not.toContain("--exclude=");
+				expect(step.run).toContain(
+					"${{ github.event_name == 'pull_request' && '--exclude=tests/cli-ergonomics.test.ts' || '' }}",
+				);
 				expect(step.run).not.toContain("sync-consumers.test.ts");
 			}
 		}

@@ -141,16 +141,20 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # PR runs exclude cli-ergonomics.test.ts (issue 222); PR coverage reflects
+      # the smaller suite, while pushes, merge-train, and manual runs run all tests.
       - name: Test
         if: matrix.node-version != '22.23.3'
         run: >-
           pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
+          ${{ github.event_name == 'pull_request' && '--exclude=tests/cli-ergonomics.test.ts' || '' }}
           ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}
 
       - name: Measure coverage
         if: matrix.node-version == '22.23.3'
         run: >-
           pnpm test:coverage --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
+          ${{ github.event_name == 'pull_request' && '--exclude=tests/cli-ergonomics.test.ts' || '' }}
           ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}
 
       - name: Post coverage status
@@ -284,7 +288,7 @@ jobs:
         shell: pwsh
         run: >-
           pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
-          ${{ github.event_name == 'pull_request' && '--exclude=tests/sync-consumers.test.ts' || '' }}
+          ${{ github.event_name == 'pull_request' && '--exclude=tests/sync-consumers.test.ts --exclude=tests/cli-ergonomics.test.ts' || '' }}
           ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}
 
       - name: Write test timings even if tests failed
@@ -320,6 +324,8 @@ jobs:
     needs: [test-ubuntu, test-windows]
     if: ${{ always() }}
     runs-on: ubuntu-latest
+    outputs:
+      dotnet_lint_scope: ${{ steps.dotnet_scope.outputs.scope }}
     steps:
       - name: Require both legs to pass
         env:
@@ -336,6 +342,65 @@ jobs:
             exit 1
           fi
           echo "Build & test gate satisfied."
+
+      # Only a positive unrelated PR diff skips dotnet-lint; any checkout, git,
+      # or classification failure leaves the output empty so the C# job runs.
+      - name: Checkout PR head for C# scope check
+        id: checkout_pr
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify PR diff for C# lint scope
+        id: dotnet_scope
+        if: github.event_name == 'pull_request' && steps.checkout_pr.outcome == 'success'
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=commonjs <<'NODE'
+          (() => {
+            const fs = require("node:fs");
+            const { spawnSync } = require("node:child_process");
+            const baseSha = process.env.BASE_SHA ?? "";
+            const headSha = process.env.HEAD_SHA ?? "";
+            const outputFile = process.env.GITHUB_OUTPUT ?? "";
+            const sha = /^[0-9a-f]{40}$/i;
+            const keep = (reason) => console.log(`dotnet-lint scope: keep (${reason})`);
+            if (!sha.test(baseSha) || !sha.test(headSha) || !outputFile) return keep("missing or invalid PR metadata");
+            const git = (args) => {
+              const r = spawnSync("git", args, { encoding: "utf8" });
+              return !r.error && r.signal === null && r.status === 0 && typeof r.stdout === "string" ? r.stdout : null;
+            };
+            const head = git(["rev-parse", "--verify", "HEAD"]);
+            if (!head || head.trim().toLowerCase() !== headSha.toLowerCase()) return keep("checkout HEAD mismatch or unreadable");
+            const base = git(["merge-base", baseSha, headSha])?.trim() ?? "";
+            if (!sha.test(base)) return keep("merge base unavailable");
+            const diff = git(["diff", "--name-only", "-z", "--no-renames", base, headSha]);
+            if (!diff || !diff.endsWith("\0")) return keep("empty or unreadable PR diff");
+            const paths = diff.slice(0, -1).split("\0");
+            const exact = new Set([
+              "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md",
+              "AGENTS.md", "CLAUDE.md", "GEMINI.md", "PLAN.md", "TEST-REPORT.md", "LICENSE",
+              "action.yml", ".markdownlintignore", ".pre-commit-hooks.yaml", ".maintenance.json",
+            ]);
+            const prefixes = ["docs/", "action/", "assets/", "editors/"];
+            const unrelated = (p) =>
+              Boolean(p) && !p.startsWith("/") && !p.includes("\\") && !p.split("/").includes("..") &&
+              (exact.has(p) || prefixes.some((prefix) => p.startsWith(prefix)));
+            if (paths.length > 0 && paths.every(unrelated)) {
+              fs.appendFileSync(outputFile, "scope=unrelated\n", "utf8");
+              console.log("dotnet-lint scope: skip (all changed paths positively unrelated)");
+            } else {
+              keep("relevant or unclassified path present");
+            }
+          })();
+          NODE
 
   quality-gate:
     name: Quality gate
@@ -466,6 +531,7 @@ jobs:
   dotnet-lint:
     name: C# lint integration
     needs: check
+    if: ${{ !(github.event_name == 'pull_request' && !startsWith(github.ref, 'refs/heads/pr-crew/merge-train/') && !startsWith(github.head_ref, 'pr-crew/merge-train/') && needs.check.outputs.dotnet_lint_scope == 'unrelated') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

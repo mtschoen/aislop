@@ -330,3 +330,230 @@ describe("Gitea C# lint integration gate", () => {
 		expectWorkflowFailure({ assetsAfterRestore: false }, /assets/);
 	});
 });
+
+type GitMockResult = {
+	error?: Error;
+	signal?: string | null;
+	status?: number | null;
+	stdout?: string;
+};
+
+type ClassifierHarnessOptions = {
+	baseSha?: string;
+	diff?: GitMockResult;
+	headSha?: string;
+	mergeBase?: GitMockResult;
+	outputFile?: string;
+	revParseHead?: GitMockResult;
+};
+
+const baseSha = "1111111111111111111111111111111111111111";
+const headSha = "2222222222222222222222222222222222222222";
+const mergeBaseSha = "3333333333333333333333333333333333333333";
+
+const classifierProgram = () => {
+	const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8"));
+	const step = workflow.jobs.check.steps.find(
+		(entry: { id?: string }) => entry.id === "dotnet_scope",
+	);
+	expect(step, "check job defines the dotnet_scope classifier step").toBeDefined();
+	const match = step.run.match(/node --input-type=commonjs <<'NODE'\n([\s\S]*?)\nNODE\s*$/);
+	expect(match, "the classifier heredoc is extractable").not.toBeNull();
+	return match[1] as string;
+};
+
+const runClassifier = (options: ClassifierHarnessOptions = {}) => {
+	const program = classifierProgram();
+	const commands: string[][] = [];
+	let outputContent = "";
+	let stdout = "";
+	const resolvedBase = options.baseSha === undefined ? baseSha : options.baseSha;
+	const resolvedHead = options.headSha === undefined ? headSha : options.headSha;
+	const resolvedOutput =
+		options.outputFile === undefined ? "/fake/github-output" : options.outputFile;
+
+	const gitResult = (override: GitMockResult | undefined, defaultStdout: string) => ({
+		error: override?.error,
+		signal: override?.signal ?? null,
+		status: override?.status === undefined ? 0 : override.status,
+		stdout: override?.stdout === undefined ? defaultStdout : override.stdout,
+	});
+
+	const requireFake = (identifier: string) => {
+		if (identifier === "node:fs") {
+			return {
+				appendFileSync: (filePath: string, data: string) => {
+					expect(filePath).toBe(resolvedOutput);
+					outputContent += data;
+				},
+			};
+		}
+		if (identifier === "node:child_process") {
+			return {
+				spawnSync: (command: string, arguments_: string[]) => {
+					expect(command).toBe("git");
+					commands.push(arguments_);
+					if (arguments_[0] === "rev-parse") {
+						return gitResult(options.revParseHead, `${resolvedHead}\n`);
+					}
+					if (arguments_[0] === "merge-base") {
+						return gitResult(options.mergeBase, `${mergeBaseSha}\n`);
+					}
+					if (arguments_[0] === "diff") {
+						return gitResult(options.diff, "");
+					}
+					throw new Error(`unexpected git invocation: ${arguments_.join(" ")}`);
+				},
+			};
+		}
+		throw new Error(`unexpected import: ${identifier}`);
+	};
+
+	vm.runInNewContext(program, {
+		console: {
+			log: (message: unknown) => {
+				stdout += `${String(message)}\n`;
+			},
+		},
+		process: {
+			env: {
+				BASE_SHA: resolvedBase,
+				HEAD_SHA: resolvedHead,
+				GITHUB_OUTPUT: resolvedOutput,
+			},
+		},
+		require: requireFake,
+	});
+
+	return { commands, outputContent, stdout };
+};
+
+describe("Gitea C# lint PR scope classifier and guard (issue 222)", () => {
+	it("wires check as producer and guards dotnet-lint only for proven unrelated PRs", () => {
+		const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8"));
+		const checkJob = workflow.jobs.check;
+		const dotnetJob = workflow.jobs["dotnet-lint"];
+		const qualityGateJob = workflow.jobs["quality-gate"];
+
+		expect(checkJob.outputs).toEqual({
+			dotnet_lint_scope: "${{ steps.dotnet_scope.outputs.scope }}",
+		});
+
+		const gateIndex = checkJob.steps.findIndex(
+			(step: { name?: string }) => step.name === "Require both legs to pass",
+		);
+		const checkoutIndex = checkJob.steps.findIndex(
+			(step: { id?: string }) => step.id === "checkout_pr",
+		);
+		const scopeIndex = checkJob.steps.findIndex(
+			(step: { id?: string }) => step.id === "dotnet_scope",
+		);
+		expect(gateIndex).toBeGreaterThanOrEqual(0);
+		expect(checkoutIndex).toBeGreaterThan(gateIndex);
+		expect(scopeIndex).toBeGreaterThan(checkoutIndex);
+
+		const checkoutStep = checkJob.steps[checkoutIndex];
+		expect(checkoutStep.if).toBe("github.event_name == 'pull_request'");
+		expect(checkoutStep["continue-on-error"]).toBe(true);
+		expect(checkoutStep.uses).toBe("actions/checkout@v4");
+		expect(checkoutStep.with).toEqual({
+			ref: "${{ github.event.pull_request.head.sha }}",
+			"fetch-depth": 0,
+			"persist-credentials": false,
+		});
+
+		const scopeStep = checkJob.steps[scopeIndex];
+		expect(scopeStep.if).toBe(
+			"github.event_name == 'pull_request' && steps.checkout_pr.outcome == 'success'",
+		);
+		expect(scopeStep["continue-on-error"]).toBe(true);
+		expect(scopeStep.env).toEqual({
+			BASE_SHA: "${{ github.event.pull_request.base.sha }}",
+			HEAD_SHA: "${{ github.event.pull_request.head.sha }}",
+		});
+
+		// dotnet-lint must still require check to succeed (no always() bypass) and
+		// skip only on non-merge-train pull_request events with scope == 'unrelated'.
+		expect(dotnetJob.needs).toBe("check");
+		expect(dotnetJob.if).toBe(
+			"${{ !(github.event_name == 'pull_request' && !startsWith(github.ref, 'refs/heads/pr-crew/merge-train/') && !startsWith(github.head_ref, 'pr-crew/merge-train/') && needs.check.outputs.dotnet_lint_scope == 'unrelated') }}",
+		);
+		expect(dotnetJob.if).not.toContain("always()");
+		expect(qualityGateJob.needs).toBe("check");
+		expect(qualityGateJob.if).toBeUndefined();
+	});
+
+	it.each([
+		{ name: "docs-only change", paths: ["docs/rules.md", "docs/ci.md"] },
+		{ name: "top-level markdown", paths: ["README.md", "CHANGELOG.md"] },
+		{
+			name: "known unrelated surfaces",
+			paths: ["action/index.js", "assets/logo.svg", "editors/vscode/README.md", "AGENTS.md"],
+		},
+	])("publishes unrelated output for $name", ({ paths }) => {
+		const result = runClassifier({ diff: { stdout: `${paths.join("\0")}\0` } });
+		expect(result.outputContent).toBe("scope=unrelated\n");
+		expect(result.commands).toEqual([
+			["rev-parse", "--verify", "HEAD"],
+			["merge-base", baseSha, headSha],
+			["diff", "--name-only", "-z", "--no-renames", mergeBaseSha, headSha],
+		]);
+		expect(result.stdout).not.toContain("::");
+	});
+
+	it.each([
+		{ name: "dotnet engine source", paths: ["src/engines/dotnet-lint.ts"] },
+		{ name: "formatter engine source", paths: ["src/engines/format/csharp.ts"] },
+		{ name: "bundled JB settings", paths: ["tools/jb/aislop.DotSettings"] },
+		{ name: "dotnet fixture", paths: ["tests/fixtures/dotnet/sample-project/Bad.cs"] },
+		{ name: "package manifest", paths: ["package.json"] },
+		{ name: "lockfile", paths: ["pnpm-lock.yaml"] },
+		{ name: "Gitea workflow", paths: [".gitea/workflows/ci.yml"] },
+		{ name: "GitHub workflow", paths: [".github/workflows/ci.yml"] },
+		{ name: "C# example config", paths: ["examples/csharp.yml"] },
+		{ name: "CI helper", paths: ["ci/baked-toolchain.sh"] },
+		{ name: "shared CLI source", paths: ["src/cli.ts"] },
+		{ name: "other test file (no catch-all)", paths: ["tests/scoring.test.ts"] },
+		{ name: "mixed unrelated and relevant", paths: ["docs/ci.md", "src/engines/dotnet.ts"] },
+		{ name: "mixed unrelated and unknown", paths: ["README.md", "new-unclassified-file.txt"] },
+		{
+			name: "move from relevant path to docs (both sides reported)",
+			paths: ["src/engines/dotnet-lint.ts", "docs/moved.md"],
+		},
+		{
+			name: "deletion of relevant fixture path",
+			paths: ["tests/fixtures/dotnet/format-style-project/Seeded.cs"],
+		},
+		{ name: "path traversal segment", paths: ["docs/../src/cli.ts"] },
+	])("keeps dotnet-lint running for $name", ({ paths }) => {
+		const result = runClassifier({ diff: { stdout: `${paths.join("\0")}\0` } });
+		expect(result.outputContent).toBe("");
+		expect(result.stdout).not.toContain("::");
+	});
+
+	it.each([
+		{ name: "missing base SHA", options: { baseSha: "" } },
+		{ name: "invalid head SHA", options: { headSha: "not-a-sha" } },
+		{ name: "missing GITHUB_OUTPUT", options: { outputFile: "" } },
+		{ name: "checkout HEAD mismatch", options: { revParseHead: { stdout: `${baseSha}\n` } } },
+		{ name: "git rev-parse failure", options: { revParseHead: { status: 128 } } },
+		{ name: "git merge-base failure", options: { mergeBase: { status: 1 } } },
+		{
+			name: "git diff failure with partial unrelated output",
+			options: { diff: { status: 128, stdout: "docs/ci.md\0" } },
+		},
+		{
+			name: "git diff spawn error",
+			options: { diff: { error: new Error("git missing"), stdout: "docs/ci.md\0" } },
+		},
+		{
+			name: "git diff terminated by signal",
+			options: { diff: { status: null, signal: "SIGTERM", stdout: "docs/ci.md\0" } },
+		},
+		{ name: "zero changed paths", options: { diff: { stdout: "" } } },
+		{ name: "malformed diff missing trailing NUL", options: { diff: { stdout: "docs/ci.md" } } },
+	])("fails open (keeps dotnet-lint) on $name", ({ options }) => {
+		const result = runClassifier(options);
+		expect(result.outputContent).toBe("");
+	});
+});
