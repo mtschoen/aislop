@@ -19,13 +19,13 @@ interface KnipFileIssue {
 	unlisted?: KnipIssueItem[];
 	unresolved?: KnipIssueItem[];
 	binaries?: KnipIssueItem[];
+	files?: KnipIssueItem[];
 	exports?: KnipIssueItem[];
 	types?: KnipIssueItem[];
 	duplicates?: KnipIssueItem[];
 }
 
 interface KnipJsonOutput {
-	files?: string[];
 	issues?: KnipFileIssue[];
 }
 
@@ -235,6 +235,46 @@ export const findKnipRuntime = (
 	return { binPath, cwd };
 };
 
+const collectUnusedFile = (
+	fileIssue: KnipFileIssue,
+	rootDirectory: string,
+	knipCwd: string,
+): Diagnostic[] => {
+	if (!Array.isArray(fileIssue.files) || fileIssue.files.length === 0) return [];
+	const filePath = getRelativePathWithinRoot(rootDirectory, knipCwd, fileIssue.file);
+	if (!filePath) return [];
+	return [
+		{
+			filePath,
+			engine: "code-quality",
+			rule: "knip/files",
+			severity: "warning",
+			message: KNIP_MESSAGE_MAP.files,
+			help: "This file is not imported by any other file in the project.",
+			line: 0,
+			column: 0,
+			category: "Dead Code",
+			fixable: false,
+		},
+	];
+};
+
+export const collectKnipDiagnostics = (
+	parsed: KnipJsonOutput,
+	rootDirectory: string,
+	knipCwd: string,
+): Diagnostic[] => {
+	const diagnostics: Diagnostic[] = [];
+	const issueTypes = [...DEPENDENCY_TYPES, "exports", "types", "duplicates"] as const;
+	for (const fileIssue of parsed.issues ?? []) {
+		diagnostics.push(...collectUnusedFile(fileIssue, rootDirectory, knipCwd));
+		for (const type of issueTypes) {
+			diagnostics.push(...collectIssues(fileIssue, type, rootDirectory, knipCwd));
+		}
+	}
+	return diagnostics;
+};
+
 export const runKnipDependencyCheck = async (rootDirectory: string): Promise<Diagnostic[]> => {
 	const all = await runKnip(rootDirectory);
 	return all.filter((d) => d.rule === "knip/dependencies" || d.rule === "knip/devDependencies");
@@ -318,34 +358,7 @@ export const runKnip = async (rootDirectory: string): Promise<Diagnostic[]> => {
 		if (!result.stdout) return [];
 		const parsed = JSON.parse(result.stdout) as KnipJsonOutput;
 
-		const diagnostics: Diagnostic[] = [];
-		const files = parsed.files ?? [];
-		for (const unusedFile of files) {
-			const filePath = getRelativePathWithinRoot(rootDirectory, knipRuntime.cwd, unusedFile);
-			if (!filePath) continue;
-			diagnostics.push({
-				filePath,
-				engine: "code-quality",
-				rule: "knip/files",
-				severity: "warning",
-				message: KNIP_MESSAGE_MAP.files,
-				help: "This file is not imported by any other file in the project.",
-				line: 0,
-				column: 0,
-				category: "Dead Code",
-				fixable: false,
-			});
-		}
-
-		const issues = parsed.issues ?? [];
-		const issueTypes = [...DEPENDENCY_TYPES, "exports", "types", "duplicates"] as const;
-		for (const fileIssue of issues) {
-			for (const type of issueTypes) {
-				diagnostics.push(...collectIssues(fileIssue, type, rootDirectory, knipRuntime.cwd));
-			}
-		}
-
-		return diagnostics;
+		return collectKnipDiagnostics(parsed, rootDirectory, knipRuntime.cwd);
 	} catch {
 		return [];
 	}

@@ -68,7 +68,10 @@ describe("runKnip", () => {
 		const workspaceRoot = tmpDir;
 		const packageRoot = path.join(workspaceRoot, "packages", "app");
 		fs.mkdirSync(packageRoot, { recursive: true });
-		fs.writeFileSync(path.join(workspaceRoot, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
+		fs.writeFileSync(
+			path.join(workspaceRoot, "pnpm-workspace.yaml"),
+			"packages:\n  - packages/*\n",
+		);
 		fs.writeFileSync(
 			path.join(packageRoot, "package.json"),
 			JSON.stringify({
@@ -179,5 +182,39 @@ describe("unused file path safety", () => {
 		expect(safePath).toBe(unusedPath);
 		if (safePath) fs.unlinkSync(safePath);
 		expect(fs.existsSync(unusedPath)).toBe(false);
+	});
+});
+
+describe("collectKnipDiagnostics unused files", () => {
+	it("reports a Knip 6.38 issues[].files entry as a knip/files diagnostic", async () => {
+		const { collectKnipDiagnostics } = await import("../src/engines/code-quality/knip.js");
+		const report = {
+			issues: [
+				{ file: "src/outside.ts", files: [{ name: undefined }] },
+				{ file: "src/unused.d.ts", files: [{}] },
+				{ file: "src/index.ts", files: [], exports: [{ name: "kept", line: 1, col: 2 }] },
+			],
+		};
+
+		const diagnostics = collectKnipDiagnostics(report, tmpDir, tmpDir);
+
+		expect(diagnostics.filter((d) => d.rule === "knip/files").map((d) => d.filePath)).toEqual([
+			"src/outside.ts",
+			"src/unused.d.ts",
+		]);
+		expect(diagnostics.some((d) => d.rule === "knip/exports")).toBe(true);
+	});
+
+	it("still drops unused-file reports outside the scan root", async () => {
+		const { collectKnipDiagnostics } = await import("../src/engines/code-quality/knip.js");
+		const root = path.join(tmpDir, "app");
+
+		const diagnostics = collectKnipDiagnostics(
+			{ issues: [{ file: "../victim.ts", files: [{}] }] },
+			root,
+			root,
+		);
+
+		expect(diagnostics).toEqual([]);
 	});
 });
