@@ -1,0 +1,500 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runJbLint } from "../../src/engines/lint/jb.js";
+import {
+	computeJbCacheKey,
+	type JbCacheInputs,
+	openJbCacheSession,
+	resolveJbIdentity,
+} from "../../src/engines/lint/jb-cache.js";
+import type { EngineContext } from "../../src/engines/types.js";
+
+const { runSubprocessMock } = vi.hoisted(() => ({ runSubprocessMock: vi.fn() }));
+vi.mock("../../src/utils/subprocess.js", async (importOriginal) => {
+	const original = await importOriginal<typeof import("../../src/utils/subprocess.js")>();
+	const { withDotnetSolutionList } = await import("../helpers/dotnet-solution-list.js");
+	return { ...original, runSubprocess: withDotnetSolutionList(runSubprocessMock) };
+});
+
+const baseInputs = (rootDirectory: string): JbCacheInputs => ({
+	rootDirectory,
+	target: "App.sln",
+	jbIdentity: "JetBrains Inspect Code 2026.2|1:2",
+	settingsContent: "<settings/>",
+	severityFloor: "SUGGESTION",
+	projectScope: "App;App.Tests",
+	includeCsharp: true,
+	includeCpp: false,
+	msbuildProperties: undefined,
+	aislopVersion: "0.16.0",
+});
+
+describe("computeJbCacheKey", () => {
+	let root: string;
+	beforeEach(() => {
+		root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-jbkey-"));
+		fs.writeFileSync(path.join(root, ".editorconfig"), "root = true\n");
+		fs.mkdirSync(path.join(root, "src"));
+		fs.writeFileSync(path.join(root, "src", ".editorconfig"), "[*.cs]\n");
+	});
+	afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+	it("is stable for identical inputs", () => {
+		expect(computeJbCacheKey(baseInputs(root), "")).toBe(computeJbCacheKey(baseInputs(root), ""));
+	});
+
+	it.each<[string, Partial<JbCacheInputs>]>([
+		["jb version", { jbIdentity: "JetBrains Inspect Code 2026.3|1:2" }],
+		["settings content", { settingsContent: "<settings changed/>" }],
+		["severity floor", { severityFloor: "WARNING" }],
+		["project list", { projectScope: "App" }],
+		["aislop version", { aislopVersion: "0.17.0" }],
+		["target", { target: "Other.sln" }],
+		["msbuild properties", { msbuildProperties: "Configuration=Release" }],
+		["languages", { includeCpp: true }],
+	])("changes when the %s changes", (_name, override) => {
+		expect(computeJbCacheKey({ ...baseInputs(root), ...override }, "")).not.toBe(
+			computeJbCacheKey(baseInputs(root), ""),
+		);
+	});
+
+	it("changes when the epoch changes", () => {
+		expect(computeJbCacheKey(baseInputs(root), "2")).not.toBe(
+			computeJbCacheKey(baseInputs(root), "1"),
+		);
+	});
+
+	it("changes when any .editorconfig in the tree is edited", () => {
+		const before = computeJbCacheKey(baseInputs(root), "");
+		fs.writeFileSync(
+			path.join(root, "src", ".editorconfig"),
+			"[*.cs]\ndotnet_diagnostic.X.severity=error\n",
+		);
+		expect(computeJbCacheKey(baseInputs(root), "")).not.toBe(before);
+	});
+
+	it("changes when a .DotSettings file is edited and ignores bin and obj", () => {
+		const before = computeJbCacheKey(baseInputs(root), "");
+		fs.mkdirSync(path.join(root, "obj"));
+		fs.writeFileSync(path.join(root, "obj", ".editorconfig"), "generated");
+		expect(computeJbCacheKey(baseInputs(root), "")).toBe(before);
+		fs.writeFileSync(path.join(root, "App.sln.DotSettings"), "<a/>");
+		expect(computeJbCacheKey(baseInputs(root), "")).not.toBe(before);
+	});
+});
+
+describe("openJbCacheSession", () => {
+	let root: string;
+	let cachesRoot: string;
+	const environment = (): NodeJS.ProcessEnv => ({ AISLOP_JB_CACHES_HOME: cachesRoot });
+	beforeEach(() => {
+		root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-jbsession-"));
+		cachesRoot = path.join(root, "caches");
+	});
+	afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+	it("uses a removed-on-close temporary directory when the variable is unset", () => {
+		const session = openJbCacheSession(baseInputs(root), {});
+		expect(session.persistent).toBe(false);
+		expect(session.cachesHome).toBe(session.reportDirectory);
+		expect(path.basename(session.cachesHome)).toMatch(/^aislop-jb-/);
+		session.close();
+		expect(fs.existsSync(session.cachesHome)).toBe(false);
+	});
+
+	it("keeps the keyed directory across sessions and reports it restored", () => {
+		const first = openJbCacheSession(baseInputs(root), environment());
+		expect(first.persistent).toBe(true);
+		expect(first.restored).toBe(false);
+		fs.writeFileSync(path.join(first.cachesHome, "model.bin"), "x");
+		first.close();
+		expect(fs.existsSync(first.cachesHome)).toBe(true);
+		expect(fs.existsSync(first.reportDirectory)).toBe(false);
+		const second = openJbCacheSession(baseInputs(root), environment());
+		expect(second.cachesHome).toBe(first.cachesHome);
+		expect(second.restored).toBe(true);
+		second.discard();
+		expect(second.restored).toBe(false);
+		expect(fs.readdirSync(second.cachesHome)).toEqual([]);
+		second.close();
+	});
+
+	it("starts empty when the epoch changes", () => {
+		const first = openJbCacheSession(baseInputs(root), environment());
+		fs.writeFileSync(path.join(first.cachesHome, "model.bin"), "x");
+		first.close();
+		const second = openJbCacheSession(baseInputs(root), {
+			...environment(),
+			AISLOP_JB_CACHE_EPOCH: "2",
+		});
+		expect(second.restored).toBe(false);
+		expect(second.cachesHome).not.toBe(first.cachesHome);
+		second.close();
+	});
+
+	it("gives a concurrent run private caches while the lock is held", () => {
+		const first = openJbCacheSession(baseInputs(root), environment());
+		const second = openJbCacheSession(baseInputs(root), environment());
+		expect(second.persistent).toBe(false);
+		expect(second.notice).toContain("in use by another aislop run");
+		expect(second.cachesHome).not.toBe(first.cachesHome);
+		second.close();
+		first.close();
+		const third = openJbCacheSession(baseInputs(root), environment());
+		expect(third.persistent).toBe(true);
+		third.close();
+	});
+
+	it("treats an existing empty or abandoned lock as contention without removing it", () => {
+		const first = openJbCacheSession(baseInputs(root), environment());
+		fs.writeFileSync(path.join(first.cachesHome, "model.bin"), "x");
+		const lockPath = `${first.cachesHome}.lock`;
+		first.close();
+		fs.writeFileSync(lockPath, "");
+		const second = openJbCacheSession(baseInputs(root), environment());
+		expect(second.persistent).toBe(false);
+		expect(second.notice).toContain("AISLOP_JB_CACHE_EPOCH");
+		expect(fs.existsSync(lockPath)).toBe(true);
+		expect(fs.readdirSync(first.cachesHome)).toContain("model.bin");
+		second.close();
+	});
+
+	it("switches to a fresh private cache when discarding the keyed cache fails", () => {
+		const first = openJbCacheSession(baseInputs(root), environment());
+		fs.writeFileSync(path.join(first.cachesHome, "model.bin"), "x");
+		first.close();
+		const second = openJbCacheSession(baseInputs(root), environment());
+		const keyedDirectory = second.cachesHome;
+		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		const originalRmSync = fs.rmSync.bind(fs);
+		const rmSpy = vi.spyOn(fs, "rmSync").mockImplementation((target, options) => {
+			if (target === keyedDirectory) {
+				const err = new Error("EBUSY: resource busy or locked") as NodeJS.ErrnoException;
+				err.code = "EBUSY";
+				throw err;
+			}
+			return originalRmSync(target, options);
+		});
+		try {
+			second.discard();
+			expect(second.persistent).toBe(false);
+			expect(second.restored).toBe(false);
+			expect(second.cachesHome).not.toBe(keyedDirectory);
+			expect(fs.readdirSync(second.cachesHome)).toEqual([]);
+			expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("rerunning in private caches"));
+			const fallbackDirectory = second.cachesHome;
+			second.close();
+			expect(fs.existsSync(fallbackDirectory)).toBe(false);
+		} finally {
+			rmSpy.mockRestore();
+			errorSpy.mockRestore();
+		}
+	});
+
+	it("falls back to a temporary directory with a notice when the jb version is unknown", () => {
+		const session = openJbCacheSession(null, environment());
+		expect(session.persistent).toBe(false);
+		expect(session.notice).toContain("jb version could not be determined");
+		session.close();
+	});
+});
+
+describe("resolveJbIdentity", () => {
+	it("returns the banner line with the launcher fingerprint", async () => {
+		const identity = await resolveJbIdentity("jb", process.cwd(), async () => ({
+			stdout: "\nJetBrains Inspect Code 2026.2\nmore",
+		}));
+		expect(identity).toMatch(/^JetBrains Inspect Code 2026\.2\|/);
+	});
+
+	it("returns null when jb cannot print its banner", async () => {
+		expect(
+			await resolveJbIdentity("jb", process.cwd(), async () => {
+				throw new Error("spawn jb ENOENT");
+			}),
+		).toBeNull();
+		expect(await resolveJbIdentity("jb", process.cwd(), async () => ({ stdout: "" }))).toBeNull();
+	});
+});
+
+const context = (rootDirectory: string): EngineContext => ({
+	rootDirectory,
+	languages: ["csharp"],
+	frameworks: [],
+	installedTools: { jb: true },
+	config: {
+		quality: { maxFunctionLoc: 80, maxFileLoc: 400, maxNesting: 5, maxParams: 6 },
+		security: { audit: false, auditTimeout: 0 },
+		lint: { typecheck: false, expoDoctor: false },
+	},
+});
+
+describe("runJbLint with a persistent cache", () => {
+	let root: string;
+	let cachesRoot: string;
+	const inspections = (): string[][] =>
+		runSubprocessMock.mock.calls
+			.map((call) => call[1] as string[])
+			.filter((args) => args.includes("--format=Xml"));
+	const cachesArgument = (args: string[]): string =>
+		(args.find((value) => value.startsWith("--caches-home=")) as string).slice(
+			"--caches-home=".length,
+		);
+
+	beforeEach(() => {
+		root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-jbrun-"));
+		cachesRoot = path.join(root, "caches");
+		fs.writeFileSync(path.join(root, "App.sln"), "");
+		runSubprocessMock.mockReset();
+		vi.stubEnv("AISLOP_JB_CACHES_HOME", cachesRoot);
+		vi.spyOn(console, "error").mockImplementation(() => {});
+	});
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.restoreAllMocks();
+		fs.rmSync(root, { recursive: true, force: true });
+	});
+
+	const succeedWithReport = async (_command: string, args: string[]) => {
+		if (args[1] === "--help")
+			return { stdout: "JetBrains Inspect Code 2026.2\n", stderr: "", exitCode: 0 };
+		const output = args.find((value) => value.startsWith("--output=")) as string;
+		fs.writeFileSync(
+			output.slice("--output=".length),
+			'<Report><Issues><Project Name="App" /></Issues></Report>',
+		);
+		return { stdout: "", stderr: "", exitCode: 0 };
+	};
+
+	it("passes the keyed caches directory, keeps it, and never adds --no-build", async () => {
+		runSubprocessMock.mockImplementation(succeedWithReport);
+		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		const [args] = inspections();
+		const caches = cachesArgument(args);
+		expect(path.dirname(caches)).toBe(path.resolve(cachesRoot));
+		expect(fs.existsSync(caches)).toBe(true);
+		expect(args).not.toContain("--no-build");
+		expect(fs.existsSync(`${caches}.lock`)).toBe(false);
+	});
+
+	it("inspects with private caches and leaves no lock when the keyed cache cannot be read", async () => {
+		// Outside the scanned tree, so the cache-key walk does not list the keyed directory itself.
+		const externalCachesRoot = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-jbcaches-"));
+		vi.stubEnv("AISLOP_JB_CACHES_HOME", externalCachesRoot);
+		runSubprocessMock.mockImplementation(succeedWithReport);
+		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		const keyedDirectory = path.join(externalCachesRoot, fs.readdirSync(externalCachesRoot)[0]);
+		fs.writeFileSync(path.join(keyedDirectory, "model.bin"), "x");
+		runSubprocessMock.mockClear();
+		let unreadableReads = 0;
+		const originalReaddirSync = fs.readdirSync.bind(fs) as (...readArguments: unknown[]) => unknown;
+		const readSpy = vi.spyOn(fs, "readdirSync").mockImplementation(((
+			...readArguments: unknown[]
+		) => {
+			if (readArguments[0] === keyedDirectory) {
+				unreadableReads += 1;
+				throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+			}
+			return originalReaddirSync(...readArguments);
+		}) as typeof fs.readdirSync);
+		try {
+			await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		} finally {
+			readSpy.mockRestore();
+		}
+		expect(unreadableReads).toBeGreaterThan(0);
+		const [args] = inspections();
+		expect(path.dirname(cachesArgument(args))).not.toBe(path.resolve(externalCachesRoot));
+		expect(fs.existsSync(`${keyedDirectory}.lock`)).toBe(false);
+		fs.rmSync(externalCachesRoot, { recursive: true, force: true });
+	});
+
+	it("does not use the persistent cache for a C++-only inspection", async () => {
+		runSubprocessMock.mockImplementation(succeedWithReport);
+		await runJbLint(context(root), { includeCsharp: false, includeCpp: true });
+		const [args] = inspections();
+		expect(args).toContain("--no-build");
+		expect(cachesArgument(args)).toMatch(/aislop-jb-/);
+		expect(fs.existsSync(cachesRoot)).toBe(false);
+	});
+
+	it("wipes a restored cache and reruns once cold when the run fails", async () => {
+		let inspection = 0;
+		runSubprocessMock.mockImplementation(async (command: string, args: string[]) => {
+			if (!args.includes("--format=Xml")) return succeedWithReport(command, args);
+			inspection++;
+			const caches = cachesArgument(args);
+			if (inspection === 1) {
+				fs.writeFileSync(path.join(caches, "model.bin"), "x");
+				return succeedWithReport(command, args);
+			}
+			if (inspection === 2) {
+				expect(fs.readdirSync(caches)).toContain("model.bin");
+				throw new Error("jb subprocess failed");
+			}
+			expect(fs.readdirSync(caches)).toEqual([]);
+			return succeedWithReport(command, args);
+		});
+		const warm = await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		expect(warm.failures).toEqual([]);
+		const result = await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		expect(inspection).toBe(3);
+		expect(result.failures).toEqual([]);
+		expect(console.error).toHaveBeenCalledWith(expect.stringContaining("rerunning once cold"));
+	});
+
+	it("fails the cold retry when the second process writes no report after a rejected warm report", async () => {
+		fs.mkdirSync(path.join(root, "App", "obj"), { recursive: true });
+		fs.writeFileSync(path.join(root, "App", "App.csproj"), "<Project />");
+		fs.writeFileSync(path.join(root, "App", "obj", "project.assets.json"), "{}");
+		fs.writeFileSync(
+			path.join(root, "App.sln"),
+			'Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "App", "App\\App.csproj", "{11111111-1111-1111-1111-111111111111}"\nEndProject\n',
+		);
+		const strictContext: EngineContext = {
+			...context(root),
+			config: {
+				...context(root).config,
+				lint: {
+					...context(root).config.lint,
+					csharp: {
+						projectEvaluation: true,
+						jb: true,
+						roslynator: false,
+						jbSeverityFloor: "WARNING",
+						jbExcludeTypes: [],
+					},
+				},
+			},
+		};
+		let inspection = 0;
+		runSubprocessMock.mockImplementation(async (command: string, args: string[]) => {
+			if (!args.includes("--format=Xml")) return succeedWithReport(command, args);
+			inspection++;
+			const caches = cachesArgument(args);
+			if (inspection === 1) {
+				fs.writeFileSync(path.join(caches, "model.bin"), "x");
+				const output = args.find((value) => value.startsWith("--output=")) as string;
+				fs.writeFileSync(
+					output.slice("--output=".length),
+					'<Report><Issues><Project Name="App" /></Issues></Report>',
+				);
+				return { stdout: "Analyzing files\nInspecting App.csproj\n", stderr: "", exitCode: 0 };
+			}
+			if (inspection === 2) {
+				// Restored run writes complete XML but omits project evidence for App.
+				const output = args.find((value) => value.startsWith("--output=")) as string;
+				fs.writeFileSync(
+					output.slice("--output=".length),
+					'<Report><Issues><Project Name="App" /></Issues></Report>',
+				);
+				return { stdout: "Analyzing files\n", stderr: "", exitCode: 0 };
+			}
+			// Cold retry prints progress, exits 1, and writes no XML.
+			return { stdout: "Analyzing files\nInspecting App.csproj\n", stderr: "boom", exitCode: 1 };
+		});
+		const warm = await runJbLint(strictContext, { includeCsharp: true, includeCpp: false });
+		expect(warm.failures).toEqual([]);
+		const retry = await runJbLint(strictContext, { includeCsharp: true, includeCpp: false });
+		expect(inspection).toBe(3);
+		expect(retry.failures).toHaveLength(1);
+		expect(retry.failures[0]?.reason).toContain("no report written");
+	});
+
+	it("does not rerun when a cold persistent run fails", async () => {
+		runSubprocessMock.mockImplementation(async (_command: string, args: string[]) => {
+			if (args[1] === "--help")
+				return { stdout: "JetBrains Inspect Code 2026.2\n", stderr: "", exitCode: 0 };
+			throw new Error("jb crashed");
+		});
+		const result = await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		expect(inspections()).toHaveLength(1);
+		expect(result.failures).toHaveLength(1);
+	});
+
+	it.each([
+		{
+			input: "the jb banner is unavailable",
+			prepare: () => {
+				runSubprocessMock.mockImplementation(async (command: string, args: string[]) => {
+					if (args[1] === "--help") throw new Error("spawn jb ENOENT");
+					return succeedWithReport(command, args);
+				});
+			},
+			notice: "jb version could not be determined",
+		},
+		{
+			input: "a cache-key config file cannot be read",
+			prepare: () => {
+				const configuration = path.join(root, ".editorconfig");
+				fs.writeFileSync(configuration, "root = true\n");
+				const { readFileSync } = fs;
+				vi.spyOn(fs, "readFileSync").mockImplementation((file, options) => {
+					if (file === configuration) throw new Error("ENOENT: .editorconfig");
+					return readFileSync(file, options);
+				});
+			},
+			notice: "ENOENT: .editorconfig",
+		},
+		{
+			input: "a cache-key directory cannot be listed",
+			prepare: () => {
+				const directory = path.join(root, "optional-tools");
+				fs.mkdirSync(directory);
+				const { readdirSync } = fs;
+				vi.spyOn(fs, "readdirSync").mockImplementation((target, options) => {
+					if (target === directory) throw new Error("EACCES: optional-tools");
+					return readdirSync(target, options);
+				});
+			},
+			notice: "EACCES: optional-tools",
+		},
+		{
+			input: "the persistent cache lock cannot be created",
+			prepare: () => {
+				const { openSync } = fs;
+				vi.spyOn(fs, "openSync").mockImplementation((target, flags, mode) => {
+					if (
+						typeof target === "string" &&
+						path.dirname(target) === cachesRoot &&
+						target.endsWith(".lock") &&
+						flags === "wx"
+					) {
+						throw Object.assign(new Error("EACCES: lock create denied"), { code: "EACCES" });
+					}
+					return openSync(target, flags, mode);
+				});
+			},
+			notice: "EACCES: lock create denied",
+			rootContents: [],
+		},
+	])("falls back to private caches when $input", async ({ prepare, notice, rootContents }) => {
+		runSubprocessMock.mockImplementation(succeedWithReport);
+		prepare();
+		const result = await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		expect(result.failures).toEqual([]);
+		const [args] = inspections();
+		const caches = cachesArgument(args);
+		expect(path.dirname(caches)).toBe(os.tmpdir());
+		expect(fs.existsSync(caches)).toBe(false);
+		expect(fs.existsSync(cachesRoot) ? fs.readdirSync(cachesRoot) : undefined).toEqual(
+			rootContents,
+		);
+		expect(console.error).toHaveBeenCalledWith(expect.stringContaining(notice));
+	});
+
+	it("passes AISLOP_JB_MSBUILD_PROPERTIES as --properties", async () => {
+		vi.stubEnv("AISLOP_JB_MSBUILD_PROPERTIES", "Configuration=Release;Platform=x64");
+		runSubprocessMock.mockImplementation(succeedWithReport);
+		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		expect(inspections()[0]).toContain("--properties:Configuration=Release;Platform=x64");
+	});
+
+	it("passes no --properties by default", async () => {
+		runSubprocessMock.mockImplementation(succeedWithReport);
+		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		expect(inspections()[0].some((value) => value.startsWith("--properties"))).toBe(false);
+	});
+});

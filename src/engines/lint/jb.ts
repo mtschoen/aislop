@@ -1,12 +1,11 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { DEFAULT_CONFIG } from "../../config/defaults.js";
 import { projectRelativePosix } from "../../utils/paths.js";
-import { runSerializedMsbuildPass } from "../msbuild-serial.js";
 import { runSubprocess, truncateFailureDetail } from "../../utils/subprocess.js";
 import { resolveBundledJbSettings, resolveToolBinary } from "../../utils/tooling.js";
 import { findJbTargets, projectsSkippedNotice } from "../dotnet-targets.js";
+import { runSerializedMsbuildPass } from "../msbuild-serial.js";
 import type {
 	AnalyzerExecution,
 	AnalyzerRunResult,
@@ -19,12 +18,17 @@ import {
 	buildExecution,
 	type CsharpProjectInventory,
 	createCsharpProjectInventory,
-	getSolutionIndex,
-	isSolutionTarget,
 	toRelative,
 } from "./csharp-execution.js";
-import { checkSolutionProjectEvidence, parseJbProjectEvidence } from "./csharp-project-evidence.js";
 import { unrestoredProjectFailures } from "./csharp-strict-evaluation.js";
+import {
+	JB_CACHES_HOME_VARIABLE,
+	type JbCacheSession,
+	readMsbuildProperties,
+	resolveJbIdentity,
+} from "./jb-cache.js";
+import { projectNameInScope } from "./jb-scope.js";
+import { type JbTargetRequest, runJbTarget, targetFailure } from "./jb-target.js";
 import { decodeEntities, xmlAttribute } from "./xml-entities.js";
 
 const JB_TOOL: AnalyzerExecution["tool"] = "jb inspectcode";
@@ -36,7 +40,7 @@ interface JbLanguageOptions {
 	severityFloor: JbSeverity;
 }
 
-interface JbParseOptions {
+export interface JbParseOptions {
 	csharp: JbLanguageOptions;
 	cpp: JbLanguageOptions;
 }
@@ -93,7 +97,9 @@ export const parseJbXml = (
 		// per-issue value is the effective one.
 		const issueSeverity = attribute(tag, "Severity");
 		const severity =
-			issueSeverity !== null ? asSeverity(issueSeverity) : (severityByType.get(typeId) ?? "WARNING");
+			issueSeverity !== null
+				? asSeverity(issueSeverity)
+				: (severityByType.get(typeId) ?? "WARNING");
 		if (SEVERITY_RANK[severity] < SEVERITY_RANK[langOptions.severityFloor]) continue;
 
 		// jb reports File with backslash separators regardless of host OS, and on
@@ -164,28 +170,6 @@ const reportLooksComplete = (report: string): boolean => COMPLETE_REPORT_SHAPE.t
 
 const reportHasProject = (report: string): boolean => /<Project\b/.test(report);
 
-const escapeRegExpCharacters = (text: string): string =>
-	text.replace(/[.+^${}()|[\]\\]/g, String.raw`\$&`);
-
-// A jb wildcard: '*' matches any run, '?' any single character.
-const wildcardToRegExp = (pattern: string): RegExp =>
-	new RegExp(
-		`^${pattern
-			.split("*")
-			.map((part) => part.split("?").map(escapeRegExpCharacters).join("."))
-			.join(".*")}$`,
-		"i",
-	);
-
-// jb's --project is a ';'-separated list of project-name wildcards.
-const projectNameInScope = (name: string, projectScope: string | undefined): boolean => {
-	if (!projectScope) return true;
-	return projectScope
-		.split(";")
-		.filter((pattern) => pattern.length > 0)
-		.some((pattern) => wildcardToRegExp(pattern).test(name));
-};
-
 // Pick the lower of two severity floors so the inspectcode pre-filter lets both
 // languages' issues through; parseJbXml re-applies each language's floor authoritatively.
 const minSeverityFloor = (a: JbSeverity, b: JbSeverity): JbSeverity =>
@@ -193,40 +177,46 @@ const minSeverityFloor = (a: JbSeverity, b: JbSeverity): JbSeverity =>
 
 const analyzeJbTarget = async (
 	context: EngineContext,
-	jb: string,
-	settings: string | null,
-	parseOptions: JbParseOptions,
-	coarseFloor: JbSeverity,
-	projectScope: string | undefined,
-	includeCsharp: boolean,
-	includeCpp: boolean,
-	target: string,
+	request: JbTargetRequest,
+	session: JbCacheSession,
 ): Promise<AnalyzerRunResult & { stdout?: string }> => {
-	// Fresh caches every run: jb's result cache survives config edits and a cold
-	// cache yields partial reports. Removed in the finally block.
-	let cachesHome: string | undefined;
+	const {
+		jb,
+		settings,
+		parseOptions,
+		coarseFloor,
+		projectScope,
+		includeCsharp,
+		includeCpp,
+		target,
+	} = request;
 	try {
-		cachesHome = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-jb-"));
-		const outputPath = path.join(cachesHome, "report.xml");
+		const outputPath = path.join(session.reportDirectory, "report.xml");
+		// Remove any prior attempt's report so a failed cold retry cannot inherit it.
+		fs.rmSync(outputPath, { force: true });
 		const args = [
 			"inspectcode",
 			target,
 			"--format=Xml",
 			`--output=${outputPath}`,
-			`--caches-home=${cachesHome}`,
+			`--caches-home=${session.cachesHome}`,
 			// Coarse pre-filter only; parseJbXml re-applies per-language floors.
 			`--severity=${coarseFloor}`,
 		];
 		if (settings) args.push(`--settings=${settings}`);
 		if (projectScope) args.push(`--project=${projectScope}`);
+		const msbuildProperties = readMsbuildProperties();
+		if (msbuildProperties) args.push(`--properties:${msbuildProperties}`);
 		if (includeCsharp) {
 			// Solution-wide analysis ensures cross-project symbol usage is indexed,
 			// preventing spurious UnusedAutoPropertyAccessor.Global / UnusedMember.Global
 			// findings on cold caches.
 			args.push("--swea");
 		}
-		// C++-only inspection does not require an MSBuild build pass.
-		// C# inspections require the build pass for project model and intermediate assemblies.
+		// C++-only inspection does not require an MSBuild build pass. C# inspections
+		// require the build pass for project model and intermediate assemblies, and a
+		// kept cache never runs with --no-build (a stale project model); the persistent
+		// cache is only opened for C# inspections.
 		if (includeCpp && !includeCsharp) {
 			args.push("--no-build");
 		}
@@ -262,26 +252,8 @@ const analyzeJbTarget = async (
 	} catch (error) {
 		return {
 			diagnostics: [],
-			failures: includeCsharp
-				? [
-						{
-							tool: JB_TOOL,
-							target: projectRelativePosix(context.rootDirectory, target),
-							reason: error instanceof Error ? error.message : String(error),
-						},
-					]
-				: [],
+			failures: includeCsharp ? [targetFailure(context, request, error)] : [],
 		};
-	} finally {
-		if (cachesHome) {
-			try {
-				fs.rmSync(cachesHome, { recursive: true, force: true });
-			} catch (cleanupError) {
-				console.error(
-					`aislop: warning: failed to clean up cache directory ${cachesHome}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
-				);
-			}
-		}
 	}
 };
 
@@ -359,49 +331,30 @@ export const runJbLint = async (
 
 	const diagnostics: Diagnostic[] = [];
 	const analyzedProjects: string[] = [];
+	const jbIdentity =
+		options.includeCsharp && process.env[JB_CACHES_HOME_VARIABLE]?.trim()
+			? await resolveJbIdentity(jbBinary, context.rootDirectory, runSubprocess)
+			: null;
 	for (const target of selection.targets) {
-		const result = await analyzeJbTarget(
+		const result = await runJbTarget(
 			context,
-			jbBinary,
-			settings,
-			parseOptions,
-			coarseFloor,
-			projectScope,
-			options.includeCsharp,
-			options.includeCpp,
-			target,
+			{
+				jb: jbBinary,
+				settings,
+				parseOptions,
+				coarseFloor,
+				projectScope,
+				includeCsharp: options.includeCsharp,
+				includeCpp: options.includeCpp,
+				target,
+				jbIdentity,
+				csharpInventory,
+			},
+			analyzeJbTarget,
 		);
 		diagnostics.push(...result.diagnostics);
 		failures.push(...result.failures);
-		if (result.failures.length === 0) {
-			if (isSolutionTarget(target)) {
-				const solution = getSolutionIndex(csharpInventory, target);
-				if (options.includeCsharp) {
-					const coverage = await checkSolutionProjectEvidence(
-						{
-							tool: JB_TOOL,
-							rootDirectory: context.rootDirectory,
-							solutionPath: target,
-							inventory: csharpInventory,
-							excludePatterns: context.excludePatterns,
-							requireRestoreEvidence: context.config.lint.csharp?.projectEvaluation === true,
-							inScope: (projectPath) =>
-								(
-									solution.byPath.get(projectPath)?.map((project) => project.name) ?? [
-										path.posix.basename(projectPath, path.posix.extname(projectPath)),
-									]
-								).some((name) => projectNameInScope(name, projectScope)),
-						},
-						parseJbProjectEvidence(result.stdout ?? ""),
-					);
-					analyzedProjects.push(...coverage.analyzedProjects);
-					if (coverage.failure) failures.push(coverage.failure);
-				}
-			} else if (projectNameInScope(path.basename(target, path.extname(target)), projectScope)) {
-				// jb names a project after its project file; --project scopes this run too.
-				analyzedProjects.push(toRelative(context, target));
-			}
-		}
+		analyzedProjects.push(...result.analyzedProjects);
 	}
 	const executions = options.includeCsharp
 		? [
