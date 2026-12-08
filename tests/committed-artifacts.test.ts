@@ -1,12 +1,15 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { prepareScan, runScanEngines } from "../src/commands/scan-pipeline.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
 import { parseConfig } from "../src/config/schema.js";
-import { detectCommittedArtifacts } from "../src/engines/ai-slop/committed-artifacts.js";
+import {
+	detectCommittedArtifacts,
+	inspectCommittedArtifacts,
+} from "../src/engines/ai-slop/committed-artifacts.js";
 import { aiSlopEngine } from "../src/engines/ai-slop/index.js";
 import type { EngineContext } from "../src/engines/types.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
@@ -387,6 +390,53 @@ describe("detectCommittedArtifacts outside a repository", () => {
 		write(root, "dump.json", sized(600));
 		await expect(detectCommittedArtifacts(makeContext(root))).resolves.toEqual([]);
 	});
+});
+
+describe("detectCommittedArtifacts below an unrecognized ancestor .git", () => {
+	it.skipIf(!gitAvailable)(
+		"is quiet for an export beneath an empty ancestor .git directory",
+		async () => {
+			const parent = makeDirectory();
+			fs.mkdirSync(path.join(parent, ".git"));
+			const root = path.join(parent, "export");
+			write(root, "run.log", "x");
+			const result = await inspectCommittedArtifacts(makeContext(root));
+			expect(result).toEqual({ diagnostics: [], missingTools: [], failures: [] });
+		},
+	);
+
+	it.skipIf(!gitAvailable)(
+		"still fails closed for a damaged repository missing .git/refs",
+		async () => {
+			const root = makeRepository({ "run.log": "x" });
+			fs.rmSync(path.join(root, ".git", "refs"), { recursive: true, force: true });
+			const result = await inspectCommittedArtifacts(makeContext(root));
+			expect(result.failures).toHaveLength(1);
+		},
+	);
+
+	it.skipIf(!gitAvailable)(
+		"fails closed when the ancestor .git metadata cannot be probed",
+		async () => {
+			const parent = makeDirectory();
+			fs.mkdirSync(path.join(parent, ".git"));
+			const root = path.join(parent, "export");
+			write(root, "run.log", "x");
+			const realStat = fs.statSync;
+			const probe = vi.spyOn(fs, "statSync").mockImplementation(((target: fs.PathLike) => {
+				if (String(target).endsWith(path.join(".git", "HEAD"))) {
+					throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+				}
+				return realStat(target);
+			}) as typeof fs.statSync);
+			try {
+				const result = await inspectCommittedArtifacts(makeContext(root));
+				expect(result.failures).toHaveLength(1);
+			} finally {
+				probe.mockRestore();
+			}
+		},
+	);
 });
 
 describe("quality.maxTrackedFileBytes configuration", () => {

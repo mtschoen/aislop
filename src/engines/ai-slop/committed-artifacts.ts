@@ -68,10 +68,40 @@ type TrackedFileInventory =
 	| { kind: "missing-git" }
 	| { kind: "failed"; reason: string };
 
+/** True only when the probe proves the entry is absent; any other error leaves it unknown. */
+const isProvablyAbsent = (error: unknown): boolean => {
+	const code = (error as NodeJS.ErrnoException | undefined)?.code;
+	return code === "ENOENT" || code === "ENOTDIR";
+};
+
+/**
+ * Evidence of a Git checkout: a gitfile, or a directory holding checkout metadata.
+ * A probe that fails for any reason other than absence (for example EACCES) counts as
+ * evidence, so inaccessible metadata is unknown, never a clean scan.
+ */
+const isRecognizedGitEntry = (gitEntry: string): boolean => {
+	let stats: fs.Stats;
+	try {
+		stats = fs.statSync(gitEntry);
+	} catch (error) {
+		return !isProvablyAbsent(error);
+	}
+	if (stats.isFile()) return true;
+	if (!stats.isDirectory()) return false;
+	return ["HEAD", "objects", "refs", "index"].some((name) => {
+		try {
+			fs.statSync(path.join(gitEntry, name));
+			return true;
+		} catch (error) {
+			return !isProvablyAbsent(error);
+		}
+	});
+};
+
 const hasRepositoryAncestor = (rootDirectory: string): boolean => {
 	let current = path.resolve(rootDirectory);
 	for (;;) {
-		if (fs.existsSync(path.join(current, ".git"))) return true;
+		if (isRecognizedGitEntry(path.join(current, ".git"))) return true;
 		const parent = path.dirname(current);
 		if (parent === current) return false;
 		current = parent;
