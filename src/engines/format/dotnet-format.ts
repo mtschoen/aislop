@@ -6,12 +6,12 @@ import { normalizeExcludePatterns } from "../../utils/exclude.js";
 import { expandBraceLists } from "../../utils/globs.js";
 import { toPosix } from "../../utils/paths.js";
 import { runSubprocess } from "../../utils/subprocess.js";
-import { runSerializedMsbuildPass } from "../msbuild-serial.js";
 import {
 	findDotnetTargets,
 	findFormatGateTargets,
 	MAXIMUM_PROJECT_TARGETS,
 } from "../dotnet-targets.js";
+import { runSerializedMsbuildPass } from "../msbuild-serial.js";
 import type { Diagnostic, EngineContext } from "../types.js";
 import {
 	type DotnetFormatPass,
