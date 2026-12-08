@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveHookFiles, runScopedScan } from "../../src/hooks/io/scoped-scan.js";
+import { makeStandaloneTempDir } from "../helpers/standalone-temp.js";
 
 const { spawnSync } = vi.hoisted(() => ({ spawnSync: vi.fn() }));
 
@@ -31,7 +31,7 @@ const EM_DASH = String.fromCodePoint(0x2014);
 const tempDirs: string[] = [];
 
 const makeTempProject = (): string => {
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-hook-safe-"));
+	const dir = makeStandaloneTempDir("aislop-hook-safe-");
 	tempDirs.push(dir);
 	return dir;
 };

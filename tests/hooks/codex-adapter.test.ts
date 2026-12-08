@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -10,6 +9,7 @@ import {
 	runCodexStopHook,
 } from "../../src/hooks/adapters/codex.js";
 import { hasAislopConfig } from "../../src/hooks/adapters/runtime.js";
+import { makeStandaloneTempDir } from "../helpers/standalone-temp.js";
 
 describe("Codex adapter", () => {
 	it("extracts every touched path from an apply_patch command", () => {
@@ -83,7 +83,7 @@ describe("Codex project opt-in guard", () => {
 	let project: string;
 
 	beforeEach(() => {
-		project = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-codex-optin-"));
+		project = makeStandaloneTempDir("aislop-codex-optin-");
 		fs.mkdirSync(path.join(project, "src"));
 		fs.writeFileSync(path.join(project, "src", "a.ts"), "export const value = 1;\n");
 	});

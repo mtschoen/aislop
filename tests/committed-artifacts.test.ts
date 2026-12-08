@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { prepareScan, runScanEngines } from "../src/commands/scan-pipeline.js";
@@ -10,6 +9,7 @@ import { parseConfig } from "../src/config/schema.js";
 import { detectCommittedArtifacts } from "../src/engines/ai-slop/committed-artifacts.js";
 import { aiSlopEngine } from "../src/engines/ai-slop/index.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const isGitAvailable = (): boolean => {
 	try {
@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 const makeDirectory = (): string => {
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-committed-"));
+	const dir = makeStandaloneTempDir("aislop-committed-");
 	tempDirs.push(dir);
 	return dir;
 };

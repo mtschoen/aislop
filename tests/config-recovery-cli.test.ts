@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const cli = path.resolve("dist/cli.js");
 const WARNING_LINE = "Invalid aislop configuration field";
@@ -21,7 +21,7 @@ const writeConfig = (content: string) =>
 	fs.writeFileSync(path.join(root, ".aislop", "config.yml"), content);
 
 beforeEach(() => {
-	root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-config-recovery-"));
+	root = makeStandaloneTempDir("aislop-config-recovery-");
 	fs.mkdirSync(path.join(root, ".aislop"));
 	fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "x", private: true }));
 	fs.writeFileSync(path.join(root, "index.ts"), "export const value = 1;\n");

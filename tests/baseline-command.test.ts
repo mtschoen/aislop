@@ -1,10 +1,10 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { baselinePruneCommand, baselineWriteCommand } from "../src/commands/baseline.js";
 import { ciCommand } from "../src/commands/ci.js";
 import { parseConfig } from "../src/config/schema.js";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 let root: string;
 
@@ -57,7 +57,7 @@ const quietly = async <T>(run: () => Promise<T>): Promise<T> => {
 const baselineFile = () => path.join(root, ".aislop", "ci-baseline.json");
 
 beforeEach(() => {
-	root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-baseline-cmd-"));
+	root = makeStandaloneTempDir("aislop-baseline-cmd-");
 	writeSource("package.json", '{"name":"fixture","version":"1.0.0"}\n');
 	writeSource("src/app.ts", SWALLOWED);
 });

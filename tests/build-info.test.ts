@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildBuildInfo, gitRevParseHead, resolveCommitSha } from "../src/utils/build-info.js";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const VALID_SHA_A = "0123456789abcdef0123456789abcdef01234567";
 const VALID_SHA_B = "abcdef0123456789abcdef0123456789abcdef01";
@@ -58,7 +58,7 @@ describe("gitRevParseHead", () => {
 	let tmpDir: string;
 
 	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-build-info-"));
+		tmpDir = makeStandaloneTempDir("aislop-build-info-");
 	});
 
 	afterEach(() => {
@@ -77,8 +77,10 @@ describe("gitRevParseHead", () => {
 		execFileSync("git", ["add", "file.txt"], { cwd: tmpDir, stdio: "ignore" });
 		execFileSync("git", ["commit", "-m", "init", "--no-verify"], { cwd: tmpDir, stdio: "ignore" });
 
-		const expected = execFileSync("git", ["rev-parse", "HEAD"], { cwd: tmpDir, encoding: "utf-8" })
-			.trim();
+		const expected = execFileSync("git", ["rev-parse", "HEAD"], {
+			cwd: tmpDir,
+			encoding: "utf-8",
+		}).trim();
 
 		expect(gitRevParseHead(tmpDir)).toBe(expected);
 		expect(gitRevParseHead(tmpDir)).toHaveLength(40);

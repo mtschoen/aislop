@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -7,6 +6,7 @@ import {
 	renderClaudeOutput,
 	runClaudeFileChangedHook,
 } from "../../src/hooks/adapters/claude.js";
+import { makeStandaloneTempDir } from "../helpers/standalone-temp.js";
 
 const { spawnSync } = vi.hoisted(() => ({ spawnSync: vi.fn() }));
 
@@ -62,7 +62,7 @@ describe("runClaudeFileChangedHook", () => {
 	let previousStateDir: string | undefined;
 
 	const makeTempDir = (): string => {
-		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-file-changed-"));
+		const dir = makeStandaloneTempDir("aislop-file-changed-");
 		tempDirs.push(dir);
 		return dir;
 	};

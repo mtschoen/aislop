@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
@@ -13,6 +12,7 @@ import {
 } from "../src/config/index.js";
 import { recoverFromIssues } from "../src/config/recovery.js";
 import { parseConfig } from "../src/config/schema.js";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const withStderr = (run: () => void): string => {
 	const chunks: string[] = [];
@@ -537,7 +537,7 @@ describe("findConfigDir", () => {
 	let tmpDir: string;
 
 	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-test-"));
+		tmpDir = makeStandaloneTempDir("aislop-test-");
 	});
 
 	afterEach(() => {
@@ -577,7 +577,7 @@ describe("loadConfig", () => {
 	let tmpDir: string;
 
 	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-config-test-"));
+		tmpDir = makeStandaloneTempDir("aislop-config-test-");
 	});
 
 	afterEach(() => {
