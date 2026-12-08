@@ -204,26 +204,44 @@ const captureStdout = async (run: () => Promise<unknown>): Promise<string> => {
 };
 
 describe("fix --changes --base", () => {
+	let seedDirectory = "";
 	let tmpDir = "";
 	let baseSha = "";
 
+	// Seed the immutable two-commit history once and copy it per case: the cases
+	// rewrite the working tree and add untracked files, so each needs a private copy.
+	beforeAll(() => {
+		seedDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-fix-scope-seed-"));
+		try {
+			git(seedDirectory, ["init"]);
+			git(seedDirectory, ["config", "user.email", "test@example.com"]);
+			git(seedDirectory, ["config", "user.name", "test"]);
+			git(seedDirectory, ["config", "commit.gpgsign", "false"]);
+			write(seedDirectory, "untouched.ts", UNUSED_IMPORT);
+			git(seedDirectory, ["add", "."]);
+			git(seedDirectory, ["commit", "-m", "base", "--no-verify"]);
+			baseSha = gitOutput(seedDirectory, ["rev-parse", "HEAD"]);
+			git(seedDirectory, ["checkout", "-b", "feature"]);
+			write(seedDirectory, "changed.ts", UNUSED_IMPORT);
+			git(seedDirectory, ["add", "."]);
+			git(seedDirectory, ["commit", "-m", "feat", "--no-verify"]);
+		} catch (error) {
+			fs.rmSync(seedDirectory, { recursive: true, force: true });
+			seedDirectory = "";
+			throw error;
+		}
+	}, SEED_SETUP_TIMEOUT_MS);
+
+	afterAll(() => {
+		if (seedDirectory) {
+			fs.rmSync(seedDirectory, { recursive: true, force: true });
+			seedDirectory = "";
+		}
+	});
+
 	beforeEach(() => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-fix-scope-"));
-		git(tmpDir, ["init"]);
-		git(tmpDir, ["config", "user.email", "test@example.com"]);
-		git(tmpDir, ["config", "user.name", "test"]);
-		git(tmpDir, ["config", "commit.gpgsign", "false"]);
-		write(tmpDir, "untouched.ts", UNUSED_IMPORT);
-		git(tmpDir, ["add", "."]);
-		git(tmpDir, ["commit", "-m", "base", "--no-verify"]);
-		baseSha = execFileSync("git", ["rev-parse", "HEAD"], {
-			cwd: tmpDir,
-			encoding: "utf8",
-		}).trim();
-		git(tmpDir, ["checkout", "-b", "feature"]);
-		write(tmpDir, "changed.ts", UNUSED_IMPORT);
-		git(tmpDir, ["add", "."]);
-		git(tmpDir, ["commit", "-m", "feat", "--no-verify"]);
+		fs.cpSync(seedDirectory, tmpDir, { recursive: true });
 	});
 
 	afterEach(() => {
