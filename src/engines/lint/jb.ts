@@ -30,6 +30,7 @@ import {
 } from "./jb-cache.js";
 import { projectNameInScope } from "./jb-scope.js";
 import { type JbTargetRequest, runJbTarget, targetFailure } from "./jb-target.js";
+import { withVcxprojSkip } from "./jb-vcxproj-skip.js";
 import { decodeEntities, xmlAttribute } from "./xml-entities.js";
 
 const JB_TOOL: AnalyzerExecution["tool"] = "jb inspectcode";
@@ -352,7 +353,7 @@ export const runJbLint = async (
 				jbIdentity,
 				csharpInventory,
 			},
-			analyzeJbTarget,
+			withVcxprojSkip(analyzeJbTarget),
 		);
 		diagnostics.push(...result.diagnostics);
 		failures.push(...result.failures);

@@ -144,7 +144,7 @@ const decodeDeclaredXmlEncoding = (raw: Buffer): string | null => {
 	}
 };
 
-const decodeSolutionContent = (raw: Buffer, isSlnx: boolean): string | null => {
+export const decodeSolutionContent = (raw: Buffer, isSlnx: boolean): string | null => {
 	if (raw.length >= 4 && raw[0] === 0xff && raw[1] === 0xfe && raw[2] === 0x00 && raw[3] === 0x00) {
 		return decodeUtf32(raw.subarray(4), true);
 	}

@@ -12,7 +12,13 @@ import {
 } from "../../src/engines/lint/jb.js";
 import type { EngineContext } from "../../src/engines/types.js";
 
-const { runSubprocessMock } = vi.hoisted(() => ({ runSubprocessMock: vi.fn() }));
+const { runSubprocessMock, probeMock } = vi.hoisted(() => ({
+	runSubprocessMock: vi.fn(),
+	probeMock: vi.fn(() => true),
+}));
+vi.mock("../../src/engines/lint/vc-targets-probe.js", () => ({
+	visualCppTargetsAvailable: probeMock,
+}));
 vi.mock("../../src/utils/subprocess.js", async (importOriginal) => {
 	const original = await importOriginal<typeof import("../../src/utils/subprocess.js")>();
 	const { withDotnetSolutionList } = await import("../helpers/dotnet-solution-list.js");
@@ -419,5 +425,53 @@ describe("runJbLint time limit", () => {
 	it("defaults the jb time limit to ten minutes when lint.jbTimeout is unset", async () => {
 		await runJbLint(withJbTimeout(undefined), { includeCsharp: true, includeCpp: false });
 		expect(runSubprocessMock.mock.calls[0][2]).toMatchObject({ timeout: 600000 });
+	});
+});
+
+describe("runJbLint .vcxproj skip", () => {
+	let tmpDir: string;
+	const solution = [
+		'Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "App", "App.csproj", "{11111111-1111-1111-1111-111111111111}"',
+		"EndProject",
+		'Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Native", "Native.vcxproj", "{22222222-2222-2222-2222-222222222222}"',
+		"EndProject",
+		"",
+	].join("\n");
+
+	beforeEach(() => {
+		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-jb-vcx-"));
+		fs.writeFileSync(path.join(tmpDir, "App.sln"), solution);
+		fs.writeFileSync(path.join(tmpDir, "App.csproj"), "");
+		runSubprocessMock.mockReset();
+		runSubprocessMock.mockImplementation(async (_bin: string, args: string[]) => {
+			const outputArg = args.find((a) => a.startsWith("--output="));
+			if (outputArg) {
+				fs.writeFileSync(
+					outputArg.slice("--output=".length),
+					'<Report ToolsVersion="2026.1"><Issues /></Report>',
+				);
+			}
+			return { exitCode: 0, stdout: "Inspecting App.csproj", stderr: "" };
+		});
+	});
+	afterEach(() => {
+		probeMock.mockReturnValue(true);
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	});
+
+	it("runs jb on a filtered solution and reports the skipped project when targets are missing", async () => {
+		probeMock.mockReturnValue(false);
+		const result = await runJbLint(ctx(tmpDir), { includeCsharp: true, includeCpp: false });
+		const target = runSubprocessMock.mock.calls[0][1][1] as string;
+		expect(path.basename(target)).not.toBe("App.sln");
+		expect(fs.existsSync(target)).toBe(false);
+		expect(result.failures).toEqual([]);
+		expect(result.diagnostics.map((d) => d.rule)).toContain("jb/vcxproj-skipped");
+	});
+
+	it("runs jb on the original solution when the targets are present", async () => {
+		probeMock.mockReturnValue(true);
+		await runJbLint(ctx(tmpDir), { includeCsharp: true, includeCpp: false });
+		expect(path.basename(runSubprocessMock.mock.calls[0][1][1] as string)).toBe("App.sln");
 	});
 });

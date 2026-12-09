@@ -175,7 +175,7 @@ const findSolutionOrProjects = (
 	let solution: string | undefined;
 	for (const extension of tool === "roslynator" ? [".sln"] : [".sln", ".slnx"]) {
 		const candidates = entries
-			.filter((name) => name.endsWith(extension))
+			.filter((name) => name.endsWith(extension) && !name.includes(".aislop-nocpp-"))
 			.map((name) => path.join(root, name));
 		const visibleSolutions = dropGitIgnoredPaths(root, candidates);
 		if (visibleSolutions.length > 0) {

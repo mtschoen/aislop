@@ -83,6 +83,9 @@ export const CORE_RULE_SCORE_IMPACTS: Record<string, RuleScoreImpact> = {
 	"dotnet/projects-skipped": advisory(
 		"Skipping unrestored C# projects is visibility loss, not evidence of a defect.",
 	),
+	"jb/vcxproj-skipped": reportOnly(
+		"The notice explains a host-specific skip when C++ inspection is off, without changing the score.",
+	),
 	"cppcheck/chunks-skipped": advisory(
 		"A skipped cppcheck chunk is visibility loss, not evidence that the skipped files have a defect.",
 	),

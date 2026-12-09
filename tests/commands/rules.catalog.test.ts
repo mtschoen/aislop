@@ -8,8 +8,9 @@ const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const ENGINES_DIR = fileURLToPath(new URL("../../src/engines", import.meta.url));
 const DOCS_RULES_PATH = path.join(REPO_ROOT, "docs/rules.md");
 const RULE_LABELS_PATH = path.join(REPO_ROOT, "src/output/rule-labels.ts");
-const RULE_ID_RE = /["'`]((?:ai-slop|complexity|security|code-quality|knip)\/[a-zA-Z0-9-]+)["'`]/g;
-const DOC_RULE_ID_RE = /`((?:ai-slop|complexity|security|code-quality|knip)\/[a-zA-Z0-9-]+)`/g;
+const RULE_ID_RE =
+	/["'`]((?:ai-slop|complexity|security|code-quality|knip|jb)\/[a-zA-Z0-9-]+)["'`]/g;
+const DOC_RULE_ID_RE = /`((?:ai-slop|complexity|security|code-quality|knip|jb)\/[a-zA-Z0-9-]+)`/g;
 
 const walk = (dir: string): string[] => {
 	const out: string[] = [];
@@ -41,6 +42,10 @@ const documentedRuleIds = (): Set<string> => {
 };
 
 describe("rules catalog completeness", () => {
+	it("lists the native jb solution-skip advisory", () => {
+		expect(catalogRuleIds()).toContain("jb/vcxproj-skipped");
+	});
+
 	it("lists every native rule the engines emit (no silent drift)", () => {
 		const catalog = new Set(catalogRuleIds());
 		const missing = [...emittedRuleIds()].filter((id) => !catalog.has(id)).sort();

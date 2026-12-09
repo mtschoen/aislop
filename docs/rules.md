@@ -109,6 +109,7 @@ Shells out to the [`roslynator`](https://github.com/dotnet/roslynator) CLI and r
 | `dotnet/CS0219` / `CS0162` | Unused variable / unreachable code (compiler diagnostics) |
 | `dotnet/IDISP001` | An `IDisposable` is created but never disposed (resource leak; from IDisposableAnalyzers) |
 | `dotnet/projects-skipped` | Advisory notice: projects without restore evidence (or beyond the 32-project cap) were not analyzed by the build-backed passes |
+| `jb/vcxproj-skipped` | Report-only notice: jb ran without the named `.vcxproj` projects on a non-Windows host with `lint.cpp.jb` off. The notice does not affect the score. |
 
 **Install:**
 
@@ -152,6 +153,12 @@ lint:
 | `jbExcludeTypes` | `["InconsistentNaming"]` | Inspection type IDs to exclude from jb results. Set `[]` to receive `InconsistentNaming` findings; the bundled settings no longer hide it |
 | `jbProjects` | (unset) | Optional `--project` glob passed to jb inspectcode to scope analysis in large solutions |
 
+#### jb and `.vcxproj` projects
+
+jb loads every project of the solution, and a `.vcxproj` cannot load without the Visual C++ MSBuild targets, which exist only on a Windows host with Visual Studio's C++ workload. aislop skips the `.vcxproj` projects only when both hold: the targets are missing on the host (any non-Windows host) and C++ inspection through jb is off (`lint.cpp.jb: false`, the default). It writes a temporary `.sln` beside the original with the `.vcxproj` entries, their configuration-platform lines, and their nesting and dependency entries removed, runs jb on it, and deletes it afterward, including on failure. The skip is reported as an info `jb/vcxproj-skipped` finding that names each skipped project path. With the targets present, or with `lint.cpp.jb: true`, the original solution runs unchanged and a project jb cannot load fails the inspection. The skip also fails the inspection, never passes, when filtering would leave no projects, when the solution cannot be parsed, when the temporary file cannot be written, and for a `.slnx` solution that lists a `.vcxproj` (only `.sln` solutions are filtered). `jb inspectcode --exclude` filters files rather than projects, and excluded projects still load, so it cannot replace the filtered solution. A Windows host is assumed to have the targets; one without the C++ workload keeps failing closed.
+
+Filtering fails before running jb if `before.<solutionname>.sln.targets` or `after.<solutionname>.sln.targets` exists beside the original solution. A temporary basename would omit those MSBuild hooks. Use the original solution on a host with the Visual C++ workload in this case.
+
 #### jb time limit
 
 `lint.jbTimeout` is the time limit in milliseconds for one jb inspectcode run. It defaults to `600000` (ten minutes) and covers both the C# and the C++ jb passes, which share one invocation. A solution-wide pass on a loaded CI runner can exceed the default; raise it for such a project:
@@ -188,7 +195,7 @@ cmake --build build
 
 If your CI writes the database in a different subdirectory, keep that directory stable across runs so aislop can find it.
 
-- **jb inspectcode** (`jb/Cpp*` rules) - ReSharper C++ inspections via the JetBrains CLI, OFF by default (enable with `lint.cpp.jb`). The same `jb` tool used for C# also inspects C++ projects in a loadable solution; it requires Windows + MSVC for the MSBuild project model.
+- **jb inspectcode** (`jb/Cpp*` rules) - ReSharper C++ inspections via the JetBrains CLI, OFF by default (enable with `lint.cpp.jb`). The same `jb` tool used for C# also inspects C++ projects in a loadable solution and requires Windows + MSVC for the C++ MSBuild project model. With `lint.cpp.jb` off, filtering is limited to `.sln` solutions on non-Windows hosts (see [jb and `.vcxproj` projects](#jb-and-vcxproj-projects)).
 Findings from all active tools are merged and de-duplicated by `(filePath, line, canonical-rule-id)`. The canonical id collapses jb's clang-tidy-backed inspections (`jb/CppClangTidyBugproneNarrowingConversions`) onto the matching standalone clang-tidy id (`clang-tidy/bugprone-narrowing-conversions`) so the same defect is not double-counted.
 
 The C/C++ lint pass is configurable via the `lint.cpp` block:
@@ -214,6 +221,8 @@ lint:
 | `jbSeverityFloor` | `WARNING` | Drop jb C++ findings below this severity |
 | `jbExcludeTypes` | `[]` | jb TypeIds to exclude from C++ results |
 | `jbProjects` | (unset) | Optional `--project` scope for jb's C++ pass |
+
+With `jb: false` on a host without the Visual C++ MSBuild targets (any non-Windows host), the C# jb pass skips the `.vcxproj` projects of a `.sln` solution and reports them as an info `jb/vcxproj-skipped` finding; see [jb and `.vcxproj` projects](#jb-and-vcxproj-projects).
 
 When both C# and C++ jb are enabled, aislop runs a single inspectcode pass over the union of both project scopes and partitions the results by language.
 

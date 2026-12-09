@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scanCommand } from "../src/commands/scan.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 
-const { subprocess, tools } = vi.hoisted(() => ({ subprocess: vi.fn(), tools: vi.fn() }));
+const { probe, subprocess, tools } = vi.hoisted(() => ({
+	probe: vi.fn(() => true),
+	subprocess: vi.fn(),
+	tools: vi.fn(),
+}));
+vi.mock("../src/engines/lint/vc-targets-probe.js", () => ({
+	visualCppTargetsAvailable: probe,
+}));
 vi.mock("../src/utils/subprocess.js", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../src/utils/subprocess.js")>()),
 	runSubprocess: (await import("./helpers/dotnet-solution-list.js")).withDotnetSolutionList(
@@ -118,4 +125,42 @@ describe("jb excluded findings through scan and scoring", () => {
 			expect(stderr.join("")).not.toContain("under excluded paths");
 		},
 	);
+
+	it("keeps the vcxproj skip notice when the native project is excluded", async () => {
+		probe.mockReturnValue(false);
+		fs.writeFileSync(
+			path.join(root, "App.sln"),
+			[
+				'Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "App", "App\\App.csproj", "{11111111-1111-1111-1111-111111111111}"',
+				"EndProject",
+				'Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Native", "external\\MFTLib\\Native.vcxproj", "{22222222-2222-2222-2222-222222222222}"',
+				"EndProject",
+				"",
+			].join("\n"),
+		);
+		fs.writeFileSync(path.join(root, "App/App.csproj"), "");
+		configuration.lint.cpp = { ...configuration.lint.cpp, jb: false };
+		report = "<Report><Issues /></Report>";
+		subprocess.mockImplementation(async (command: string, arguments_: string[]) => {
+			if (command !== "jb") throw new Error(`Unexpected command: ${command}`);
+			const output = arguments_.find((argument) => argument.startsWith("--output="));
+			fs.writeFileSync(output!.slice("--output=".length), report);
+			return { stdout: "Inspecting App.csproj", stderr: "", exitCode: 0 };
+		});
+
+		await scanCommand(root, configuration, {
+			changes: false,
+			staged: false,
+			verbose: false,
+			json: true,
+		});
+		const output = JSON.parse(messages.at(-1)!);
+		expect(output.diagnostics).toHaveLength(1);
+		expect(output.diagnostics[0]).toMatchObject({
+			rule: "jb/vcxproj-skipped",
+			filePath: "App.sln",
+		});
+		expect(output.diagnostics[0].message).toContain("external/MFTLib/Native.vcxproj");
+		expect(output.score).toBe(100);
+	});
 });
