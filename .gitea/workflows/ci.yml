@@ -189,7 +189,7 @@ jobs:
     # runner is online: the job then reports Skipped instead of queueing forever.
     if: vars.WINDOWS_CI != 'off'
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 

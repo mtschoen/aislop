@@ -20,7 +20,7 @@ const packageManifest = JSON.parse(fs.readFileSync("package.json", "utf8")) as {
 const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8")) as {
 	jobs: {
 		"test-ubuntu": { steps: WorkflowStep[] };
-		"test-windows": { if?: string; steps: WorkflowStep[] };
+		"test-windows": { if?: string; "timeout-minutes": number; steps: WorkflowStep[] };
 		check: { if?: string; needs?: string[]; steps: WorkflowStep[] };
 	};
 };
@@ -104,6 +104,10 @@ const runGuard = (versionOutput: string, versionExitCode = 0) => {
 };
 
 describe("Gitea Windows host Node supported-range guard", () => {
+	it("reserves 45 minutes for the Windows test job", () => {
+		expect(windowsJob["timeout-minutes"]).toBe(45);
+	});
+
 	it("runs unconditionally before Corepack, installation, and build steps", () => {
 		const guardIndex = windowsSteps.indexOf(guardStep);
 		const laterStepIndexes = windowsSteps.flatMap((step, index) =>
