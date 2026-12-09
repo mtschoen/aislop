@@ -53,7 +53,10 @@ const write = (root: string, relativePath: string, content: string | Buffer): vo
 	fs.writeFileSync(target, content);
 };
 
-/** Creates a repository where `tracked` is committed and `untracked` is only on disk. */
+/**
+ * Creates a repository where `tracked` is staged in the index and `untracked` is only on disk.
+ * The detector reads the index (`git ls-files --cached`), so detector-only cases need no commit.
+ */
 const makeRepository = (
 	tracked: Record<string, string | Buffer>,
 	untracked: Record<string, string | Buffer> = {},
@@ -62,8 +65,14 @@ const makeRepository = (
 	git(root, "init", "-q");
 	for (const [name, content] of Object.entries(tracked)) write(root, name, content);
 	git(root, "add", "-A");
-	git(root, "commit", "-q", "-m", "init", "--allow-empty");
 	for (const [name, content] of Object.entries(untracked)) write(root, name, content);
+	return root;
+};
+
+/** Like `makeRepository`, plus a commit, for scan scopes that compare with `HEAD`. */
+const makeCommittedRepository = (tracked: Record<string, string | Buffer>): string => {
+	const root = makeRepository(tracked);
+	git(root, "commit", "-q", "-m", "init");
 	return root;
 };
 
@@ -250,11 +259,9 @@ describe.skipIf(!gitAvailable)("detectCommittedArtifacts", () => {
 				if (scenario.startsWith("leaf-symlink")) {
 					fs.symlinkSync(externalTarget, path.join(root, fileName), "file");
 					git(root, "add", "-A");
-					git(root, "commit", "-q", "-m", "init");
 				} else {
 					write(root, `sub/${fileName}`, "seed");
 					git(root, "add", "-A");
-					git(root, "commit", "-q", "-m", "init");
 					fs.rmSync(path.join(root, "sub"), { recursive: true, force: true });
 					fs.symlinkSync(external, path.join(root, "sub"), "dir");
 				}
@@ -284,7 +291,10 @@ describe.skipIf(!gitAvailable)("detectCommittedArtifacts", () => {
 		"corrupt-index-staged",
 		"corrupt-index-changes",
 	] as const)("surfaces %s in aiSlopEngine status", async (scenario) => {
-		const root = makeRepository({ "run.log": "x" });
+		const tracked = { "run.log": "x" };
+		const root = scenario.endsWith("-full")
+			? makeRepository(tracked)
+			: makeCommittedRepository(tracked);
 		const mode = scenario.endsWith("-staged")
 			? ({ kind: "staged" } as const)
 			: scenario.endsWith("-changes")
@@ -337,7 +347,7 @@ describe.skipIf(!gitAvailable)("detectCommittedArtifacts", () => {
 	] as const)(
 		"restricts committed-artifact detection to the selected scan scope (%s)",
 		async (scenario) => {
-			const root = makeRepository({
+			const root = makeCommittedRepository({
 				"run.log": "unchanged root log",
 				"docs/old.log": "unchanged log",
 				"docs/dump.json": sized(600),
