@@ -2,8 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { projectRelativePosix } from "../../utils/paths.js";
-import { runSerializedMsbuildPass } from "../msbuild-serial.js";
-import { runSubprocess, truncateFailureDetail } from "../../utils/subprocess.js";
+import { runSubprocess } from "../../utils/subprocess.js";
 import { resolveBundledAnalyzerAssemblies, resolveToolBinary } from "../../utils/tooling.js";
 import {
 	findDotnetTargets,
@@ -11,6 +10,7 @@ import {
 	MAXIMUM_PROJECT_TARGETS,
 	projectsSkippedNotice,
 } from "../dotnet-targets.js";
+import { runSerializedMsbuildPass } from "../msbuild-serial.js";
 import type {
 	AnalyzerExecution,
 	AnalyzerRunResult,
@@ -18,6 +18,7 @@ import type {
 	EngineContext,
 	EngineFailure,
 } from "../types.js";
+import { describeBuildFailureOutput } from "./build-failure-detail.js";
 import {
 	buildExecution,
 	type CsharpProjectInventory,
@@ -145,7 +146,7 @@ const analyzeTarget = async (
 			if (completedWithoutDiagnostics(result)) {
 				return { diagnostics: [], failed: false, stdout: result.stdout };
 			}
-			const detail = truncateFailureDetail(result.stderr || result.stdout || "no output");
+			const detail = describeBuildFailureOutput(result);
 			throw new Error(`no report written (exit code ${result.exitCode}): ${detail}`);
 		}
 		const xml = fs.readFileSync(outputPath, "utf-8");

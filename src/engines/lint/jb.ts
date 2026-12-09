@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_CONFIG } from "../../config/defaults.js";
 import { projectRelativePosix } from "../../utils/paths.js";
-import { runSubprocess, truncateFailureDetail } from "../../utils/subprocess.js";
+import { runSubprocess } from "../../utils/subprocess.js";
 import { resolveBundledJbSettings, resolveToolBinary } from "../../utils/tooling.js";
 import { findJbTargets, projectsSkippedNotice } from "../dotnet-targets.js";
 import { runSerializedMsbuildPass } from "../msbuild-serial.js";
@@ -13,6 +13,7 @@ import type {
 	EngineContext,
 	Severity,
 } from "../types.js";
+import { describeBuildFailureOutput } from "./build-failure-detail.js";
 import { resolveCppLintConfig } from "./cppcheck.js";
 import {
 	buildExecution,
@@ -229,7 +230,7 @@ const analyzeJbTarget = async (
 			: await runJb();
 		if (!fs.existsSync(outputPath)) {
 			throw new Error(
-				`no report written (exit code ${result.exitCode}): ${truncateFailureDetail(result.stderr || result.stdout || "no output")}`,
+				`no report written (exit code ${result.exitCode}): ${describeBuildFailureOutput(result)}`,
 			);
 		}
 		const xml = fs.readFileSync(outputPath, "utf-8");
@@ -241,7 +242,7 @@ const analyzeJbTarget = async (
 		// its own, so it counts only after a successful exit.
 		if (!reportHasProject(report) && result.exitCode !== 0) {
 			throw new Error(
-				`clean report after unsuccessful exit (exit code ${result.exitCode}): ${truncateFailureDetail(result.stderr || result.stdout || "no output")}`,
+				`clean report after unsuccessful exit (exit code ${result.exitCode}): ${describeBuildFailureOutput(result)}`,
 			);
 		}
 		return {

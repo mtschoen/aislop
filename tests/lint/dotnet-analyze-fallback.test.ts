@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MAXIMUM_BUILD_FAILURE_DETAIL_LENGTH } from "../../src/engines/lint/build-failure-detail.js";
 import type { EngineContext } from "../../src/engines/types.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
@@ -263,12 +264,21 @@ describe("runDotnetLint - solution-level analyze failure (regression for #dotnet
 		]);
 	});
 
-	it("truncates tool output copied into a failure reason", async () => {
-		runSubprocess.mockResolvedValueOnce({ stdout: "", stderr: "x".repeat(5000), exitCode: 1 });
+	it("leads a bounded failure reason with the MSBuild error, then the output tail", async () => {
+		const error = "C:\\repo\\App.csproj : error MSB4025: The project file could not be loaded.";
+		runSubprocess.mockResolvedValueOnce({
+			stdout: "",
+			stderr: `${"w".repeat(2000)}\n${error}\n${"x".repeat(5000)}`,
+			exitCode: 1,
+		});
 		const { failures } = await runDotnetLint(csharpContext(root));
 		expect(failures).toHaveLength(1);
-		expect(failures[0].reason.length).toBeLessThan(500);
-		expect(failures[0].reason).toContain("[truncated 4700 characters]");
+		expect(failures[0].reason).toContain(`no report written (exit code 1): errors: ${error}; `);
+		expect(failures[0].reason).toContain("(last 600 of 7075 characters)");
+		expect(failures[0].reason).not.toContain("ww");
+		expect(failures[0].reason.length).toBeLessThanOrEqual(
+			"no report written (exit code 1): ".length + MAXIMUM_BUILD_FAILURE_DETAIL_LENGTH,
+		);
 	});
 
 	it("skips per-project fallback when solution-level analyze times out", async () => {

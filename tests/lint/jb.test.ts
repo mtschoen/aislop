@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MAXIMUM_BUILD_FAILURE_DETAIL_LENGTH } from "../../src/engines/lint/build-failure-detail.js";
 import { lintEngine } from "../../src/engines/lint/index.js";
 import {
 	buildJbProjectScope,
@@ -283,12 +284,25 @@ describe("runJbLint target failures", () => {
 		}
 	});
 
-	it("bounds the tool output copied into a missing-report failure", async () => {
-		runSubprocessMock.mockResolvedValue({ stdout: "", stderr: "y".repeat(4000), exitCode: 2 });
+	it("leads a missing-report failure with jb's build error line, after its warnings", async () => {
+		const buildError =
+			'[MsBuild] C:\\VS\\MSBuild\\Microsoft\\VC\\v170\\Microsoft.CppCommon.targets (643,5)->(643,5)  MSB4018: The "CL" task failed unexpectedly.';
+		const stderr = [
+			"Warning: Target framework mismatching: unable to reference project Native (Windows,Version=v10.0.28000) from Managed (net10.0)",
+			`Warning: The build imports are missing or incomplete for App (${"x".repeat(400)})`,
+			buildError,
+			"System.IndexOutOfRangeException: Index was outside the bounds of the array.",
+			...Array.from({ length: 40 }, (_, index) => `   at Frame${index}.Execute()`),
+		].join("\r\n");
+		runSubprocessMock.mockResolvedValue({ stdout: "Configuration: Debug", stderr, exitCode: 4 });
 		const { failures } = await runJbLint(ctx(root), { includeCsharp: true, includeCpp: false });
 		expect(failures).toHaveLength(1);
-		expect(failures[0].reason.length).toBeLessThan(500);
-		expect(failures[0].reason).toContain("[truncated 3700 characters]");
+		expect(failures[0].reason).toMatch(/^no report written \(exit code 4\): errors: \[MsBuild\]/);
+		expect(failures[0].reason).toContain(buildError);
+		expect(failures[0].reason).toContain("Frame39.Execute()");
+		expect(failures[0].reason.length).toBeLessThanOrEqual(
+			"no report written (exit code 4): ".length + MAXIMUM_BUILD_FAILURE_DETAIL_LENGTH,
+		);
 	});
 
 	it("keeps C++-only failure policy unchanged", async () => {
