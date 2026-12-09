@@ -1,3 +1,4 @@
+import { withSharedProjectFileListing } from "../../utils/project-file-list.js";
 import type { Diagnostic, Engine, EngineContext, EngineResult } from "../types.js";
 import { detectOverAbstraction } from "./abstractions.js";
 import { detectTrivialComments } from "./comments.js";
@@ -28,61 +29,65 @@ import { detectTestWallClockAssertions } from "./test-wall-clock.js";
 import { detectUnusedCss } from "./unused-css.js";
 import { detectUnusedImports } from "./unused-imports.js";
 
+const runDetectors = async (context: EngineContext): Promise<EngineResult> => {
+	const diagnostics: Diagnostic[] = [];
+
+	const results = await Promise.allSettled([
+		detectTrivialComments(context),
+		detectSwallowedExceptions(context),
+		detectDefensivePatterns(context),
+		detectOverAbstraction(context),
+		detectDeadPatterns(context),
+		detectUnusedImports(context),
+		detectNarrativeComments(context),
+		detectDuplicateImports(context),
+		detectHardcodedConfigLiterals(context),
+		detectHardcodedUserPaths(context),
+		detectHiddenFallbacks(context),
+		detectPythonPatterns(context),
+		detectGoPatterns(context),
+		detectRustPatterns(context),
+		detectHallucinatedImports(context),
+		detectSilentRecovery(context),
+		detectMetaComments(context),
+		detectCSharpPatterns(context),
+		detectCppPatterns(context),
+		detectUnusedCss(context),
+		detectTautologicalTests(context),
+		detectTestSleeps(context),
+		detectTestSpawnTimeouts(context),
+		detectTestWallClockAssertions(context),
+		detectNonAsciiPunctuation(context),
+		detectSystemdTimeouts(context),
+		detectUnknownDirectives(context),
+	]);
+	const committedArtifacts = await inspectCommittedArtifacts(context);
+
+	for (const result of results) {
+		if (result.status === "fulfilled") {
+			diagnostics.push(...result.value);
+		}
+	}
+	diagnostics.push(...committedArtifacts.diagnostics);
+
+	return {
+		engine: "ai-slop",
+		diagnostics,
+		elapsed: 0,
+		skipped: false,
+		...(committedArtifacts.missingTools.length > 0
+			? { missingTools: committedArtifacts.missingTools }
+			: {}),
+		...(committedArtifacts.failures.length > 0
+			? { failed: true, failures: committedArtifacts.failures }
+			: {}),
+	};
+};
+
 export const aiSlopEngine: Engine = {
 	name: "ai-slop",
 
-	async run(context: EngineContext): Promise<EngineResult> {
-		const diagnostics: Diagnostic[] = [];
-
-		const results = await Promise.allSettled([
-			detectTrivialComments(context),
-			detectSwallowedExceptions(context),
-			detectDefensivePatterns(context),
-			detectOverAbstraction(context),
-			detectDeadPatterns(context),
-			detectUnusedImports(context),
-			detectNarrativeComments(context),
-			detectDuplicateImports(context),
-			detectHardcodedConfigLiterals(context),
-			detectHardcodedUserPaths(context),
-			detectHiddenFallbacks(context),
-			detectPythonPatterns(context),
-			detectGoPatterns(context),
-			detectRustPatterns(context),
-			detectHallucinatedImports(context),
-			detectSilentRecovery(context),
-			detectMetaComments(context),
-			detectCSharpPatterns(context),
-			detectCppPatterns(context),
-			detectUnusedCss(context),
-			detectTautologicalTests(context),
-			detectTestSleeps(context),
-			detectTestSpawnTimeouts(context),
-			detectTestWallClockAssertions(context),
-			detectNonAsciiPunctuation(context),
-			detectSystemdTimeouts(context),
-			detectUnknownDirectives(context),
-		]);
-		const committedArtifacts = await inspectCommittedArtifacts(context);
-
-		for (const result of results) {
-			if (result.status === "fulfilled") {
-				diagnostics.push(...result.value);
-			}
-		}
-		diagnostics.push(...committedArtifacts.diagnostics);
-
-		return {
-			engine: "ai-slop",
-			diagnostics,
-			elapsed: 0,
-			skipped: false,
-			...(committedArtifacts.missingTools.length > 0
-				? { missingTools: committedArtifacts.missingTools }
-				: {}),
-			...(committedArtifacts.failures.length > 0
-				? { failed: true, failures: committedArtifacts.failures }
-				: {}),
-		};
-	},
+	// Detectors share one project listing per root, since none of them writes to the tree.
+	run: (context: EngineContext): Promise<EngineResult> =>
+		withSharedProjectFileListing(() => runDetectors(context)),
 };

@@ -3,6 +3,7 @@ import childProcess, { type ChildProcess } from "node:child_process";
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { findExecutableOnPath } from "./executable-on-path.js";
 import { hasChildExited } from "./process-state.js";
 
 export { hasChildExited, hasProcessExited } from "./process-state.js";
@@ -428,12 +429,5 @@ export const runSubprocess = (
 	});
 };
 
-export const isToolInstalled = async (tool: string): Promise<boolean> => {
-	try {
-		const command = process.platform === "win32" ? "where.exe" : "which";
-		const result = await runSubprocess(command, [tool]);
-		return result.exitCode === 0 && result.stdout.length > 0;
-	} catch {
-		return false;
-	}
-};
+export const isToolInstalled = (tool: string): Promise<boolean> =>
+	Promise.resolve(findExecutableOnPath(tool) !== null);

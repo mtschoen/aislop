@@ -1,8 +1,8 @@
-import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { DEFAULT_CONFIG } from "../config/defaults.js";
+import { isExecutableFile } from "./executable-on-path.js";
 import { runSubprocess } from "./subprocess.js";
 import { isToolAvailable } from "./tooling.js";
 
@@ -35,18 +35,6 @@ export interface CheckInstalledToolsOptions {
 	readonly languages?: readonly string[];
 	readonly audit?: boolean;
 }
-
-const isExecutableFile = (candidate: string): boolean => {
-	let stats: fs.Stats;
-	try {
-		stats = fs.statSync(candidate);
-	} catch {
-		return false;
-	}
-	if (!stats.isFile()) return false;
-	if (process.platform === "win32") return true;
-	return (stats.mode & 0o111) !== 0;
-};
 
 const findCargoHomeBinary = (binaryName: string): boolean => {
 	const cargoHome = process.env.CARGO_HOME || path.join(os.homedir(), ".cargo");

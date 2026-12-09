@@ -24,16 +24,11 @@ export const getProjectSourceFiles = (context: EngineContext): string[] => {
 		return filterExplicitFiles(context.rootDirectory, context.projectFiles);
 	}
 	const candidates = listProjectFiles(context.rootDirectory);
-	if (context.files && context.files.length > 0) {
-		return [
-			...getSourceFilesForRoot(context.rootDirectory),
-			...filterProjectDeclarationFiles(context.rootDirectory, candidates),
-		];
-	}
-	return [
-		...getSourceFiles(context),
-		...filterProjectDeclarationFiles(context.rootDirectory, candidates),
-	];
+	const sourceFiles =
+		context.files && context.files.length === 0
+			? []
+			: filterProjectFiles(context.rootDirectory, candidates);
+	return [...sourceFiles, ...filterProjectDeclarationFiles(context.rootDirectory, candidates)];
 };
 
 export const getTestFiles = (context: EngineContext): string[] => {

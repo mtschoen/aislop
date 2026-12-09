@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isExecutableFile } from "./executable-on-path.js";
 import { isToolInstalled } from "./subprocess.js";
 
 const THIS_FILE = fileURLToPath(import.meta.url);
@@ -48,23 +49,6 @@ const getBundledToolPath = (toolName: string): string | null => {
 	if (!BUNDLED_TOOL_NAMES.has(toolName)) return null;
 	const candidate = path.join(TOOLS_BIN_DIR, withExecutableExtension(toolName));
 	return fs.existsSync(candidate) ? candidate : null;
-};
-
-// A real executable, not just any entry that exists: a directory or a stale
-// non-executable file named like the tool would pass existsSync but fail at spawn,
-// silently shadowing the bundled tool. On Windows the .exe extension (the only name
-// we look for) implies executability and ACL checks are not reliably observable via
-// fs; on POSIX we require an execute bit.
-const isExecutableFile = (candidate: string): boolean => {
-	let stats: fs.Stats;
-	try {
-		stats = fs.statSync(candidate);
-	} catch {
-		return false;
-	}
-	if (!stats.isFile()) return false;
-	if (process.platform === "win32") return true;
-	return (stats.mode & 0o111) !== 0;
 };
 
 // Synchronous PATH lookup for a bundled tool's system install. We check for the

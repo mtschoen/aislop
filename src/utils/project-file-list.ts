@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -61,7 +62,7 @@ export const enumerateProjectFilesFromDisk = (
 	return files;
 };
 
-export const enumerateProjectFiles = (
+const listProjectFilesWithGit = (
 	rootDirectory: string,
 	pruneDirectories: Set<string>,
 ): string[] => {
@@ -85,4 +86,32 @@ export const enumerateProjectFiles = (
 	}
 
 	return enumerateProjectFilesFromDisk(rootDirectory, pruneDirectories);
+};
+
+// One listing per root and prune set for the duration of withSharedProjectFileListing.
+// Every detector that is not handed an explicit file list enumerates the root itself, so a
+// single ai-slop engine run asked git for the same listing about thirty times; on Windows
+// each `git` process creation costs hundreds of milliseconds, and seconds under load.
+const sharedListings = new AsyncLocalStorage<Map<string, string[]>>();
+
+// Runs `work` so that repeated enumerations of one root inside it reuse the first listing.
+// Only wrap work that reads the tree without creating, deleting, or renaming files in it.
+export const withSharedProjectFileListing = <T>(work: () => Promise<T>): Promise<T> =>
+	sharedListings.run(new Map(), work);
+
+const listingKey = (rootDirectory: string, pruneDirectories: Set<string>): string =>
+	[path.resolve(rootDirectory), ...[...pruneDirectories].sort()].join("\0");
+
+export const enumerateProjectFiles = (
+	rootDirectory: string,
+	pruneDirectories: Set<string>,
+): string[] => {
+	const listings = sharedListings.getStore();
+	if (!listings) return listProjectFilesWithGit(rootDirectory, pruneDirectories);
+	const key = listingKey(rootDirectory, pruneDirectories);
+	const existing = listings.get(key);
+	if (existing) return [...existing];
+	const listing = listProjectFilesWithGit(rootDirectory, pruneDirectories);
+	listings.set(key, listing);
+	return [...listing];
 };

@@ -27,7 +27,7 @@
 # Windows build from a .7z archive via @actions/tool-cache, which shells out
 # to a bundled 7zr.exe that exits 2 on this runner (actions/setup-node#1147)
 # - every windows-latest leg that uses it fails outright, independent of
-# anything in this repo. The llamabox-windows VM has one Node LTS
+# anything in this repo. The Windows runner has one Node LTS
 # preinstalled (satisfies aislop's engines.node ^22.18 || >=24.11 floor,
 # which tsdown's Promise.withResolvers usage requires anyway), so the windows
 # job uses that directly and does not run an OS/version matrix (there is
@@ -188,7 +188,8 @@ jobs:
     # Set the repository Actions variable WINDOWS_CI to "off" while no Windows
     # runner is online: the job then reports Skipped instead of queueing forever.
     if: vars.WINDOWS_CI != 'off'
-    runs-on: windows-latest
+    # Keep the check context stable while routing away from llamabox-windows.
+    runs-on: windows-schoen-unity
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
