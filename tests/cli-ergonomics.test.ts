@@ -1,8 +1,9 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const CLI = path.resolve("dist/cli.js");
 const PKG_VERSION = (
@@ -22,6 +23,38 @@ const runCli = (args: string[], cwd?: string) =>
 			NO_COLOR: "1",
 		},
 	});
+
+const FIXTURE_GIT_CONFIGURATION = [
+	"-c",
+	"user.name=test",
+	"-c",
+	"user.email=test@example.com",
+	"-c",
+	"commit.gpgsign=false",
+	"-c",
+	"core.autocrlf=false",
+];
+
+const runFixtureGit = (fixtureRoot: string, args: string[]) =>
+	execFileSync("git", [...FIXTURE_GIT_CONFIGURATION, ...args], {
+		cwd: fixtureRoot,
+		stdio: "pipe",
+	});
+
+// A standalone Git repository with known changes, so `scan --changes` sees exactly
+// one modified tracked file plus one untracked file, whatever the real checkout holds.
+const makeChangedFilesFixture = (fixtureRoot: string): void => {
+	writeFileSync(path.join(fixtureRoot, "README.md"), "# Fixture\n");
+	writeFileSync(path.join(fixtureRoot, "greeting.ts"), 'export const greeting = "hello";\n');
+	runFixtureGit(fixtureRoot, ["init", "--quiet"]);
+	const emptyExcludesFile = path.join(fixtureRoot, ".git", "empty-excludes");
+	writeFileSync(emptyExcludesFile, "");
+	runFixtureGit(fixtureRoot, ["config", "core.excludesFile", emptyExcludesFile]);
+	runFixtureGit(fixtureRoot, ["add", "--all"]);
+	runFixtureGit(fixtureRoot, ["commit", "--quiet", "--no-verify", "--message", "base"]);
+	writeFileSync(path.join(fixtureRoot, "greeting.ts"), 'export const greeting = "hello, world";\n');
+	writeFileSync(path.join(fixtureRoot, "farewell.ts"), 'export const farewell = "goodbye";\n');
+};
 
 const PUBLIC_HELP_COMMANDS: string[][] = [
 	["--help"],
@@ -270,11 +303,18 @@ describe("cli ergonomics", () => {
 	);
 
 	it("renders scan scope as an aligned display row", () => {
-		const result = runCli(["scan", "--changes"]);
+		const fixtureRoot = makeStandaloneTempDir("aislop-scan-scope-");
+		try {
+			makeChangedFilesFixture(fixtureRoot);
+			const result = runCli(["scan", "--changes"], fixtureRoot);
+			const cliOutput = `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`;
 
-		expect(result.status).toBe(0);
-		expect(result.stdout).toMatch(/Scope\s+\d+ changed file\(s\)/);
-		expect(result.stdout).not.toContain("Scope:");
+			expect(result.status, cliOutput).toBe(0);
+			expect(result.stdout, cliOutput).toMatch(/Scope\s+2 changed file\(s\)/);
+			expect(result.stdout, cliOutput).not.toContain("Scope:");
+		} finally {
+			rmSync(fixtureRoot, { recursive: true, force: true });
+		}
 	});
 
 	it("exposes local agent provider status and repair session help", () => {
