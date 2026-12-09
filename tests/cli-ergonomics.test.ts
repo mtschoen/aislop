@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const CLI = path.resolve("dist/cli.js");
@@ -10,12 +10,21 @@ const PKG_VERSION = (
 	JSON.parse(readFileSync(path.resolve("package.json"), "utf8")) as { version: string }
 ).version;
 
+const controlledGitEnvironment = (root: string): NodeJS.ProcessEnv => ({
+	...Object.fromEntries(
+		Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith("GIT_")),
+	),
+	GIT_CONFIG_NOSYSTEM: "1",
+	GIT_CONFIG_GLOBAL: path.join(root, ".aislop-test-gitconfig"),
+	GIT_TERMINAL_PROMPT: "0",
+});
+
 const runCli = (args: string[], cwd?: string) =>
 	spawnSync(process.execPath, [CLI, ...args], {
 		encoding: "utf8",
 		...(cwd ? { cwd } : {}),
 		env: {
-			...process.env,
+			...controlledGitEnvironment(cwd ?? process.cwd()),
 			AISLOP_NO_TELEMETRY: "1",
 			AISLOP_NO_UPDATE_NOTIFIER: "1",
 			DO_NOT_TRACK: "1",
@@ -23,38 +32,6 @@ const runCli = (args: string[], cwd?: string) =>
 			NO_COLOR: "1",
 		},
 	});
-
-const FIXTURE_GIT_CONFIGURATION = [
-	"-c",
-	"user.name=test",
-	"-c",
-	"user.email=test@example.com",
-	"-c",
-	"commit.gpgsign=false",
-	"-c",
-	"core.autocrlf=false",
-];
-
-const runFixtureGit = (fixtureRoot: string, args: string[]) =>
-	execFileSync("git", [...FIXTURE_GIT_CONFIGURATION, ...args], {
-		cwd: fixtureRoot,
-		stdio: "pipe",
-	});
-
-// A standalone Git repository with known changes, so `scan --changes` sees exactly
-// one modified tracked file plus one untracked file, whatever the real checkout holds.
-const makeChangedFilesFixture = (fixtureRoot: string): void => {
-	writeFileSync(path.join(fixtureRoot, "README.md"), "# Fixture\n");
-	writeFileSync(path.join(fixtureRoot, "greeting.ts"), 'export const greeting = "hello";\n');
-	runFixtureGit(fixtureRoot, ["init", "--quiet"]);
-	const emptyExcludesFile = path.join(fixtureRoot, ".git", "empty-excludes");
-	writeFileSync(emptyExcludesFile, "");
-	runFixtureGit(fixtureRoot, ["config", "core.excludesFile", emptyExcludesFile]);
-	runFixtureGit(fixtureRoot, ["add", "--all"]);
-	runFixtureGit(fixtureRoot, ["commit", "--quiet", "--no-verify", "--message", "base"]);
-	writeFileSync(path.join(fixtureRoot, "greeting.ts"), 'export const greeting = "hello, world";\n');
-	writeFileSync(path.join(fixtureRoot, "farewell.ts"), 'export const farewell = "goodbye";\n');
-};
 
 const PUBLIC_HELP_COMMANDS: string[][] = [
 	["--help"],
@@ -143,7 +120,48 @@ const CORE_HELP_EXPECTATIONS: Readonly<Record<string, readonly string[]>> = {
 	"aislop update --help": ["Check npm for the latest aislop version", "upgrade"],
 };
 
+const fixtureRoots: string[] = [];
+
+const git = (cwd: string, args: string[]) =>
+	execFileSync("git", ["-c", "commit.gpgsign=false", ...args], {
+		cwd,
+		env: controlledGitEnvironment(cwd),
+		stdio: "ignore",
+	});
+
+// A standalone project: commands that read the working directory must not see the checkout
+// the tests run from, whose contents, hooks and agent settings vary.
+const makeProject = (): string => {
+	const root = makeStandaloneTempDir("aislop-ergonomics-");
+	fixtureRoots.push(root);
+	writeFileSync(path.join(root, ".aislop-test-gitconfig"), "");
+	return root;
+};
+
+const makeGitProject = (): string => {
+	const root = makeProject();
+	git(root, ["init", "-q"]);
+	return root;
+};
+
+const makeGitProjectWithChanges = (): { root: string; changedFileCount: number } => {
+	const root = makeGitProject();
+	git(root, ["config", "user.email", "test@example.com"]);
+	git(root, ["config", "user.name", "test"]);
+	writeFileSync(path.join(root, "first.ts"), "export const first = 1;\n");
+	writeFileSync(path.join(root, "second.ts"), "export const second = 2;\n");
+	git(root, ["add", "."]);
+	git(root, ["commit", "-q", "-m", "seed"]);
+	writeFileSync(path.join(root, "first.ts"), "export const first = 10;\n");
+	writeFileSync(path.join(root, "third.ts"), "export const third = 3;\n");
+	return { root, changedFileCount: 2 };
+};
+
 describe("cli ergonomics", () => {
+	afterEach(() => {
+		for (const root of fixtureRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+	});
+
 	it("uses the installed command in top-level help and keeps npx for one-off latest runs", () => {
 		const result = runCli(["--help"]);
 
@@ -303,18 +321,13 @@ describe("cli ergonomics", () => {
 	);
 
 	it("renders scan scope as an aligned display row", () => {
-		const fixtureRoot = makeStandaloneTempDir("aislop-scan-scope-");
-		try {
-			makeChangedFilesFixture(fixtureRoot);
-			const result = runCli(["scan", "--changes"], fixtureRoot);
-			const cliOutput = `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`;
+		const { root, changedFileCount } = makeGitProjectWithChanges();
+		const result = runCli(["scan", "--changes"], root);
+		const output = `${result.stdout}${result.stderr}`;
 
-			expect(result.status, cliOutput).toBe(0);
-			expect(result.stdout, cliOutput).toMatch(/Scope\s+2 changed file\(s\)/);
-			expect(result.stdout, cliOutput).not.toContain("Scope:");
-		} finally {
-			rmSync(fixtureRoot, { recursive: true, force: true });
-		}
+		expect(result.status, output).toBe(0);
+		expect(result.stdout).toMatch(new RegExp(`Scope\\s+${changedFileCount} changed file\\(s\\)`));
+		expect(result.stdout).not.toContain("Scope:");
 	});
 
 	it("exposes local agent provider status and repair session help", () => {
@@ -322,8 +335,8 @@ describe("cli ergonomics", () => {
 		// Run in an isolated dir so a developer's local provider preference
 		// (.aislop/agent/provider.json, written by `aislop agent use`) can't make
 		// this assert the wrong default.
-		const providers = runCli(["agent", "providers"], mkdtempSync(path.join(tmpdir(), "aislop-")));
-		const connect = runCli(["agent", "connect", "codex", "--dry-run"]);
+		const providers = runCli(["agent", "providers"], makeProject());
+		const connect = runCli(["agent", "connect", "codex", "--dry-run"], makeProject());
 
 		expect(help.status).toBe(0);
 		expect(help.stdout).toContain("Run a local AI slop repair session");
@@ -361,7 +374,7 @@ describe("cli ergonomics", () => {
 	}, 60_000);
 
 	it("exposes a local default-provider switch without provider keys", () => {
-		const result = runCli(["agent", "use", "codex", "--dry-run"]);
+		const result = runCli(["agent", "use", "codex", "--dry-run"], makeGitProject());
 
 		expect(result.status).toBe(0);
 		expect(result.stdout).toContain("Agent provider");
@@ -444,8 +457,8 @@ describe("cli ergonomics", () => {
 	});
 
 	it("supports install hooks and install <agent> as equivalent dry-run aliases", () => {
-		const fromHooks = runCli(["install", "hooks", "--claude", "--dry-run"]);
-		const fromAgent = runCli(["install", "claude", "--dry-run"]);
+		const fromHooks = runCli(["install", "hooks", "--claude", "--dry-run"], makeProject());
+		const fromAgent = runCli(["install", "claude", "--dry-run"], makeProject());
 
 		expect(fromHooks.status).toBe(0);
 		expect(fromAgent.status).toBe(0);
