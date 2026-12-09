@@ -216,7 +216,24 @@ const WORKSPACE_LOAD_FAILURE = "Required references did not load";
 // a healthy project's finding must not hide a project that failed to load.
 const WORKSPACE_LOAD_WARNING = "Warnings were encountered while loading the workspace";
 const MSBUILD_PROJECT_LOAD_FAILURE = "Msbuild failed when processing the file";
+const MSBUILD_MESSAGE_SEPARATOR = " with message: ";
 const FORMATTED_FILE_COUNT = /Formatted \d+ of (\d+) files\./;
+
+// Roslyn relays every MSBuild log item under the load-failure prefix, warnings included, and the
+// relayed line carries neither the MSBuild code nor the severity. A warning therefore can only be
+// recognised by the fixed opening of its message. MSB3270 (ResolveAssemblyReferences) is raised
+// after the project evaluated, so the project loaded; the files of such a project were checked.
+// Any message not listed here is a load failure.
+const BENIGN_MSBUILD_WARNING_MESSAGES = [
+	"There was a mismatch between the processor architecture of the project being built",
+];
+
+const isBenignMsbuildWarning = (line: string): boolean => {
+	const separatorIndex = line.indexOf(MSBUILD_MESSAGE_SEPARATOR);
+	if (separatorIndex === -1) return false;
+	const message = line.slice(separatorIndex + MSBUILD_MESSAGE_SEPARATOR.length).trimStart();
+	return BENIGN_MSBUILD_WARNING_MESSAGES.some((warning) => message.startsWith(warning));
+};
 
 const assertFilesWereChecked = async (
 	context: EngineContext,
@@ -233,16 +250,21 @@ const assertFilesWereChecked = async (
 		),
 	);
 	const rerunOutput = [rerun.stdout, rerun.stderr].join("\n");
-	const loadFailure = rerunOutput
+	const diagnosticLines = rerunOutput
 		.split("\n")
-		.find((line) => line.includes(MSBUILD_PROJECT_LOAD_FAILURE));
-	if (loadFailure) {
-		throw new Error(`dotnet format could not fully load ${target}: ${loadFailure.trim()}`);
-	}
+		.filter((line) => line.includes(MSBUILD_PROJECT_LOAD_FAILURE));
 	const counted = rerunOutput.match(FORMATTED_FILE_COUNT);
-	if (counted === null || Number(counted[1]) === 0) {
+	const total = counted === null ? 0 : Number(counted[1]);
+	const summary = `total ${total} files, ${diagnosticLines.length} MSBuild diagnostic lines`;
+	const loadFailure = diagnosticLines.find((line) => !isBenignMsbuildWarning(line));
+	if (loadFailure) {
 		throw new Error(
-			`dotnet format loaded ${target} with workspace warnings and checked no files (${WORKSPACE_LOAD_WARNING}); the project may be missing an MSBuild SDK, so nothing was checked`,
+			`dotnet format could not fully load ${target} (${summary}): ${loadFailure.trim()}`,
+		);
+	}
+	if (total === 0) {
+		throw new Error(
+			`dotnet format loaded ${target} with workspace warnings and checked no files (${WORKSPACE_LOAD_WARNING}; ${summary}); the project may be missing an MSBuild SDK, so nothing was checked`,
 		);
 	}
 };
