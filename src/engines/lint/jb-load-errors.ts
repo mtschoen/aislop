@@ -1,11 +1,13 @@
-// jb can finish with a complete-looking report after an analyzer or logger
-// failed to load, leaving an unreliable inspection. These four spellings in its
-// output mark such a run; matching is exact substring, never a pattern.
+// jb can finish with a complete-looking report after an analyzer failed to
+// load, leaving an unreliable inspection. These three spellings in its output
+// mark such a run; matching is exact substring, never a pattern. LoggerException
+// is not one of them: jb wraps every internal error it logs, including a
+// built-in inspection that crashed on one node, so a real load failure is
+// recognised by its Roslyn error or assembly spelling alongside it.
 const ANALYZER_LOAD_SPELLINGS = [
 	"Roslyn error",
 	"AssemblyLoading",
 	"ReflectionTypeLoadException",
-	"LoggerException",
 ] as const;
 
 export const findAnalyzerLoadError = (...outputs: Array<string | undefined>): string | null => {
