@@ -1,12 +1,12 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import { runDotnetLint } from "../src/engines/lint/dotnet.js";
 import { runJbLint } from "../src/engines/lint/jb.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const { subprocess } = vi.hoisted(() => ({ subprocess: vi.fn() }));
 vi.mock("../src/utils/subprocess.js", async (importOriginal) => ({
@@ -52,7 +52,7 @@ describe.each(["jb inspectcode", "roslynator"] as const)(
 
 		beforeEach(() => {
 			subprocess.mockReset();
-			root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-project-evidence-"));
+			root = makeStandaloneTempDir("aislop-project-evidence-");
 			projects = ["Good/Good.csproj", "Clean/Clean.csproj", "Broken/Broken.csproj"];
 			for (const project of projects) {
 				fs.mkdirSync(path.join(root, path.dirname(project), "obj"), { recursive: true });

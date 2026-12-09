@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -13,6 +12,7 @@ import {
 } from "../src/engines/dotnet-targets.js";
 import { createCsharpProjectInventory } from "../src/engines/lint/csharp-execution.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const context = (rootDirectory: string): EngineContext => ({
 	rootDirectory,
@@ -145,7 +145,7 @@ describe("hasRestoreEvidence", () => {
 	let tmpDir: string;
 
 	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-restore-"));
+		tmpDir = makeStandaloneTempDir("aislop-restore-");
 	});
 
 	afterEach(() => {
@@ -184,7 +184,7 @@ describe("findDotnetTargets", () => {
 	let tmpDir: string;
 
 	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-targets-"));
+		tmpDir = makeStandaloneTempDir("aislop-targets-");
 	});
 
 	afterEach(() => {
@@ -320,7 +320,7 @@ describe("findJbTargets", () => {
 	let tmpDir: string;
 
 	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-jb-targets-"));
+		tmpDir = makeStandaloneTempDir("aislop-jb-targets-");
 	});
 
 	afterEach(() => {
@@ -414,7 +414,7 @@ describe("dotnet target discovery honors .gitignore", () => {
 	let tmpDir: string;
 
 	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-gitignore-"));
+		tmpDir = makeStandaloneTempDir("aislop-gitignore-");
 		execFileSync("git", ["init", "-q"], { cwd: tmpDir, stdio: "ignore" });
 		fs.writeFileSync(path.join(tmpDir, ".gitignore"), "ignored/\n");
 	});

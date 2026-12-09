@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ciCommand } from "../src/commands/ci.js";
@@ -10,6 +9,7 @@ import { lintEngine } from "../src/engines/lint/index.js";
 import { printEngineStatus } from "../src/output/terminal.js";
 import { LiveGrid } from "../src/ui/live-grid.js";
 import { log } from "../src/ui/logger.js";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const { subprocess, tools } = vi.hoisted(() => ({ subprocess: vi.fn(), tools: vi.fn() }));
 vi.mock("../src/utils/subprocess.js", async (importOriginal) => ({
@@ -50,7 +50,7 @@ describe("C# analyzer execution at the CI boundary", () => {
 	let stderr: string[];
 	beforeEach(() => {
 		vi.resetAllMocks();
-		root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csharp-ci-"));
+		root = makeStandaloneTempDir("aislop-csharp-ci-");
 		fs.writeFileSync(path.join(root, "App.sln"), "");
 		for (const name of ["One", "Two"]) {
 			fs.mkdirSync(path.join(root, name, "obj"), { recursive: true });

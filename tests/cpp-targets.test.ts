@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -9,12 +8,13 @@ import {
 	hasCppOnlySources,
 	readCompileCommandsFiles,
 } from "../src/engines/cpp-targets.js";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 describe("cpp-targets", () => {
 	let tmpDir: string;
 
 	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-cpp-targets-"));
+		tmpDir = makeStandaloneTempDir("aislop-cpp-targets-");
 	});
 
 	afterEach(() => {

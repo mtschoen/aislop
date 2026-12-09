@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeScanExitCode } from "../src/commands/scan-exit-code.js";
@@ -16,6 +15,7 @@ import {
 } from "../src/engines/lint/csharp-execution.js";
 import { runDotnetLint } from "../src/engines/lint/dotnet.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const { subprocess } = vi.hoisted(() => ({ subprocess: vi.fn() }));
 vi.mock("../src/utils/subprocess.js", async (importOriginal) => {
@@ -204,7 +204,7 @@ describe("roslynator pass against a solution with an unanalyzed member", () => {
 	let context: EngineContext;
 	beforeEach(() => {
 		subprocess.mockReset();
-		root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-coverage-"));
+		root = makeStandaloneTempDir("aislop-coverage-");
 		for (const name of ["One", "Two"]) {
 			fs.mkdirSync(path.join(root, name, "obj"), { recursive: true });
 			fs.writeFileSync(path.join(root, name, `${name}.csproj`), "<Project />");
@@ -323,7 +323,7 @@ describe.skipIf(!dotnetAvailable)("real dotnet sln list", () => {
 	let root: string;
 	beforeEach(() => {
 		subprocess.mockReset();
-		root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-real-sln-"));
+		root = makeStandaloneTempDir("aislop-real-sln-");
 	});
 	afterEach(() => {
 		fs.rmSync(root, { recursive: true, force: true });
