@@ -167,7 +167,7 @@ describe("Gitea coverage status", () => {
 			{
 				name: "Test",
 				shell: "pwsh",
-				run: "pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }} ${{ github.event_name == 'pull_request' && '--exclude=tests/sync-consumers.test.ts --exclude=tests/cli-ergonomics.test.ts' || '' }} ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}",
+				run: "pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }} ${{ github.event_name == 'pull_request' && '--exclude=tests/sync-consumers-*.test.ts --exclude=tests/cli-ergonomics.test.ts' || '' }} ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}",
 			},
 			expect.objectContaining({
 				id: "timing_report",
