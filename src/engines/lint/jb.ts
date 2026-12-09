@@ -179,7 +179,7 @@ const analyzeJbTarget = async (
 	context: EngineContext,
 	request: JbTargetRequest,
 	session: JbCacheSession,
-): Promise<AnalyzerRunResult & { stdout?: string }> => {
+): Promise<AnalyzerRunResult & { stdout?: string; stderr?: string }> => {
 	const {
 		jb,
 		settings,
@@ -248,6 +248,7 @@ const analyzeJbTarget = async (
 			diagnostics: parseJbXml(xml, context.rootDirectory, parseOptions),
 			failures: [],
 			stdout: result.stdout,
+			stderr: result.stderr,
 		};
 	} catch (error) {
 		return {

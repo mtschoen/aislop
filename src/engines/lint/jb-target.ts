@@ -17,6 +17,7 @@ import {
 	openJbCacheSession,
 	readMsbuildProperties,
 } from "./jb-cache.js";
+import { findAnalyzerLoadError } from "./jb-load-errors.js";
 import { projectNameInScope } from "./jb-scope.js";
 
 const JB_TOOL: AnalyzerExecution["tool"] = "jb inspectcode";
@@ -38,7 +39,7 @@ export type AnalyzeJbTarget = (
 	context: EngineContext,
 	request: JbTargetRequest,
 	session: JbCacheSession,
-) => Promise<AnalyzerRunResult & { stdout?: string }>;
+) => Promise<AnalyzerRunResult & { stdout?: string; stderr?: string }>;
 
 export interface JbTargetOutcome extends AnalyzerRunResult {
 	analyzedProjects: string[];
@@ -65,6 +66,22 @@ const inspectJbTarget = async (
 	const { target, includeCsharp, projectScope, csharpInventory } = request;
 	const result = await analyze(context, request, session);
 	const failures = [...result.failures];
+	const loadError = request.includeCsharp
+		? findAnalyzerLoadError(result.stdout, result.stderr)
+		: null;
+	if (failures.length === 0 && loadError) {
+		return {
+			diagnostics: [],
+			failures: [
+				targetFailure(
+					context,
+					request,
+					`jb reported an analyzer load error (${loadError}); the inspection is not trustworthy`,
+				),
+			],
+			analyzedProjects: [],
+		};
+	}
 	const analyzedProjects: string[] = [];
 	if (failures.length === 0) {
 		if (isSolutionTarget(target)) {

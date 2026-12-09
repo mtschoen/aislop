@@ -320,6 +320,25 @@ describe("runJbLint with a persistent cache", () => {
 		expect(fs.existsSync(cachesRoot)).toBe(false);
 	});
 
+	it("discards findings from a complete report with an analyzer load error only on stderr", async () => {
+		runSubprocessMock.mockImplementation(async (command: string, args: string[]) => {
+			if (args[1] === "--help") return succeedWithReport(command, args);
+			const output = args.find((value) => value.startsWith("--output=")) as string;
+			fs.writeFileSync(
+				output.slice("--output=".length),
+				`<Report><IssueTypes><IssueType Id="CS0168" Severity="WARNING" /></IssueTypes>
+				<Issues><Project Name="App"><Issue TypeId="CS0168" File="App.cs" Line="1"
+				Message="unused variable" /></Project></Issues></Report>`,
+			);
+			return { stdout: "", stderr: "Roslyn error: analyzer failed to load", exitCode: 0 };
+		});
+		const result = await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		expect(result.failures).toHaveLength(1);
+		expect(result.failures[0]?.reason).toContain("Roslyn error");
+		expect(result.executions?.[0]?.analyzedProjects).toEqual([]);
+		expect(result.diagnostics).toEqual([]);
+	});
+
 	it("wipes a restored cache and reruns once cold when the run fails", async () => {
 		let inspection = 0;
 		runSubprocessMock.mockImplementation(async (command: string, args: string[]) => {
