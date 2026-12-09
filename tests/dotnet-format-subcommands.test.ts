@@ -386,7 +386,7 @@ describe("dotnet format subcommand selection", () => {
 
 	it.each([
 		[155, "[]", "exited with code 155"],
-		[0, undefined, "ENOENT"],
+		[0, undefined, "wrote no report"],
 		[0, "not JSON", "Invalid dotnet format report"],
 		[0, "{}", "Invalid dotnet format report"],
 		[2, '[{"FileName":"A.cs"}]', "Invalid dotnet format report"],
@@ -402,10 +402,10 @@ describe("dotnet format subcommand selection", () => {
 		},
 	);
 
-	it("surfaces subprocess exceptions only for the gate", async () => {
+	it("surfaces subprocess exceptions for the gate and the default pass alike", async () => {
 		runSubprocessMock.mockRejectedValue(new Error("dotnet format timed out"));
 		await expect(runDotnetFormat(contextFor(["style"]))).rejects.toThrow("timed out");
-		await expect(runDotnetFormat(contextFor())).resolves.toEqual([]);
+		await expect(runDotnetFormat(contextFor())).rejects.toThrow("timed out");
 	});
 
 	it.each([

@@ -205,11 +205,55 @@ export const buildDotnetFormatExcludeScope = (
 const excludeOption = (scope: DotnetFormatExcludeScope): string[] =>
 	scope.excludeArguments.length > 0 ? ["--exclude", ...scope.excludeArguments] : [];
 
+// `dotnet format` says a workspace failed to load in prose, not in its exit code,
+// and then skips the pass: the report it leaves behind is empty. This fixed
+// spelling is what separates "nothing to fix" from "nothing was checked".
+const WORKSPACE_LOAD_FAILURE = "Required references did not load";
+
+// The generic warning covers both unsupported native projects and failed managed project loads.
+// Whatever the report holds, the diagnostic pass can distinguish an explicit MSBuild failure from
+// a benign warning with a nonzero file total. A partial load can also have a nonzero total, and
+// a healthy project's finding must not hide a project that failed to load.
+const WORKSPACE_LOAD_WARNING = "Warnings were encountered while loading the workspace";
+const MSBUILD_PROJECT_LOAD_FAILURE = "Msbuild failed when processing the file";
+const FORMATTED_FILE_COUNT = /Formatted \d+ of (\d+) files\./;
+
+const assertFilesWereChecked = async (
+	context: EngineContext,
+	target: string,
+	pass: DotnetFormatPass,
+	scope: DotnetFormatExcludeScope,
+	reportPath: string,
+): Promise<void> => {
+	const rerun = await runSerializedMsbuildPass(context.rootDirectory, () =>
+		runSubprocess(
+			"dotnet",
+			[...buildDotnetFormatArguments(pass, target, scope, reportPath), "--verbosity", "diagnostic"],
+			{ cwd: context.rootDirectory, timeout: 180000 },
+		),
+	);
+	const rerunOutput = [rerun.stdout, rerun.stderr].join("\n");
+	const loadFailure = rerunOutput
+		.split("\n")
+		.find((line) => line.includes(MSBUILD_PROJECT_LOAD_FAILURE));
+	if (loadFailure) {
+		throw new Error(`dotnet format could not fully load ${target}: ${loadFailure.trim()}`);
+	}
+	const counted = rerunOutput.match(FORMATTED_FILE_COUNT);
+	if (counted === null || Number(counted[1]) === 0) {
+		throw new Error(
+			`dotnet format loaded ${target} with workspace warnings and checked no files (${WORKSPACE_LOAD_WARNING}); the project may be missing an MSBuild SDK, so nothing was checked`,
+		);
+	}
+};
+
 // Run `dotnet format <subcommand> --verify-no-changes` for one target, returning
-// the diagnostics. Only legacy whitespace verification is best effort. Scoping
-// the check to the same excludes the fixer honors keeps a step's before/after
-// counts consistent; a pattern dotnet format cannot express is left to
-// filterExcludedDiagnostics, which reads nothing but the reported paths.
+// the diagnostics. A run that did not check the target (a workspace that failed
+// to load, an exit code other than 0 or 2, or no report) throws, so the engine
+// is reported as failed rather than as zero findings. Scoping the check to the
+// same excludes the fixer honors keeps a step's before/after counts consistent;
+// a pattern dotnet format cannot express is left to filterExcludedDiagnostics,
+// which reads nothing but the reported paths.
 const checkTarget = async (
 	context: EngineContext,
 	target: string,
@@ -218,30 +262,38 @@ const checkTarget = async (
 ): Promise<Diagnostic[]> =>
 	withReportPath(async (reportPath) => {
 		const scope = buildDotnetFormatExcludeScope(context.excludePatterns);
-		try {
-			// `dotnet format <project|solution>` loads it through MSBuildWorkspace even in
-			// whitespace mode, so it shares obj/ with the lint passes.
-			const result = await runSerializedMsbuildPass(context.rootDirectory, () =>
-				runSubprocess("dotnet", buildDotnetFormatArguments(pass, target, scope, reportPath), {
-					cwd: context.rootDirectory,
-					timeout: 180000,
-				}),
+		// `dotnet format <project|solution>` loads it through MSBuildWorkspace even in
+		// whitespace mode, so it shares obj/ with the lint passes.
+		const result = await runSerializedMsbuildPass(context.rootDirectory, () =>
+			runSubprocess("dotnet", buildDotnetFormatArguments(pass, target, scope, reportPath), {
+				cwd: context.rootDirectory,
+				timeout: 180000,
+			}),
+		);
+		const output = `${result.stdout}
+${result.stderr}`;
+		if (output.includes(WORKSPACE_LOAD_FAILURE)) {
+			throw new Error(
+				`dotnet format could not load ${target} (${WORKSPACE_LOAD_FAILURE}); run dotnet restore and build the referenced projects: ${output.trim()}`,
 			);
-			if (severity === "error" && result.exitCode !== 0 && result.exitCode !== 2) {
-				throw new Error(
-					`dotnet format exited with code ${result.exitCode}: ${result.stderr.trim()}`,
-				);
-			}
-			const json = fs.readFileSync(reportPath, "utf-8");
-			const findings = parseDotnetFormatReport(json, context.rootDirectory, pass, severity);
-			if (severity === "error" && result.exitCode === 2 && findings.length === 0) {
-				throw new Error("dotnet format reported changes but provided no findings");
-			}
-			return findings;
-		} catch (error) {
-			if (severity === "error") throw error;
-			return [];
 		}
+		if (result.exitCode !== 0 && result.exitCode !== 2) {
+			throw new Error(
+				`dotnet format exited with code ${result.exitCode} for ${target}: ${result.stderr.trim()}`,
+			);
+		}
+		if (!fs.existsSync(reportPath)) {
+			throw new Error(`dotnet format wrote no report for ${target}, so nothing was checked`);
+		}
+		const json = fs.readFileSync(reportPath, "utf-8");
+		const findings = parseDotnetFormatReport(json, context.rootDirectory, pass, severity);
+		if (output.includes(WORKSPACE_LOAD_WARNING)) {
+			await assertFilesWereChecked(context, target, pass, scope, reportPath);
+		}
+		if (severity === "error" && result.exitCode === 2 && findings.length === 0) {
+			throw new Error("dotnet format reported changes but provided no findings");
+		}
+		return findings;
 	});
 
 // `reportPath` present means verify mode; absent means rewrite in place. The `all`

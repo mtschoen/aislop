@@ -21,6 +21,20 @@ vi.mock("../src/utils/subprocess.js", async (importOriginal) => {
 
 const ROOT = path.join(path.sep, "repo");
 
+// A real `dotnet format --verify-no-changes --report <file>` run writes the report
+// before it exits; this stands in for that, so a test controls what the run produced.
+const reportWriter =
+	(contents: string | undefined, result: { exitCode: number; stdout?: string; stderr?: string }) =>
+	async (_command: string, args: string[]) => {
+		const reportIndex = args.indexOf("--report");
+		if (contents !== undefined && reportIndex !== -1) {
+			fs.writeFileSync(args[reportIndex + 1], contents);
+		}
+		return { stdout: "", stderr: "", ...result };
+	};
+
+const cleanRun = reportWriter("[]", { exitCode: 0 });
+
 const report = (files: unknown): string => JSON.stringify(files);
 
 const fileEntry = (relPath: string, changeCount = 1): unknown => ({
@@ -97,7 +111,7 @@ describe("runDotnetFormat restore-evidence gating", () => {
 
 	beforeEach(() => {
 		runSubprocessMock.mockReset();
-		runSubprocessMock.mockResolvedValue({ exitCode: 0, stdout: "", stderr: "" });
+		runSubprocessMock.mockImplementation(cleanRun);
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-format-gate-"));
 	});
 
@@ -135,6 +149,136 @@ describe("runDotnetFormat restore-evidence gating", () => {
 		expect(diagnostics).toEqual([]);
 		expect(runSubprocessMock).toHaveBeenCalledTimes(1);
 		expect(runSubprocessMock.mock.calls[0][1]).toContain(warm);
+	});
+
+	it("fails the engine when the workspace does not load, instead of reporting zero findings", async () => {
+		const warmDir = path.join(tmpDir, "Warm");
+		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
+		fs.writeFileSync(path.join(warmDir, "Warm.csproj"), "");
+		fs.writeFileSync(path.join(warmDir, "obj", "project.assets.json"), "{}");
+		runSubprocessMock.mockImplementation(
+			reportWriter("[]", {
+				exitCode: 0,
+				stdout:
+					"Required references did not load for Warm or referenced project. Run `dotnet restore` prior to formatting.",
+			}),
+		);
+
+		await expect(runDotnetFormat(formatContext(tmpDir))).rejects.toThrow(
+			/Required references did not load/,
+		);
+	});
+
+	const warnedWorkspace =
+		(diagnosticOutput: string, reportContents = "[]") =>
+		async (command: string, args: string[]) => {
+			const diagnostic = args.includes("diagnostic");
+			return reportWriter(reportContents, {
+				exitCode: 0,
+				stdout: diagnostic
+					? diagnosticOutput
+					: "Warnings were encountered while loading the workspace. Set the verbosity option to the 'diagnostic' level to log warnings.",
+			})(command, args);
+		};
+
+	it.each([
+		["no files checked", "Formatted 0 of 0 files.", /checked no files/],
+		[
+			"a project fails to load in a mixed solution (issue 210)",
+			"Msbuild failed when processing the file 'Broken.csproj' with message: The SDK could not be found.\nFormatted 0 of 3 files.",
+			/Msbuild failed when processing the file.*Broken\.csproj/,
+		],
+	])("fails a warned workspace when %s", async (_case, output, error) => {
+		const warmDir = path.join(tmpDir, "Warm");
+		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
+		fs.writeFileSync(path.join(warmDir, "Warm.csproj"), "");
+		fs.writeFileSync(path.join(warmDir, "obj", "project.assets.json"), "{}");
+		runSubprocessMock.mockImplementation(warnedWorkspace(output));
+
+		await expect(runDotnetFormat(formatContext(tmpDir))).rejects.toThrow(error);
+		expect(runSubprocessMock).toHaveBeenCalledTimes(2);
+	});
+
+	it("accepts the load warning when the diagnostic re-run formatted files", async () => {
+		const warmDir = path.join(tmpDir, "Warm");
+		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
+		fs.writeFileSync(path.join(warmDir, "Warm.csproj"), "");
+		fs.writeFileSync(path.join(warmDir, "obj", "project.assets.json"), "{}");
+		runSubprocessMock.mockImplementation(
+			warnedWorkspace(
+				"Cannot open project 'Native.vcxproj' because the file extension '.vcxproj' is not associated with a language.\nFormatted 0 of 1122 files.",
+			),
+		);
+
+		await expect(runDotnetFormat(formatContext(tmpDir))).resolves.toEqual([]);
+	});
+
+	it("fails a warned workspace that reports a finding when a project failed to load", async () => {
+		const warmDir = path.join(tmpDir, "Warm");
+		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
+		fs.writeFileSync(path.join(warmDir, "Warm.csproj"), "");
+		fs.writeFileSync(path.join(warmDir, "obj", "project.assets.json"), "{}");
+		runSubprocessMock.mockImplementation(
+			warnedWorkspace(
+				"Msbuild failed when processing the file 'Broken.csproj' with message: The SDK could not be found.\nFormatted 1 of 3 files.",
+				report([fileEntry("Healthy/Foo.cs")]),
+			),
+		);
+
+		await expect(runDotnetFormat(formatContext(tmpDir))).rejects.toThrow(
+			/Msbuild failed when processing the file.*Broken\.csproj/,
+		);
+		expect(runSubprocessMock).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps the findings of a warned workspace whose diagnostic re-run checked files", async () => {
+		const warmDir = path.join(tmpDir, "Warm");
+		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
+		fs.writeFileSync(path.join(warmDir, "Warm.csproj"), "");
+		fs.writeFileSync(path.join(warmDir, "obj", "project.assets.json"), "{}");
+		runSubprocessMock.mockImplementation(
+			warnedWorkspace(
+				"Cannot open project 'Native.vcxproj' because the file extension '.vcxproj' is not associated with a language.\nFormatted 1 of 1122 files.",
+				report([fileEntry("Foo.cs")]),
+			),
+		);
+
+		const diagnostics = await runDotnetFormat(formatContext(tmpDir));
+
+		expect(diagnostics.map((diagnostic) => diagnostic.rule)).toEqual(["csharp-formatting"]);
+	});
+
+	it("does not re-run dotnet format when the workspace loaded without warnings", async () => {
+		const warmDir = path.join(tmpDir, "Warm");
+		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
+		fs.writeFileSync(path.join(warmDir, "Warm.csproj"), "");
+		fs.writeFileSync(path.join(warmDir, "obj", "project.assets.json"), "{}");
+		runSubprocessMock.mockImplementation(reportWriter("[]", { exitCode: 0 }));
+
+		await expect(runDotnetFormat(formatContext(tmpDir))).resolves.toEqual([]);
+		expect(runSubprocessMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("fails the engine when dotnet format exits abnormally without a report", async () => {
+		const warmDir = path.join(tmpDir, "Warm");
+		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
+		fs.writeFileSync(path.join(warmDir, "Warm.csproj"), "");
+		fs.writeFileSync(path.join(warmDir, "obj", "project.assets.json"), "{}");
+		runSubprocessMock.mockImplementation(
+			reportWriter(undefined, { exitCode: 1, stderr: "Unable to locate a project" }),
+		);
+
+		await expect(runDotnetFormat(formatContext(tmpDir))).rejects.toThrow(/exited with code 1/);
+	});
+
+	it("fails the engine when a clean exit leaves no readable report", async () => {
+		const warmDir = path.join(tmpDir, "Warm");
+		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
+		fs.writeFileSync(path.join(warmDir, "Warm.csproj"), "");
+		fs.writeFileSync(path.join(warmDir, "obj", "project.assets.json"), "{}");
+		runSubprocessMock.mockImplementation(reportWriter(undefined, { exitCode: 0 }));
+
+		await expect(runDotnetFormat(formatContext(tmpDir))).rejects.toThrow(/no report/);
 	});
 });
 
@@ -228,7 +372,7 @@ describe("dotnet format exclude scoping", () => {
 
 	beforeEach(() => {
 		runSubprocessMock.mockReset();
-		runSubprocessMock.mockResolvedValue({ exitCode: 0, stdout: "", stderr: "" });
+		runSubprocessMock.mockImplementation(cleanRun);
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-format-exclude-"));
 	});
 
