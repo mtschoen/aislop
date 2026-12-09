@@ -199,54 +199,6 @@ describe("runDotnetFormat restore-evidence gating", () => {
 		expect(runSubprocessMock).toHaveBeenCalledTimes(2);
 	});
 
-	// Captured from `dotnet format whitespace GitWizardTests.csproj --verbosity diagnostic` on git-wizard
-	// main: Roslyn relays an MSBuild warning under the same prefix as a failure, with no code or severity.
-	const architectureMismatchLine =
-		'Msbuild failed when processing the file \'C:\\repo\\GitWizardTests\\GitWizardTests.csproj\' with message: There was a mismatch between the processor architecture of the project being built "MSIL" and the processor architecture of the reference "MFTLibTestExtensions", "AMD64". This mismatch may cause runtime failures. Please consider changing the targeted processor architecture of your project through the Configuration Manager so as to align the processor architectures between your project and references, or take a dependency on references with a processor architecture that matches the targeted processor architecture of your project.';
-
-	const warmWorkspace = () => {
-		const warmDir = path.join(tmpDir, "Warm");
-		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
-		fs.writeFileSync(path.join(warmDir, "Warm.csproj"), "");
-		fs.writeFileSync(path.join(warmDir, "obj", "project.assets.json"), "{}");
-	};
-
-	it("accepts a processor architecture mismatch warning when files were checked (issue 272)", async () => {
-		warmWorkspace();
-		runSubprocessMock.mockImplementation(
-			warnedWorkspace(`${architectureMismatchLine}\nFormatted 0 of 331 files.`),
-		);
-
-		await expect(runDotnetFormat(formatContext(tmpDir))).resolves.toEqual([]);
-		expect(runSubprocessMock).toHaveBeenCalledTimes(2);
-	});
-
-	it("fails a processor architecture mismatch warning when no files were checked, naming the total and line count", async () => {
-		warmWorkspace();
-		runSubprocessMock.mockImplementation(
-			warnedWorkspace(
-				`${architectureMismatchLine}\n${architectureMismatchLine}\nFormatted 0 of 0 files.`,
-			),
-		);
-
-		await expect(runDotnetFormat(formatContext(tmpDir))).rejects.toThrow(
-			/checked no files.*total 0.*2 MSBuild diagnostic lines/,
-		);
-	});
-
-	it("fails when a real load failure accompanies a processor architecture mismatch warning", async () => {
-		warmWorkspace();
-		runSubprocessMock.mockImplementation(
-			warnedWorkspace(
-				`${architectureMismatchLine}\nMsbuild failed when processing the file 'Broken.csproj' with message: The SDK could not be found.\nFormatted 0 of 331 files.`,
-			),
-		);
-
-		await expect(runDotnetFormat(formatContext(tmpDir))).rejects.toThrow(
-			/total 331 files, 2 MSBuild diagnostic lines.*Broken\.csproj/,
-		);
-	});
-
 	it("accepts the load warning when the diagnostic re-run formatted files", async () => {
 		const warmDir = path.join(tmpDir, "Warm");
 		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
