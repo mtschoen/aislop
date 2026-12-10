@@ -71,6 +71,7 @@ npx aislop@latest scan
 | `--format <format>` | Output format: `json` or `sarif` |
 | `--include <patterns>` | Only scan matching comma-separated or repeated paths |
 | `--exclude <patterns>` | Exclude comma-separated or repeated paths |
+| `--skip-engine <names>` | Skip lint engines for this run only: `lint.csharp.jb`, `lint.cpp.jb`, `lint.csharp.roslynator` (comma-separated or repeated). An empty list or unknown name is a usage error. See [Skipping engines for one run](ci.md#skipping-engines-for-one-run) |
 
 ### ci
 
@@ -82,6 +83,7 @@ npx aislop@latest scan
 | `--human` | Render the human-friendly scan UI instead of JSON |
 | `--sarif` | Output SARIF 2.1.0 |
 | `--format <format>` | Output format: `json` or `sarif` |
+| `--skip-engine <names>` | Skip lint engines for this run only: `lint.csharp.jb`, `lint.cpp.jb`, `lint.csharp.roslynator` (comma-separated or repeated). An empty list or unknown name is a usage error. See [Skipping engines for one run](ci.md#skipping-engines-for-one-run) |
 
 Use `--changes --base origin/<target>` to gate a pull request on only the files it touches. See [CI / CD](ci.md) for per-provider recipes (GitHub Actions, GitLab, CircleCI, Bitbucket Pipelines).
 

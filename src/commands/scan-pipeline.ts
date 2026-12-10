@@ -1,5 +1,6 @@
 import path from "node:path";
 import { type AislopConfig, findConfigDir, RULES_FILE } from "../config/index.js";
+import type { SkippableEngine } from "../engines/lint/skippable-engines.js";
 import { shouldRunDependencyAudit } from "../engines/security/audit.js";
 import type { EngineConfig, EngineResult } from "../engines/types.js";
 import {
@@ -64,7 +65,10 @@ export const runScanEngines = async (
 	config: AislopConfig,
 	machineOutput: boolean,
 	invokingCommand: "ci" | "scan" = "scan",
-	options?: { restrictKnipToSelectedFiles?: boolean },
+	options?: {
+		restrictKnipToSelectedFiles?: boolean;
+		skippedEngines?: readonly SkippableEngine[];
+	},
 ): Promise<{ results: EngineResult[]; suppressedCount: number }> => {
 	const { resolvedDir, scanScope, projectInfo } = prepared;
 	const configDir = findConfigDir(resolvedDir);
@@ -91,6 +95,7 @@ export const runScanEngines = async (
 			dependencyAuditScope: scanScope.dependencyAuditScope,
 			restrictKnipToSelectedFiles: options?.restrictKnipToSelectedFiles,
 			invokingCommand,
+			skippedEngines: options?.skippedEngines,
 			files: scanScope.files,
 			excludePatterns: prepared.excludePatterns,
 			includePatterns: config.include,

@@ -43,6 +43,8 @@ interface JsonOutput {
 		elapsed: string;
 	};
 	baseline?: ScanBaselineSummary;
+	/** Engines the invoker skipped for this run; absent when none were. */
+	skippedByRequest?: string[];
 }
 
 export const buildJsonOutput = (
@@ -52,6 +54,7 @@ export const buildJsonOutput = (
 	elapsedMs: number,
 	coverage: Coverage,
 	baseline?: ScanBaselineSummary,
+	skippedByRequest: readonly string[] = [],
 ): JsonOutput => {
 	const allDiagnostics = results.flatMap((r) => r.diagnostics);
 	const assessedDiagnostics = withFindingAssessments(allDiagnostics);
@@ -91,5 +94,6 @@ export const buildJsonOutput = (
 				elapsedMs < 1000 ? `${Math.round(elapsedMs)}ms` : `${(elapsedMs / 1000).toFixed(1)}s`,
 		},
 		...(baseline ? { baseline } : {}),
+		...(skippedByRequest.length > 0 ? { skippedByRequest: [...skippedByRequest] } : {}),
 	};
 };

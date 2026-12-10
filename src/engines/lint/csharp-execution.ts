@@ -174,6 +174,16 @@ export const notSelectedExecution = (
 	};
 };
 
+export const skippedByRequestExecution = (
+	context: EngineContext,
+	tool: CsharpTool,
+	name: string,
+	inventory?: CsharpProjectInventory,
+): AnalyzerExecution => ({
+	...notSelectedExecution(context, tool, `skipped by request (--skip-engine ${name})`, inventory),
+	status: "skipped-by-request",
+});
+
 /** Resolve a report project name to a repository-relative project path. */
 export const resolveReportedProject = (
 	inventory: CsharpProjectInventory,

@@ -8,6 +8,7 @@ interface CiOptions {
 	changes?: boolean;
 	staged?: boolean;
 	base?: string;
+	skipEngines?: string[];
 }
 
 export const ciCommand = async (
@@ -23,6 +24,7 @@ export const ciCommand = async (
 			verbose: false,
 			json: !options.human && !options.sarif,
 			sarif: options.sarif,
+			skipEngines: options.skipEngines,
 			command: "ci",
 		});
 	} catch (error) {

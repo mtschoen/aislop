@@ -26,6 +26,7 @@ export interface ScanOutputInput {
 	elapsedMs: number;
 	missingTools: string[];
 	baselineSummary?: ScanBaselineSummary;
+	skippedEngines: readonly string[];
 	includeHeader: boolean;
 	counts: { errorCount: number; warningCount: number };
 }
@@ -43,7 +44,7 @@ const writeHookNudge = (resolvedDir: string): void => {
 export const writeMachineOutput = async (input: ScanOutputInput): Promise<boolean> => {
 	if (input.options.sarif) {
 		const { buildSarifLog } = await import("../output/sarif.js");
-		console.log(JSON.stringify(buildSarifLog(input.results), null, 2));
+		console.log(JSON.stringify(buildSarifLog(input.results, input.skippedEngines), null, 2));
 		return true;
 	}
 	if (!input.options.json) return false;
@@ -55,6 +56,7 @@ export const writeMachineOutput = async (input: ScanOutputInput): Promise<boolea
 		input.elapsedMs,
 		input.scanCoverage,
 		input.baselineSummary,
+		input.skippedEngines,
 	);
 	console.log(JSON.stringify(jsonOut, null, 2));
 	return true;

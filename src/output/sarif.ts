@@ -49,7 +49,7 @@ interface SarifLog {
 				level: "error";
 				message: { text: string };
 			}>;
-			properties?: { analyzerExecutions: AnalyzerExecution[] };
+			properties?: { analyzerExecutions?: AnalyzerExecution[]; skippedByRequest?: string[] };
 		}>;
 	}>;
 }
@@ -79,7 +79,10 @@ const buildRules = (diagnostics: Diagnostic[]): SarifReportingDescriptor[] => {
 	return [...byId.values()];
 };
 
-export const buildSarifLog = (results: EngineResult[]): SarifLog => {
+export const buildSarifLog = (
+	results: EngineResult[],
+	skippedByRequest: readonly string[] = [],
+): SarifLog => {
 	const failures = results.flatMap((result) => result.failures ?? []);
 	const executions = results.flatMap((result) => result.executions ?? []);
 	const diagnostics = results.flatMap((r) => r.diagnostics);
@@ -116,7 +119,7 @@ export const buildSarifLog = (results: EngineResult[]): SarifLog => {
 					},
 				},
 				results: sarifResults,
-				...(failures.length > 0 || executions.length > 0
+				...(failures.length > 0 || executions.length > 0 || skippedByRequest.length > 0
 					? {
 							invocations: [
 								{
@@ -127,8 +130,15 @@ export const buildSarifLog = (results: EngineResult[]): SarifLog => {
 											text: `${failure.tool} not-run for ${failure.target}: ${failure.reason}`,
 										},
 									})),
-									...(executions.length > 0
-										? { properties: { analyzerExecutions: executions } }
+									...(executions.length > 0 || skippedByRequest.length > 0
+										? {
+												properties: {
+													...(executions.length > 0 ? { analyzerExecutions: executions } : {}),
+													...(skippedByRequest.length > 0
+														? { skippedByRequest: [...skippedByRequest] }
+														: {}),
+												},
+											}
 										: {}),
 								},
 							],

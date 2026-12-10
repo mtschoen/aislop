@@ -5,7 +5,15 @@ import { registerCppCommand, registerScaffoldCommand } from "./cli/cpp-command.j
 import { registerHookAliases, registerHookCommand } from "./cli/hook-command.js";
 import { registerExtraCommands } from "./cli-extra-commands.js";
 import { FIX_AGENT_FLAGS, matchFixAgent } from "./cli-fix-agents.js";
-import { commaSeparatedParser, noFlagsPassed, runScan, type ScanFlags } from "./cli-scan.js";
+import {
+	commaSeparatedParser,
+	noFlagsPassed,
+	runScan,
+	type ScanFlags,
+	SKIP_ENGINE_DESCRIPTION,
+	SKIP_ENGINE_FLAG,
+	skipEngineParser,
+} from "./cli-scan.js";
 import { ciCommand } from "./commands/ci.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { fixCommand } from "./commands/fix.js";
@@ -102,6 +110,7 @@ const program = new Command()
 		commaSeparatedParser,
 		[],
 	)
+	.option(SKIP_ENGINE_FLAG, SKIP_ENGINE_DESCRIPTION, skipEngineParser, [])
 	.showSuggestionAfterError()
 	.action(async (directory: string, flags: ScanFlags) => {
 		if (hasNoUserArgs() && noFlagsPassed(flags) && process.stdin.isTTY) {
@@ -137,6 +146,7 @@ program
 		commaSeparatedParser,
 		[],
 	)
+	.option(SKIP_ENGINE_FLAG, SKIP_ENGINE_DESCRIPTION, skipEngineParser, [])
 	.action(async (directory = DEFAULT_DIRECTORY, _flags, command) => {
 		await runScan(directory, command.optsWithGlobals() as ScanFlags);
 	});
@@ -224,6 +234,7 @@ const CI_OPTIONS: [flag: string, description: string][] = [
 	["--format <format>", "output format: json or sarif"],
 ];
 for (const [flag, description] of CI_OPTIONS) ciProgram.option(flag, description);
+ciProgram.option(SKIP_ENGINE_FLAG, SKIP_ENGINE_DESCRIPTION, skipEngineParser, []);
 
 ciProgram.action(async (directory = DEFAULT_DIRECTORY, _flags, command) => {
 	const flags = command.optsWithGlobals() as {
@@ -233,6 +244,7 @@ ciProgram.action(async (directory = DEFAULT_DIRECTORY, _flags, command) => {
 		human?: boolean;
 		sarif?: boolean;
 		format?: string;
+		skipEngine?: string[];
 	};
 	const { config, configPath, recoveries } = loadConfigWithStatus(directory);
 	if (recoveries.length > 0) {
@@ -253,6 +265,7 @@ ciProgram.action(async (directory = DEFAULT_DIRECTORY, _flags, command) => {
 		base: flags.base,
 		human: Boolean(flags.human),
 		sarif: Boolean(flags.sarif) || flags.format === "sarif",
+		skipEngines: flags.skipEngine,
 	});
 	if (exitCode !== 0) {
 		await flushTelemetry();

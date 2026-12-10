@@ -1,9 +1,14 @@
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import type { AislopConfig } from "../config/index.js";
+import {
+	applySkippedEngines,
+	normalizeSkippedEngines,
+	type SkippableEngine,
+} from "../engines/lint/skippable-engines.js";
 import { collectMissingTools } from "../engines/missing-tools.js";
 import type { EngineResult } from "../engines/types.js";
-import { printEngineFailures } from "../output/engine-failures.js";
+import { printEngineFailures, printSkippedByRequest } from "../output/engine-failures.js";
 import { calculateScore } from "../scoring/index.js";
 import { type EngineCounts, withCommandLifecycle } from "../telemetry/index.js";
 import { renderDisplayRows } from "../ui/display.js";
@@ -28,9 +33,12 @@ const renderScopeRow = (value: string): string =>
 
 export const scanCommand = async (
 	directory: string,
-	config: AislopConfig,
+	requestedConfig: AislopConfig,
 	options: ScanOptions,
 ): Promise<{ exitCode: number }> => {
+	// Per-run only: the switches live on an in-memory copy, never in .aislop/config.yml.
+	const skippedEngines = normalizeSkippedEngines(options.skipEngines);
+	const config = applySkippedEngines(requestedConfig, skippedEngines);
 	const resolvedDir = path.resolve(directory);
 	const targetError = scanTargetError(resolvedDir, options);
 	if (targetError) {
@@ -52,7 +60,7 @@ export const scanCommand = async (
 			languages: projectInfo.languages,
 			fileCount: scanScope.scoreFileCount,
 		},
-		() => runScanBody(prepared, config, options),
+		() => runScanBody(prepared, config, options, skippedEngines),
 	);
 };
 
@@ -142,7 +150,12 @@ const writeScanPreamble = (
 	}
 };
 
-const runScanBody = async (prepared: PreparedScan, config: AislopConfig, options: ScanOptions) => {
+const runScanBody = async (
+	prepared: PreparedScan,
+	config: AislopConfig,
+	options: ScanOptions,
+	skippedEngines: readonly SkippableEngine[],
+) => {
 	const { projectInfo, scanScope } = prepared;
 	const startTime = performance.now();
 	const showHeader = options.showHeader !== false;
@@ -158,7 +171,7 @@ const runScanBody = async (prepared: PreparedScan, config: AislopConfig, options
 		config,
 		machineOutput,
 		options.command ?? "scan",
-		{ restrictKnipToSelectedFiles: shouldRestrictKnipToSelectedFiles(options) },
+		{ restrictKnipToSelectedFiles: shouldRestrictKnipToSelectedFiles(options), skippedEngines },
 	);
 	if (suppressedCount > 0 && !machineOutput) {
 		log.muted(`Suppressed ${suppressedCount} finding(s) via aislop-ignore directives`);
@@ -175,6 +188,7 @@ const runScanBody = async (prepared: PreparedScan, config: AislopConfig, options
 	const allDiagnostics = results.flatMap((r) => r.diagnostics);
 	const elapsedMs = performance.now() - startTime;
 	const hasEngineFailures = printEngineFailures(results);
+	printSkippedByRequest(skippedEngines);
 
 	const scoreResult = calculateScore(
 		allDiagnostics,
@@ -209,6 +223,7 @@ const runScanBody = async (prepared: PreparedScan, config: AislopConfig, options
 		elapsedMs,
 		missingTools,
 		baselineSummary,
+		skippedEngines,
 		includeHeader: !printedHumanHeader && showHeader,
 		counts: completion,
 	};

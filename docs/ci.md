@@ -140,6 +140,27 @@ ci:
 
 `failOnMissingTools` defaults to `false`, but `lint.csharp.projectEvaluation: true` forces it to `true`, overriding even an explicit `false`. This applies to all reported missing tools, not just C# tools. Enabled C# analyzers that are `not-selected` because their tool is missing or there are no solution or restored project targets also produce engine failures. Projects skipped for missing `project.assets.json` restore evidence produce engine failures naming the tool, project, and restore action. This includes an unrestored member of an otherwise restored solution, even when the analyzer writes a successful report. Run `dotnet restore` before the gate. Explicitly disabled analyzers remain disabled; with project evaluation off, optional-tool behavior is unchanged.
 
+## Skipping engines for one run
+
+`--skip-engine <names>` on `aislop ci` and `aislop scan` switches named lint passes off for that run only. It takes comma-separated or repeated names:
+
+| Name | Pass it skips (the setting it overrides) |
+|---|---|
+| `lint.csharp.jb` | JetBrains `inspectcode` over C# (`lint.csharp.jb`) |
+| `lint.cpp.jb` | JetBrains `inspectcode` over C++ (`lint.cpp.jb`) |
+| `lint.csharp.roslynator` | Roslynator over C# (`lint.csharp.roslynator`) |
+
+```bash
+aislop ci --changes --base origin/main --skip-engine lint.csharp.jb,lint.cpp.jb,lint.csharp.roslynator
+```
+
+- There is no config key: the option applies to one invocation and never rewrites `.aislop/config.yml`. Every other engine runs as configured, and a retained engine can still fail the gate.
+- An empty occurrence or a name outside the table is a usage error (exit 1, nothing scanned). Nothing is silently ignored.
+- The score and the exit code are computed from the passes that ran. A skipped pass contributes no findings, no failures and no missing-tool notice.
+- A deliberately partial run is marked in every format. JSON gains a top-level `skippedByRequest` array of the requested names, sorted and de-duplicated (absent when the option is not used), and the same array appears in SARIF as `runs[0].invocations[0].properties.skippedByRequest`. Stderr gets one `aislop: Scan partial by request; skipped ...` line. A requested name is listed even when the project has no such pass (for example `lint.cpp.jb` on a C#-only tree).
+- C# passes also carry an execution record with `status` `skipped-by-request` and `reason` `skipped by request (--skip-engine <name>)` (see [C# pass execution record](#c-pass-execution-record)). That is distinct from `not-selected` (the configuration or project never selected the pass) and from `failed` (the pass ran and did not complete).
+- The same inputs and the same names give the same report, whatever order the names are given in.
+
 ## Baseline: fail only on new findings
 
 Adopting aislop on an existing codebase does not have to block CI until every finding is fixed. A baseline records the findings you accept today, and `aislop ci` then fails only on findings that are not in it.
@@ -246,7 +267,7 @@ An engine skipped only because the scan has no files it applies to has no `missi
 }
 ```
 
-- `status` is `ran`, `failed` (the pass started and at least one target did not complete or left a solution project unanalyzed; `reason` joins the failure reasons and the same failures appear in `failures`), or `not-selected` (`reason` is `projectEvaluation disabled`, `<tool> disabled in lint.csharp config`, `<tool> tool missing`, or `no solution or restored project targets`).
+- `status` is `ran`, `failed` (the pass started and at least one target did not complete or left a solution project unanalyzed; `reason` joins the failure reasons and the same failures appear in `failures`), `skipped-by-request` (the invoker passed `--skip-engine` for this pass; `reason` is `skipped by request (--skip-engine <name>)`), or `not-selected` (`reason` is `projectEvaluation disabled`, `<tool> disabled in lint.csharp config`, `<tool> tool missing`, or `no solution or restored project targets`).
 - `targets` are the repository-relative solution or project files handed to the tool. jb inspects the solution even when a user exclude names one of its projects (the excluded project's findings are filtered out afterwards); Roslynator falls back to per-project targets when the solution declares an excluded project. Both fall back to per-project targets when the solution declares a gitignored project; a gitignored or excluded .csproj the solution does not declare leaves the solution as the target.
 - `analyzedProjects` are repository-relative `.csproj` paths. For solution targets, the expected members come from `dotnet sln list`, restricted by visibility, user excludes, gitignore, and jb's explicit project scope. jb credits a member only on a trimmed stdout line exactly `Inspecting <FileName>.csproj`, not `Analyzing` context lines. Roslynator runs once with `--verbosity detailed` and credits a member only on `Analyze '<ProjectName>'` (the project file name without `.csproj`), unless a `Msbuild failed when processing the file '<path>'` line names that member. XML reports hold findings, not coverage evidence. Successful non-solution targets credit the invocation's project. A project removed by a user exclude is listed only in `excludedProjects`, never in `analyzedProjects`.
 - `elapsed` is milliseconds.

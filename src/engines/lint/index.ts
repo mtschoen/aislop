@@ -15,6 +15,7 @@ import {
 	createCsharpProjectInventory,
 	notSelectedExecution,
 	notSelectedReason,
+	skippedByRequestExecution,
 } from "./csharp-execution.js";
 import { notSelectedFailures } from "./csharp-strict-evaluation.js";
 import { runDotnetLint } from "./dotnet.js";
@@ -211,7 +212,15 @@ export const lintEngine: Engine = {
 		const missingTools = findMissingTools(context, LINT_TOOL_REQUIREMENTS);
 		const notSelected: AnalyzerExecution[] = [];
 		if (languages.includes("csharp")) {
-			for (const tool of ["jb inspectcode", "roslynator"] as const) {
+			const requested = new Set(context.skippedEngines);
+			for (const [tool, name] of [
+				["jb inspectcode", "lint.csharp.jb"],
+				["roslynator", "lint.csharp.roslynator"],
+			] as const) {
+				if (requested.has(name)) {
+					notSelected.push(skippedByRequestExecution(context, tool, name, csharpInventory));
+					continue;
+				}
 				const reason = notSelectedReason(tool, csharp, installedTools);
 				if (reason) notSelected.push(notSelectedExecution(context, tool, reason, csharpInventory));
 			}

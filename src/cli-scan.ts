@@ -1,5 +1,7 @@
+import { InvalidArgumentError } from "commander";
 import { scanCommand } from "./commands/scan.js";
 import { loadConfig } from "./config/index.js";
+import { parseSkipEngines } from "./engines/lint/skippable-engines.js";
 import { flushTelemetry } from "./telemetry/index.js";
 
 export interface ScanFlags {
@@ -12,7 +14,21 @@ export interface ScanFlags {
 	format?: string;
 	exclude?: string[];
 	include?: string[];
+	skipEngine?: string[];
 }
+
+/** Commander parser for `--skip-engine`: an unknown name is a usage error, never a silent no-op. */
+export const skipEngineParser = (value: string, previous: string[] = []): string[] => {
+	try {
+		return parseSkipEngines(value, previous);
+	} catch (error) {
+		throw new InvalidArgumentError(error instanceof Error ? error.message : String(error));
+	}
+};
+
+export const SKIP_ENGINE_FLAG = "--skip-engine <names>";
+export const SKIP_ENGINE_DESCRIPTION =
+	"skip lint engines for this run only: lint.csharp.jb, lint.cpp.jb, lint.csharp.roslynator (comma-separated or repeatable)";
 
 export const commaSeparatedParser = (value: string, previous: string[] = []): string[] => {
 	const parts = value
@@ -43,6 +59,7 @@ export const runScan = async (directory: string, flags: ScanFlags): Promise<void
 		sarif,
 		exclude: flags.exclude,
 		include: flags.include,
+		skipEngines: flags.skipEngine,
 	});
 	if (exitCode !== 0) {
 		await flushTelemetry();
@@ -58,4 +75,5 @@ export const noFlagsPassed = (flags: ScanFlags): boolean =>
 	!flags.sarif &&
 	!flags.format &&
 	!(flags.exclude && flags.exclude.length > 0) &&
-	!(flags.include && flags.include.length > 0);
+	!(flags.include && flags.include.length > 0) &&
+	!(flags.skipEngine && flags.skipEngine.length > 0);

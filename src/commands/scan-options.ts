@@ -11,6 +11,8 @@ export interface ScanOptions {
 	printBrand?: boolean;
 	exclude?: string[];
 	include?: string[];
+	/** Lint sub-engines to skip for this run only (`--skip-engine`), already validated. */
+	skipEngines?: string[];
 	/** Explicit command identity for telemetry and ci-only dependency resolution. */
 	command?: "scan" | "ci";
 }

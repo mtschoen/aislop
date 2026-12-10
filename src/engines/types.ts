@@ -1,5 +1,6 @@
 import type { AislopConfig, DotnetFormatSubcommand } from "../config/schema.js";
 import type { Framework, Language } from "../utils/discover.js";
+import type { SkippableEngine } from "./lint/skippable-engines.js";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -43,7 +44,9 @@ export interface EngineFailure {
 	reason: string;
 }
 
-type AnalyzerExecutionStatus = "ran" | "failed" | "not-selected";
+// "skipped-by-request" is a pass the invoker switched off for this run (`--skip-engine`);
+// "not-selected" is a pass the configuration or the project never selected.
+type AnalyzerExecutionStatus = "ran" | "failed" | "not-selected" | "skipped-by-request";
 
 /**
  * Machine-readable record of one C# build-backed pass (jb inspectcode or
@@ -92,6 +95,8 @@ export interface EngineContext {
 	readonly dependencyAuditScope?: "full" | "files";
 	readonly restrictKnipToSelectedFiles?: boolean;
 	readonly invokingCommand?: "ci" | "scan";
+	/** Lint sub-engines the invoker switched off for this run only. */
+	readonly skippedEngines?: readonly SkippableEngine[];
 	files?: string[];
 	testFiles?: string[];
 	projectFiles?: string[];
