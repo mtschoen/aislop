@@ -10,7 +10,7 @@ import {
 	MAXIMUM_PROJECT_TARGETS,
 	projectsSkippedNotice,
 } from "../dotnet-targets.js";
-import { runSerializedMsbuildPass } from "../msbuild-serial.js";
+import { runEngineMsbuildPass } from "../msbuild-serial.js";
 import type {
 	AnalyzerExecution,
 	AnalyzerRunResult,
@@ -136,7 +136,7 @@ const analyzeTarget = async (
 		if (msbuildProperties.length > 0) {
 			analyzeArgs.push("--properties", ...msbuildProperties);
 		}
-		const result = await runSerializedMsbuildPass(context.rootDirectory, () =>
+		const result = await runEngineMsbuildPass(context, "roslynator", target, () =>
 			runSubprocess(roslynator, analyzeArgs, {
 				cwd: context.rootDirectory,
 				timeout: ANALYZE_TIMEOUT_MS,

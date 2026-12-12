@@ -11,7 +11,7 @@ import {
 	findFormatGateTargets,
 	MAXIMUM_PROJECT_TARGETS,
 } from "../dotnet-targets.js";
-import { runSerializedMsbuildPass } from "../msbuild-serial.js";
+import { runEngineMsbuildPass } from "../msbuild-serial.js";
 import type { Diagnostic, EngineContext } from "../types.js";
 import {
 	type DotnetFormatPass,
@@ -225,12 +225,20 @@ const assertFilesWereChecked = async (
 	scope: DotnetFormatExcludeScope,
 	reportPath: string,
 ): Promise<void> => {
-	const rerun = await runSerializedMsbuildPass(context.rootDirectory, () =>
-		runSubprocess(
-			"dotnet",
-			[...buildDotnetFormatArguments(pass, target, scope, reportPath), "--verbosity", "diagnostic"],
-			{ cwd: context.rootDirectory, timeout: 180000 },
-		),
+	const rerun = await runEngineMsbuildPass(
+		context,
+		`dotnet format ${pass} diagnostic retry`,
+		target,
+		() =>
+			runSubprocess(
+				"dotnet",
+				[
+					...buildDotnetFormatArguments(pass, target, scope, reportPath),
+					"--verbosity",
+					"diagnostic",
+				],
+				{ cwd: context.rootDirectory, timeout: 180000 },
+			),
 	);
 	const rerunOutput = [rerun.stdout, rerun.stderr].join("\n");
 	const loadFailure = rerunOutput
@@ -264,7 +272,7 @@ const checkTarget = async (
 		const scope = buildDotnetFormatExcludeScope(context.excludePatterns);
 		// `dotnet format <project|solution>` loads it through MSBuildWorkspace even in
 		// whitespace mode, so it shares obj/ with the lint passes.
-		const result = await runSerializedMsbuildPass(context.rootDirectory, () =>
+		const result = await runEngineMsbuildPass(context, `dotnet format ${pass}`, target, () =>
 			runSubprocess("dotnet", buildDotnetFormatArguments(pass, target, scope, reportPath), {
 				cwd: context.rootDirectory,
 				timeout: 180000,
@@ -353,7 +361,7 @@ export const runDotnetFormat = async (context: EngineContext): Promise<Diagnosti
 // vendored or explicitly excluded code. `runFormattingStep` screens for that
 // case first so the user sees the reason instead of a failed step.
 export const fixDotnetFormat = async (
-	context: Pick<EngineContext, "rootDirectory" | "excludePatterns" | "config">,
+	context: Pick<EngineContext, "rootDirectory" | "excludePatterns" | "config" | "msbuildTiming">,
 ): Promise<void> => {
 	const { rootDirectory } = context;
 	const scope = buildDotnetFormatExcludeScope(context.excludePatterns);
@@ -368,7 +376,7 @@ export const fixDotnetFormat = async (
 		: findDotnetTargets(context);
 	for (const pass of dotnetFormatPassesFor(configured)) {
 		for (const target of targets) {
-			const result = await runSerializedMsbuildPass(rootDirectory, () =>
+			const result = await runEngineMsbuildPass(context, `dotnet format ${pass} fix`, target, () =>
 				runSubprocess("dotnet", buildDotnetFormatArguments(pass, target, scope), {
 					cwd: rootDirectory,
 					timeout: 180000,

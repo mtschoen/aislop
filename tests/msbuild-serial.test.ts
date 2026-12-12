@@ -41,6 +41,41 @@ vi.mock("../src/utils/tooling.js", async (importOriginal) => ({
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 describe("runSerializedMsbuildPass", () => {
+	it("separates queue wait from time holding the lock through timeout cleanup", async () => {
+		let milliseconds = 0;
+		const now = () => milliseconds;
+		const observe = vi.fn();
+		const termination = Promise.withResolvers<void>();
+		const first = runSerializedMsbuildPass(
+			"timed-root",
+			async () => {
+				milliseconds = 100;
+				throw new SubprocessTimeoutError("timed out", "", "", termination.promise);
+			},
+			{ label: "first", now, observe },
+		);
+		void first.catch(() => {});
+		await flush();
+		const second = runSerializedMsbuildPass(
+			"timed-root",
+			async () => {
+				milliseconds = 900;
+			},
+			{ label: "second", now, observe },
+		);
+		expect(observe.mock.calls).toEqual([["started", { label: "first", elapsed: 0, lockWait: 0 }]]);
+		milliseconds = 600;
+		termination.resolve();
+		await expect(first).rejects.toThrow("timed out");
+		await second;
+		expect(observe.mock.calls).toEqual([
+			["started", { label: "first", elapsed: 0, lockWait: 0 }],
+			["finished", { label: "first", elapsed: 600, lockWait: 0 }],
+			["started", { label: "second", elapsed: 0, lockWait: 500 }],
+			["finished", { label: "second", elapsed: 300, lockWait: 500 }],
+		]);
+	});
+
 	it("runs passes for one root strictly one after another", async () => {
 		const log: string[] = [];
 		const gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];

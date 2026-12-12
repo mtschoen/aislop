@@ -30,6 +30,7 @@ export const runEnginesWithProgress = async (
 ): Promise<EngineResult[]> => {
 	const useLiveProgress =
 		!machineOutput &&
+		context.invokingCommand !== "ci" &&
 		Boolean(process.stderr.isTTY) &&
 		process.env.CI !== "true" &&
 		process.env.CI !== "1";

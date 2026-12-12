@@ -1,9 +1,12 @@
 import path from "node:path";
+import { projectRelativePosix } from "../utils/paths.js";
 import {
 	SUBPROCESS_SHUTDOWN_GRACE_MS,
 	SubprocessTimeoutError,
 	trackSubprocessTimeouts,
 } from "../utils/subprocess.js";
+import type { MsbuildTimingObserver } from "./timing.js";
+import type { EngineContext } from "./types.js";
 
 // Fork-only module. Every C# pass that loads MSBuild (jb inspectcode with its
 // build, roslynator analyze, dotnet format) runs a design-time build that writes
@@ -58,9 +61,12 @@ const waitForBoundedTerminations = async (
 export const runSerializedMsbuildPass = async <T>(
 	rootDirectory: string,
 	task: () => Promise<T>,
+	timing?: MsbuildTimingObserver & { label: string },
 ): Promise<T> => {
 	const key = path.resolve(rootDirectory);
-	const previous = tails.get(key) ?? Promise.resolve();
+	const queued = tails.get(key);
+	const previous = queued ?? Promise.resolve();
+	const queuedAt = timing?.now() ?? 0;
 	let release!: () => void;
 	const released = new Promise<void>((resolve) => {
 		release = resolve;
@@ -69,7 +75,14 @@ export const runSerializedMsbuildPass = async <T>(
 	tails.set(key, tail);
 	await previous;
 	const terminations = new Set<Promise<void>>();
+	let startedAt = 0;
+	let lockWait = 0;
 	try {
+		if (timing) {
+			startedAt = timing.now();
+			lockWait = queued ? startedAt - queuedAt : 0;
+			timing.observe("started", { label: timing.label, elapsed: 0, lockWait });
+		}
 		return await trackSubprocessTimeouts(terminations, task);
 	} catch (error) {
 		if (error instanceof SubprocessTimeoutError) {
@@ -82,6 +95,23 @@ export const runSerializedMsbuildPass = async <T>(
 		} finally {
 			release();
 			if (tails.get(key) === tail) tails.delete(key);
+			timing?.observe("finished", {
+				label: timing.label,
+				elapsed: timing.now() - startedAt,
+				lockWait,
+			});
 		}
 	}
+};
+
+export const runEngineMsbuildPass = <Result>(
+	context: Pick<EngineContext, "rootDirectory" | "msbuildTiming">,
+	tool: string,
+	target: string | undefined,
+	task: () => Promise<Result>,
+): Promise<Result> => {
+	const { rootDirectory, msbuildTiming } = context;
+	if (!msbuildTiming) return runSerializedMsbuildPass(rootDirectory, task);
+	const label = target ? `${tool} (${projectRelativePosix(rootDirectory, target)})` : tool;
+	return runSerializedMsbuildPass(rootDirectory, task, { ...msbuildTiming, label });
 };

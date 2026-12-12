@@ -9,6 +9,7 @@ import { dedupeCSharpAsync } from "./csharp-dedupe.js";
 import { formatEngine } from "./format/index.js";
 import { lintEngine } from "./lint/index.js";
 import { securityEngine } from "./security/index.js";
+import { createEngineTiming } from "./timing.js";
 import type { Engine, EngineContext, EngineName, EngineResult } from "./types.js";
 
 const ALL_ENGINES: Engine[] = [
@@ -25,16 +26,24 @@ export const runEngines = async (
 	enabledEngines: Record<string, boolean>,
 	onStart?: (name: EngineName) => void,
 	onComplete?: (result: EngineResult) => void,
+	now: () => number = () => performance.now(),
 ): Promise<EngineResult[]> => {
 	const engines = ALL_ENGINES.filter((e) => enabledEngines[e.name] !== false);
 
 	const results = await Promise.allSettled(
 		engines.map(async (engine) => {
 			onStart?.(engine.name);
-			const start = performance.now();
+			const { timing, msbuildTiming, log } = createEngineTiming(
+				engine.name,
+				now,
+				context.invokingCommand === "ci",
+			);
+			const start = now();
+			log("started", 0);
 
+			let result: EngineResult;
 			try {
-				const result = await engine.run(context);
+				result = await engine.run({ ...context, msbuildTiming });
 				const findingsBeforeExclusion = result.diagnostics.length;
 				// Honor the user exclude list uniformly: the build-backed C# engines
 				// scan whole projects/solutions and cannot filter their own
@@ -51,22 +60,22 @@ export const runEngines = async (
 						`aislop: Suppressed ${excludedCount} finding(s) under excluded paths (${engine.name})\n`,
 					);
 				}
-				result.elapsed = performance.now() - start;
+				result.elapsed = now() - start;
 				result.diagnostics = applyFileOverrides(result.diagnostics, context);
-				onComplete?.(result);
-				return result;
 			} catch (error) {
-				const result: EngineResult = {
+				result = {
 					engine: engine.name,
 					diagnostics: [],
-					elapsed: performance.now() - start,
+					elapsed: now() - start,
 					skipped: true,
 					failed: true,
 					skipReason: error instanceof Error ? error.message : String(error),
 				};
-				onComplete?.(result);
-				return result;
 			}
+			result.timing = timing;
+			log("finished", result.elapsed);
+			onComplete?.(result);
+			return result;
 		}),
 	);
 

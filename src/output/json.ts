@@ -25,6 +25,7 @@ interface JsonOutput {
 			issues: number;
 			skipped: boolean;
 			elapsed: number;
+			timing?: EngineResult["timing"];
 			failed?: true;
 			failures?: EngineFailure[];
 			executions?: AnalyzerExecution[];
@@ -65,6 +66,7 @@ export const buildJsonOutput = (
 			issues: result.diagnostics.length,
 			skipped: result.skipped,
 			elapsed: result.elapsed,
+			...(result.timing ? { timing: result.timing } : {}),
 			...(result.failed ? { failed: true as const } : {}),
 			...(result.failures?.length ? { failures: result.failures } : {}),
 			...(result.executions?.length ? { executions: result.executions } : {}),
