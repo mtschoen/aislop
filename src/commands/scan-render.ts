@@ -1,5 +1,6 @@
 import { collectMissingTools } from "../engines/missing-tools.js";
 import type { Diagnostic, EngineResult } from "../engines/types.js";
+import { engineResultFailed } from "../output/engine-failures.js";
 import { summarizeFindingAssessments } from "../output/finding-assessment.js";
 import { renderDiagnostics } from "../output/terminal.js";
 import { renderHeader } from "../ui/header.js";
@@ -168,9 +169,7 @@ export const buildScanRender = (input: BuildScanRenderInput): string => {
 		deps,
 	);
 
-	const failedEngines = input.results.filter(
-		(result) => Boolean(result.failed) || (result.failures?.length ?? 0) > 0,
-	).length;
+	const failedEngines = input.results.filter(engineResultFailed).length;
 
 	if (input.diagnostics.length === 0 && input.score.score === 100 && failedEngines > 0) {
 		return `${header}${renderIncompleteRun(
