@@ -7,8 +7,8 @@ import { expandBraceLists } from "../../utils/globs.js";
 import { toPosix } from "../../utils/paths.js";
 import { runSubprocess } from "../../utils/subprocess.js";
 import {
-	findDotnetTargets,
 	findFormatGateTargets,
+	findFormatTargets,
 	MAXIMUM_PROJECT_TARGETS,
 } from "../dotnet-targets.js";
 import { runSerializedMsbuildPass } from "../msbuild-serial.js";
@@ -317,7 +317,7 @@ export const runDotnetFormat = async (context: EngineContext): Promise<Diagnosti
 	const configured = context.config.format?.csharp.subcommands;
 	const severity = isGateSelection(configured) ? "error" : "warning";
 	const { targets, coldProjects, overCapProjects } =
-		severity === "error" ? findFormatGateTargets(context) : findDotnetTargets(context);
+		severity === "error" ? findFormatGateTargets(context) : findFormatTargets(context);
 	if (severity === "error" && (coldProjects.length || overCapProjects.length)) {
 		const reasons: string[] = [];
 		if (coldProjects.length) {
@@ -365,7 +365,7 @@ export const fixDotnetFormat = async (
 	const configured = context.config.format?.csharp.subcommands;
 	const { targets } = isGateSelection(configured)
 		? findFormatGateTargets(context)
-		: findDotnetTargets(context);
+		: findFormatTargets(context);
 	for (const pass of dotnetFormatPassesFor(configured)) {
 		for (const target of targets) {
 			const result = await runSerializedMsbuildPass(rootDirectory, () =>

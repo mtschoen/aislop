@@ -370,3 +370,76 @@ describe.skipIf(!dotnetAvailable)("real dotnet sln list", () => {
 		expect(result.ok).toBe(false);
 	}, 60000);
 });
+
+describe("roslynator solution run with user excludes", () => {
+	let root: string;
+	let context: EngineContext;
+	beforeEach(() => {
+		subprocess.mockReset();
+		root = makeStandaloneTempDir("aislop-exclude-run-");
+		for (const name of ["One", "Vendor"]) {
+			fs.mkdirSync(path.join(root, name, "obj"), { recursive: true });
+			fs.writeFileSync(path.join(root, name, `${name}.csproj`), "<Project />");
+			fs.writeFileSync(path.join(root, name, "obj", "project.assets.json"), "{}");
+		}
+		fs.writeFileSync(
+			path.join(root, "App.slnx"),
+			'<Solution><Project Path="One/One.csproj" /><Project Path="Vendor/Vendor.csproj" /></Solution>',
+		);
+		const configuration = structuredClone(DEFAULT_CONFIG);
+		configuration.lint.csharp = {
+			projectEvaluation: false,
+			roslynator: true,
+			jb: false,
+			jbSeverityFloor: "WARNING",
+			jbExcludeTypes: [],
+		};
+		context = {
+			rootDirectory: root,
+			languages: ["csharp"],
+			frameworks: [],
+			installedTools: { roslynator: true },
+			excludePatterns: ["Vendor/**"],
+			config: {
+				quality: configuration.quality,
+				security: configuration.security,
+				lint: configuration.lint,
+			},
+		};
+		subprocess.mockImplementation(async () => CLEAN_RUN);
+		vi.spyOn(console, "error").mockImplementation(() => {});
+	});
+	afterEach(() => {
+		vi.restoreAllMocks();
+		fs.rmSync(root, { recursive: true, force: true });
+	});
+
+	const roslynatorCalls = () =>
+		subprocess.mock.calls.filter(([command]) => command === "roslynator");
+
+	it("runs roslynator once on the .slnx with the excluded project and glob as excludes", async () => {
+		const result = await runDotnetLint(context);
+		expect(roslynatorCalls()).toHaveLength(1);
+		const argumentsPassed = roslynatorCalls()[0][1] as string[];
+		expect(argumentsPassed[1]).toBe(path.join(root, "App.slnx"));
+		const excludeIndex = argumentsPassed.indexOf("--exclude");
+		expect(argumentsPassed.slice(excludeIndex)).toEqual([
+			"--exclude",
+			"Vendor/Vendor.csproj",
+			"Vendor/**",
+		]);
+		expect(result.executions?.[0].targets).toEqual(["App.slnx"]);
+	});
+
+	it("falls back to per-project runs only when the solution run fails", async () => {
+		subprocess.mockImplementation(async (_command: string, runArguments: string[]) =>
+			runArguments[1].endsWith(".slnx")
+				? { stdout: "", stderr: "cannot load solution", exitCode: 1 }
+				: CLEAN_RUN,
+		);
+		const result = await runDotnetLint(context);
+		const targets = roslynatorCalls().map(([, runArguments]) => (runArguments as string[])[1]);
+		expect(targets).toEqual([path.join(root, "App.slnx"), path.join(root, "One", "One.csproj")]);
+		expect(result.executions?.[0].targets).toEqual(["App.slnx", "One/One.csproj"]);
+	});
+});

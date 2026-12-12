@@ -162,7 +162,7 @@ const solutionDeclaresAny = (
 
 const findSolutionOrProjects = (
 	root: string,
-	tool: "roslynator" | "jb" | "format-gate",
+	tool: "roslynator" | "jb" | "format" | "format-gate",
 	excludePatterns?: string[],
 	inventory?: TargetInventory,
 ): DotnetTargetSelection => {
@@ -173,7 +173,7 @@ const findSolutionOrProjects = (
 		return emptySelection();
 	}
 	let solution: string | undefined;
-	for (const extension of tool === "roslynator" ? [".sln"] : [".sln", ".slnx"]) {
+	for (const extension of [".sln", ".slnx"]) {
 		const candidates = entries
 			.filter((name) => name.endsWith(extension) && !name.includes(".aislop-nocpp-"))
 			.map((name) => path.join(root, name));
@@ -188,7 +188,7 @@ const findSolutionOrProjects = (
 	if (
 		solution &&
 		!solutionDeclaresAny(root, solution, projects.gitIgnoredProjects) &&
-		(tool === "jb" || !solutionDeclaresAny(root, solution, projects.excludedProjects))
+		(!tool.startsWith("format") || !solutionDeclaresAny(root, solution, projects.excludedProjects))
 	) {
 		return {
 			...emptySelection(),
@@ -208,24 +208,30 @@ const findSolutionOrProjects = (
 	return selectRestoredProjects(visibleProjects, root);
 };
 
-// Targets for the Roslynator lint pass. Prefer a classic .sln: roslynator loads
-// it natively in a single pass with full project-reference context. Otherwise fall
-// back to the restored .csproj files in the tree: a lone .slnx is not a reliable
-// roslynator target (MSBuild's solution parser fails to load .slnx on some SDKs,
-// notably .NET 10), and projects routinely live in subdirectories rather than at
-// the root.
+// Targets for the Roslynator lint pass. Prefer a single solution (.sln, then
+// .slnx): one workspace load with full project-reference context, measured at
+// about 40 percent less wall time than one run per project with the same findings
+// (issue 286). User excludes are passed to that run by roslynatorExcludeArguments,
+// so an excluded member no longer forces per-project runs. Fall back to the
+// restored .csproj files only when no solution exists, or when the solution run
+// fails (runDotnetLint owns that fallback).
 export const findDotnetTargets = (
 	context: Pick<EngineContext, "rootDirectory" | "excludePatterns">,
 	inventory?: TargetInventory,
 ): DotnetTargetSelection =>
 	findSolutionOrProjects(context.rootDirectory, "roslynator", context.excludePatterns, inventory);
 
+export const findFormatTargets = (
+	context: Pick<EngineContext, "rootDirectory" | "excludePatterns">,
+): DotnetTargetSelection =>
+	findSolutionOrProjects(context.rootDirectory, "format", context.excludePatterns);
+
 export const findFormatGateTargets = (
 	context: Pick<EngineContext, "rootDirectory" | "excludePatterns">,
 ): DotnetTargetSelection =>
 	findSolutionOrProjects(context.rootDirectory, "format-gate", context.excludePatterns);
 
-// Targets for the jb (ReSharper CLT) lint pass. Unlike roslynator, jb inspectcode
+// Targets for the jb (ReSharper CLT) lint pass. Like roslynator, jb inspectcode
 // loads a .slnx solution natively, so prefer a single solution target - .sln
 // first, then .slnx - for full project-reference context. Inspecting projects one
 // at a time loses cross-project symbol resolution and floods CSharpErrors
@@ -276,4 +282,24 @@ export const projectsSkippedNotice = (
 			fixable: false,
 		},
 	];
+};
+
+// Arguments that make one Roslynator solution run honor the user's excludes:
+// the normalized exclude globs, plus the path of every solution member (C#, or a
+// native .vcxproj) that an exclude matches. Only a project path skips the project
+// load; a folder glob alone still loads and analyzes the project. Roslynator
+// matches these relative to its working directory, which is the scan root.
+export const roslynatorExcludeArguments = (
+	rootDirectory: string,
+	solution: string,
+	excludePatterns?: string[],
+): string[] => {
+	if (!excludePatterns || excludePatterns.length === 0) return [];
+	const normalized = normalizeExcludePatterns(excludePatterns);
+	if (normalized.length === 0) return [];
+	const members = tryParseSolutionProjects(solution, rootDirectory) ?? [];
+	const excludedMembers = members
+		.map((member) => member.relativePath)
+		.filter((relativePath) => isPathExcluded(relativePath, normalized));
+	return ["--exclude", ...new Set([...excludedMembers, ...normalized])];
 };

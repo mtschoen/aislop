@@ -9,6 +9,7 @@ import {
 	hasRestoreEvidence,
 	MAXIMUM_PROJECT_TARGETS,
 	projectsSkippedNotice,
+	roslynatorExcludeArguments,
 } from "../src/engines/dotnet-targets.js";
 import { createCsharpProjectInventory } from "../src/engines/lint/csharp-execution.js";
 import type { EngineContext } from "../src/engines/types.js";
@@ -206,15 +207,12 @@ describe("findDotnetTargets", () => {
 		expect(selection.coldProjects).toEqual([]);
 	});
 
-	it("enumerates restored .csproj files when only a .slnx is present", () => {
-		fs.writeFileSync(path.join(tmpDir, "App.slnx"), "");
+	it("selects a lone .slnx as one solution target instead of per-project runs", () => {
+		const solution = path.join(tmpDir, "App.slnx");
+		fs.writeFileSync(solution, solutionDeclaring("App.slnx", "Core/Core.csproj", "Cli/Cli.csproj"));
 		writeRestoredProject(path.join(tmpDir, "Core"), "Core.csproj");
 		writeRestoredProject(path.join(tmpDir, "Cli"), "Cli.csproj");
-		const expected = [
-			path.join(tmpDir, "Cli", "Cli.csproj"),
-			path.join(tmpDir, "Core", "Core.csproj"),
-		].sort();
-		expect(findDotnetTargets(context(tmpDir)).targets.sort()).toEqual(expected);
+		expect(findDotnetTargets(context(tmpDir)).targets).toEqual([solution]);
 	});
 
 	it("finds restored csproj files in subdirectories when no solution exists", () => {
@@ -242,22 +240,52 @@ describe("findDotnetTargets", () => {
 		{ id: "128-utf-16be", encoding: "utf-16be" as const },
 		{ id: "128-utf-32le", encoding: "utf-32le" as const },
 		{ id: "128-utf-32be", encoding: "utf-32be" as const },
-	])("does not select a solution that could evaluate an excluded project ($id)", ({ encoding }) => {
+	])(
+		"keeps the solution as the single roslynator target when it declares an excluded project ($id)",
+		({ encoding }) => {
+			fs.writeFileSync(
+				path.join(tmpDir, "App.sln"),
+				encodeSolution(
+					solutionDeclaring("App.sln", "App\\App.csproj", "external\\Vendor\\Vendor.csproj"),
+					encoding,
+				),
+			);
+			writeRestoredProject(path.join(tmpDir, "App"), "App.csproj");
+			writeRestoredProject(path.join(tmpDir, "external", "Vendor"), "Vendor.csproj");
+			const excluded = { ...context(tmpDir), excludePatterns: ["external/**"] };
+			const inventory = createCsharpProjectInventory(excluded);
+
+			expect(inventory.excludedProjects).toEqual(["external/Vendor/Vendor.csproj"]);
+			const solution = path.join(tmpDir, "App.sln");
+			expect(findDotnetTargets(excluded).targets).toEqual([solution]);
+			expect(findDotnetTargets(excluded, inventory).targets).toEqual([solution]);
+		},
+	);
+
+	it("passes user excludes and the excluded member project paths to the solution run", () => {
+		const solution = path.join(tmpDir, "App.sln");
 		fs.writeFileSync(
-			path.join(tmpDir, "App.sln"),
-			encodeSolution(
-				solutionDeclaring("App.sln", "App\\App.csproj", "external\\Vendor\\Vendor.csproj"),
-				encoding,
+			solution,
+			solutionDeclaring(
+				"App.sln",
+				"App\\App.csproj",
+				"external\\Vendor\\Vendor.csproj",
+				"external\\Native\\Native.vcxproj",
 			),
 		);
-		const kept = writeRestoredProject(path.join(tmpDir, "App"), "App.csproj");
-		writeRestoredProject(path.join(tmpDir, "external", "Vendor"), "Vendor.csproj");
-		const excluded = { ...context(tmpDir), excludePatterns: ["external/**"] };
-		const inventory = createCsharpProjectInventory(excluded);
+		expect(roslynatorExcludeArguments(tmpDir, solution, ["external/**"])).toEqual([
+			"--exclude",
+			"external/Vendor/Vendor.csproj",
+			"external/Native/Native.vcxproj",
+			"external/**",
+		]);
+	});
 
-		expect(inventory.excludedProjects).toEqual(["external/Vendor/Vendor.csproj"]);
-		expect(findDotnetTargets(excluded).targets).toEqual([kept]);
-		expect(findDotnetTargets(excluded, inventory).targets).toEqual([kept]);
+	it("passes no exclude arguments without user excludes", () => {
+		const solution = path.join(tmpDir, "App.sln");
+		fs.writeFileSync(solution, solutionDeclaring("App.sln", "App\\App.csproj"));
+		expect(roslynatorExcludeArguments(tmpDir, solution, undefined)).toEqual([]);
+		expect(roslynatorExcludeArguments(tmpDir, solution, [])).toEqual([]);
 	});
 
 	it("selects a solution that declares none of the excluded projects", () => {
