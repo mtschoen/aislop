@@ -6,6 +6,9 @@
 	"ignore": [
 		"editors/**"
 	],
+	"ignoreBinaries": [
+		"bwrap"
+	],
 	"ignoreDependencies": [
 		"@biomejs/biome",
 		"oxlint",
