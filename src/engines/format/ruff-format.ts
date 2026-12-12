@@ -22,18 +22,31 @@ export const runRuffFormat = async (context: EngineContext): Promise<Diagnostic[
 
 		// Ruff format --check outputs files that would be changed
 		const output = result.stdout || result.stderr;
-		return parseRuffFormatOutput(output, context.rootDirectory);
+		return parseRuffFormatOutput(output, context.rootDirectory, new Set(targets));
 	} catch {
 		return [];
 	}
 };
 
-const parseRuffFormatOutput = (output: string, rootDir: string): Diagnostic[] => {
+// Ruff prints plain relative paths (verified on ruff 0.17.1: a real top-level
+// `a/` directory appears as `--- a/m.py`), so a leading `a/` is part of the path.
+// It is stripped only when the known targets prove the unstripped form is not a
+// target but the stripped form is (a git-style `a/` header).
+const stripGitPrefix = (rawPath: string, knownTargets: ReadonlySet<string>): string =>
+	rawPath.startsWith("a/") && !knownTargets.has(rawPath) && knownTargets.has(rawPath.slice(2))
+		? rawPath.slice(2)
+		: rawPath;
+
+const parseRuffFormatOutput = (
+	output: string,
+	rootDir: string,
+	knownTargets: ReadonlySet<string>,
+): Diagnostic[] => {
 	const diagnostics: Diagnostic[] = [];
 	const filePattern = /^--- (.+)$/gm;
 
 	for (const match of output.matchAll(filePattern)) {
-		const rawPath = stripVTControlCharacters(match[1]).replace(/^a\//, "");
+		const rawPath = stripGitPrefix(stripVTControlCharacters(match[1]), knownTargets);
 		const filePath = getRuffDiagnosticPath(rootDir, rawPath);
 		diagnostics.push({
 			filePath,
