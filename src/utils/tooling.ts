@@ -136,8 +136,8 @@ export const isToolAvailable = async (toolName: string, projectRoot?: string): P
 	return isToolInstalled(toolName);
 };
 
-// Absolute paths to the bundled C# analyzer assemblies (provisioned by scripts/postinstall-tools.mjs).
-// Empty when the analyzers were never bundled, so the lint engine then invokes
+// Absolute paths to the bundled C# analyzer assemblies (installed by scripts/install-analyzers.mjs from tools/analyzer-packages.json).
+// Empty when the analyzers were never installed, so the lint engine then invokes
 // roslynator without the --analyzer-assemblies flag.
 export const resolveBundledAnalyzerAssemblies = (): string[] => {
 	try {

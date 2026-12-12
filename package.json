@@ -11,6 +11,7 @@
 	"files": [
 		"dist",
 		"scripts",
+		"tools/analyzer-packages.json",
 		"tools/grammars",
 		"tools/jb"
 	],
@@ -43,7 +44,7 @@
 	"scripts": {
 		"dev": "tsdown --watch",
 		"build": "tsdown",
-		"prepare": "tsdown",
+		"prepare": "tsdown && node scripts/install-analyzers.mjs",
 		"typecheck": "tsc --noEmit",
 		"gen:schema": "node --experimental-strip-types scripts/gen-config-schema.mjs",
 		"test": "pnpm build && vitest run",

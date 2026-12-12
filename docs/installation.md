@@ -85,6 +85,8 @@ For a one-off npx installation:
 npx --yes --package=aislop@latest aislop-tools
 ```
 
+It also installs the pinned C# analyzer assemblies (AsyncFixer, IDisposableAnalyzers, Meziantou.Analyzer) listed in `tools/analyzer-packages.json`.
+
 The command exits non-zero if a supported binary cannot be installed. Run `aislop doctor` afterwards to verify the tools available to each engine.
 
 ## External tools

@@ -9,44 +9,14 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import AdmZip from "adm-zip";
 import * as tar from "tar";
+import { installAnalyzers } from "./install-analyzers.mjs";
 
 const THIS_FILE = fileURLToPath(import.meta.url);
 const PACKAGE_ROOT = path.resolve(path.dirname(THIS_FILE), "..");
 const TOOLS_BIN_DIR = path.join(PACKAGE_ROOT, "tools", "bin");
-const TOOLS_ANALYZERS_DIR = path.join(PACKAGE_ROOT, "tools", "analyzers");
 const USER_AGENT = "aislop-installer";
 const DOWNLOAD_ATTEMPTS = 3;
 const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
-
-// Pinned Roslyn analyzer packages whose rules feed the C# lint engine.
-// (AsyncFixer01-03, MA0040/42/45, IDISP001: see RELEVANT_IDS in lint/dotnet.ts).
-// Bundling their assemblies lets `roslynator analyze --analyzer-assemblies` cover
-// projects that don't reference these analyzers themselves. NuGet catalog hashes
-// prevent floating versions or altered archives from placing unverified assemblies.
-// IDisposableAnalyzers is single-assembly and its IDISP rules are on by default
-// (unlike CA2000, which is disabled by default in the SDK analyzers), so it gives
-// type-accurate "created but never disposed" detection with no curated type list.
-//
-// Roslynator.Analyzers is intentionally NOT bundled: its RCS rules aren't in
-// RELEVANT_IDS, and its nupkg flattens dependency assemblies under analyzers/dotnet/cs
-// with prefixed names that break naive extraction.
-const ANALYZER_PACKAGES = [
-	{
-		id: "AsyncFixer",
-		version: "2.1.0",
-		sha512: "9exIvSbeCBqtmVeSC6hX9CD9UxtNaWWFbPPte+J3QqjYi2jOP2nt8keuehOrFBeTJXj2j/9PHx99tFltpWpV5Q==",
-	},
-	{
-		id: "Meziantou.Analyzer",
-		version: "3.0.123",
-		sha512: "NbIeci8/kG8/EWnK1Fs0Clt5BHNNGMGd48CScxGHkPkVX5D4DgSFbOFCELLdJaIvNkS7mkTCBHxqON8PqEZ+sQ==",
-	},
-	{
-		id: "IDisposableAnalyzers",
-		version: "4.0.8",
-		sha512: "hvk7xMUBwUzUsGaL66zFTsOAp17hKj2XO0Y0rNIwts3iZ0PGF1M6YTAFiQ0tGnJxzsA8oWczc3ZTfaxj91Xwfw==",
-	},
-];
 
 const PLATFORM_KEY = `${process.platform}-${process.arch}`;
 
@@ -275,66 +245,6 @@ const installTool = async (tool) => {
 	}
 };
 
-// One analyzer DLL per basename, preferring the newest Roslyn-versioned subfolder
-// (e.g. analyzers/dotnet/roslyn4.7/cs over roslyn3.8) so we don't load duplicates.
-const pickAnalyzerEntries = (zip) => {
-	const dllRe = /(?:^|\/)analyzers\/.*\/cs\/[^/]+\.dll$/i;
-	const byBasename = new Map();
-	for (const entry of zip.getEntries()) {
-		if (entry.isDirectory || !dllRe.test(entry.entryName)) continue;
-		const basename = path.posix.basename(entry.entryName);
-		const existing = byBasename.get(basename);
-		if (!existing || entry.entryName > existing.entryName) byBasename.set(basename, entry);
-	}
-	return [...byBasename.values()];
-};
-
-const installAnalyzerPackage = async (
-	{ id: packageId, version, sha512 },
-	destinationDirectory,
-) => {
-	const idLower = packageId.toLowerCase();
-	const url = `https://api.nuget.org/v3-flatcontainer/${idLower}/${version}/${idLower}.${version}.nupkg`;
-
-	const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), `aislop-${idLower}-`));
-	const nupkgPath = path.join(tempDir, `${idLower}.${version}.nupkg`);
-	try {
-		await downloadFile(url, nupkgPath);
-		const actualSha512 = await digestOf(nupkgPath, "sha512", "base64");
-		if (actualSha512 !== sha512) {
-			throw new Error(`SHA-512 mismatch for ${packageId} ${version}`);
-		}
-		const entries = pickAnalyzerEntries(new AdmZip(nupkgPath));
-		if (entries.length === 0) throw new Error(`no analyzer assemblies inside ${packageId}`);
-		for (const entry of entries) {
-			fs.writeFileSync(
-				path.join(destinationDirectory, path.posix.basename(entry.entryName)),
-				entry.getData(),
-			);
-		}
-		info(`Bundled ${entries.length} analyzer assembly(ies) from ${packageId} ${version}`);
-		return true;
-	} finally {
-		fs.rmSync(tempDir, { recursive: true, force: true });
-	}
-};
-
-const installAnalyzers = async () => {
-	const stagingDirectory = `${TOOLS_ANALYZERS_DIR}-${process.pid}`;
-	fs.rmSync(stagingDirectory, { recursive: true, force: true });
-	fs.mkdirSync(stagingDirectory, { recursive: true });
-	try {
-		for (const analyzerPackage of ANALYZER_PACKAGES) {
-			await installAnalyzerPackage(analyzerPackage, stagingDirectory);
-		}
-		fs.rmSync(TOOLS_ANALYZERS_DIR, { recursive: true, force: true });
-		fs.renameSync(stagingDirectory, TOOLS_ANALYZERS_DIR);
-	} catch (error) {
-		fs.rmSync(stagingDirectory, { recursive: true, force: true });
-		throw error;
-	}
-};
-
 const main = async () => {
 	const failures = [];
 	for (const tool of TOOL_DEFINITIONS) {
@@ -350,6 +260,14 @@ const main = async () => {
 		}
 	}
 
+	try {
+		await installAnalyzers({ log: info });
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		failures.push(`C# analyzers: ${message}`);
+		warn(`Failed to install C# analyzers: ${message}`);
+	}
+
 	if (failures.length > 0) {
 		warn("Some bundled tools could not be installed:");
 		for (const failure of failures) {
@@ -361,8 +279,6 @@ const main = async () => {
 		process.exitCode = 1;
 		return;
 	}
-
-	await installAnalyzers();
 
 	printNextSteps();
 };

@@ -65,7 +65,8 @@ fi
 echo
 echo "Restoring packages..."
 pnpm install --frozen-lockfile --ignore-scripts
-completed_steps+=("Packages restored")
+node scripts/install-analyzers.mjs
+completed_steps+=("Packages and C# analyzers restored")
 
 # Build before the agent instruction files: the documented fleet installation
 # runs `aislop` through scripts/wrappers/aislop, which needs this checkout's

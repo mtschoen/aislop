@@ -566,7 +566,8 @@ jobs:
         run: pnpm build
 
       # Reject an unrestored control, then require both analyzers to run the restored
-      # fixture and emit its exact diagnostic. Findings may make a valid scan exit 1.
+      # fixture and emit a project-referenced and a bundled-analyzer diagnostic.
+      # Findings may make a valid scan exit 1.
       - name: Validate C# analyzer execution
         run: |
           node --input-type=commonjs <<'NODE'
@@ -644,13 +645,15 @@ jobs:
               assert.ok(!execution.excludedProjects.includes("Sample.csproj"), `${tool}: fixture excluded`);
             }
             assert.ok(Array.isArray(report.diagnostics), "missing diagnostics");
-            assert.ok(
-              report.diagnostics.some((diagnostic) =>
-                diagnostic.engine === "lint" && diagnostic.filePath === "Bad.cs" &&
-                diagnostic.rule === "dotnet/AsyncFixer03"
-              ),
-              "expected dotnet/AsyncFixer03 in Bad.cs",
-            );
+            for (const rule of ["dotnet/AsyncFixer03", "dotnet/IDISP001"]) {
+              assert.ok(
+                report.diagnostics.some((diagnostic) =>
+                  diagnostic.engine === "lint" && diagnostic.filePath === "Bad.cs" &&
+                  diagnostic.rule === rule
+                ),
+                `expected ${rule} in Bad.cs`,
+              );
+            }
           };
 
           assert.equal(fs.existsSync(assetsFile), false, `${assetsFile} must be absent before the negative control`);
@@ -691,7 +694,7 @@ jobs:
 
           const positive = scan("post-build");
           validatePositive(positive.result, positive.report);
-          console.log("[post-build] both analyzers ran Sample.csproj and emitted dotnet/AsyncFixer03");
+          console.log("[post-build] both analyzers ran Sample.csproj and emitted AsyncFixer03 and bundled IDISP001");
           NODE
 
       - name: Verify C# formatter solution scope and failure status

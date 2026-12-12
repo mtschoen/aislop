@@ -32,6 +32,11 @@ const installStandardFakes = (options: { aislop?: boolean; provisioner?: boolean
 		"node",
 		`#!/usr/bin/env bash
 if [ "$1" = "--version" ]; then printf 'v22.18.0\\n'; exit 0; fi
+if [ "$1" = "-p" ]; then printf 'reviewed-commit\\n'; exit 0; fi
+if [ "$(basename "\${1:-}" 2>/dev/null)" = "install-analyzers.mjs" ]; then
+	printf 'node %s\\n' "$*" >>"$FAKE_LOG"
+	exit 0
+fi
 if [ "$(basename "\${1:-}" 2>/dev/null)" = "cli.js" ]; then
 	shift
 	printf 'aislop %s\\n' "$*" >>"$FAKE_LOG"
@@ -56,6 +61,7 @@ if [ "$1" = "build" ]; then mkdir -p dist; printf 'export {};\\n' >dist/cli.js; 
 		"git",
 		`#!/usr/bin/env bash
 printf 'git %s\n' "$*" >>"$FAKE_LOG"
+if [ "$1" = "rev-parse" ] && [ "$2" = "HEAD" ]; then printf 'reviewed-commit\\n'; exit 0; fi
 if [ "$1" = "diff" ] && [ "$2" = "--quiet" ]; then exit "\${FAKE_GIT_DIFF:-0}"; fi
 if [ "$1" = "diff" ] && [ "$2" = "--cached" ]; then exit "\${FAKE_GIT_CACHED_DIFF:-0}"; fi
 if [ "$1" = "status" ]; then printf '%s\n' "\${FAKE_GIT_STATUS:-}"; fi`,
@@ -98,7 +104,11 @@ const runBashInit = (arguments_: string[] = [], environment: NodeJS.ProcessEnv =
 	expect(fs.existsSync(source), "init.sh must exist").toBe(true);
 	const script = path.join(temporaryRoot, "init.sh");
 	fs.copyFileSync(source, script);
-	return spawnSync("bash", [script, ...arguments_], {
+	return runBashScript(script, arguments_, environment);
+};
+
+const runBashScript = (script: string, arguments_: string[], environment: NodeJS.ProcessEnv) =>
+	spawnSync("bash", [script, ...arguments_], {
 		cwd: temporaryRoot,
 		encoding: "utf8",
 		env: {
@@ -108,9 +118,31 @@ const runBashInit = (arguments_: string[] = [], environment: NodeJS.ProcessEnv =
 			...environment,
 		},
 	});
-};
 
 const calls = (): string[] => fs.readFileSync(callLog, "utf8").trim().split("\n").filter(Boolean);
+
+it.skipIf(process.platform === "win32")(
+	"provisions analyzers before building on warm refresh (issue 224)",
+	() => {
+		installStandardFakes();
+		fs.mkdirSync(path.join(temporaryRoot, ".git"));
+		fs.mkdirSync(path.join(temporaryRoot, "node_modules"));
+		const result = runBashScript(
+			path.join(projectRoot, "scripts", "update-local-checkout.sh"),
+			[],
+			{
+				AISLOP_HOME: temporaryRoot,
+			},
+		);
+
+		expect(result.status, result.stdout + result.stderr).toBe(0);
+		expect(calls().filter((call) => call.startsWith("pnpm ") || call.startsWith("node "))).toEqual([
+			"pnpm install --frozen-lockfile",
+			"node scripts/install-analyzers.mjs",
+			"pnpm build",
+		]);
+	},
+);
 
 describe("post-clean init contracts", () => {
 	it("ships all three platform entry points", () => {
@@ -122,6 +154,7 @@ describe("post-clean init contracts", () => {
 		expect(powerShell).toContain("[switch]$Build");
 		expect(powerShell).toContain("diff --cached --quiet");
 		expect(powerShell).toContain("apply auto-memory");
+		expect(powerShell).toContain("& node scripts/install-analyzers.mjs");
 		// The checkout-backed wrapper needs dist/cli.js, so the requested build
 		// has to run before the hook install step on every platform.
 		expect(powerShell.match(/& pnpm build/g)).toHaveLength(1);
@@ -156,6 +189,7 @@ describe.skipIf(process.platform === "win32")("bash post-clean init", () => {
 
 		expect(result.status, output).toBe(0);
 		expect(calls()).toContain("pnpm install --frozen-lockfile --ignore-scripts");
+		expect(calls()).toContain("node scripts/install-analyzers.mjs");
 		expect(calls()).toContain("aislop hook install claude --project");
 		expect(calls()).toContain("schoen-lab-onboard apply auto-memory");
 		expect(calls()).not.toContain("pnpm build");

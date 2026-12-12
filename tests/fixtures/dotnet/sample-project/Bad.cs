@@ -1,3 +1,4 @@
+using System.IO;
 using System.Threading.Tasks;
 
 namespace Sample;
@@ -14,6 +15,11 @@ public class Bad
 	public string Blocking()
 	{
 		return GetAsync().Result;
+	}
+
+	public void Leak()
+	{
+		var stream = new MemoryStream();
 	}
 
 	private Task<string> GetAsync()

@@ -117,7 +117,7 @@ Shells out to the [`roslynator`](https://github.com/dotnet/roslynator) CLI and r
 dotnet tool install -g roslynator.dotnet.cli
 ```
 
-aislop bundles the AsyncFixer, Meziantou.Analyzer, and IDisposableAnalyzers assemblies so these rules fire even on projects that don't reference them. Where Roslynator reports an accurate async finding, the approximate Phase-1 regex rule (`ai-slop/csharp-async-void` / `ai-slop/csharp-sync-over-async`) at the same line is suppressed so you never see both.
+aislop provisions the AsyncFixer, Meziantou.Analyzer, and IDisposableAnalyzers assemblies so these rules fire even on projects that don't reference them. `tools/analyzer-packages.json` is the single pin list (NuGet package sha512 and per-assembly sha256); `scripts/install-analyzers.mjs` installs exactly that set into the gitignored `tools/analyzers/`, from `pnpm install` (the `prepare` script) and from `aislop-tools`. Provisioned checkouts and package installs that have run `aislop-tools` therefore scan with the same set. Dropping an analyzer is deleting its one manifest entry. Where Roslynator reports an accurate async finding, the approximate Phase-1 regex rule (`ai-slop/csharp-async-void` / `ai-slop/csharp-sync-over-async`) at the same line is suppressed so you never see both.
 
 #### De-duplication
 

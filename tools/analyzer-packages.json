@@ -1,0 +1,33 @@
+{
+	"flatContainer": "https://api.nuget.org/v3-flatcontainer",
+	"packages": [
+		{
+			"id": "AsyncFixer",
+			"version": "2.1.0",
+			"packageSha512": "9exIvSbeCBqtmVeSC6hX9CD9UxtNaWWFbPPte+J3QqjYi2jOP2nt8keuehOrFBeTJXj2j/9PHx99tFltpWpV5Q==",
+			"folder": "analyzers/dotnet/cs",
+			"assemblies": {
+				"AsyncFixer.dll": "75d9f48e7af44d493a821634694692d8a22fd965fc6878d7d756d3fdb732acef"
+			}
+		},
+		{
+			"id": "IDisposableAnalyzers",
+			"version": "4.0.8",
+			"packageSha512": "hvk7xMUBwUzUsGaL66zFTsOAp17hKj2XO0Y0rNIwts3iZ0PGF1M6YTAFiQ0tGnJxzsA8oWczc3ZTfaxj91Xwfw==",
+			"folder": "analyzers/dotnet/cs",
+			"assemblies": {
+				"IDisposableAnalyzers.dll": "24ddd2ec8653fddf2b64da06de9d5e103caca3b53949f6a7e519b3f3210591f6"
+			}
+		},
+		{
+			"id": "Meziantou.Analyzer",
+			"version": "3.0.323",
+			"packageSha512": "N80pyVzQikap/p2iB3sbcXXQsiEhcgDFFA+rASf9F7MRG5bE0p82D3brPYDrd3gzZBqbTTZqAcovp7OPnFnmiQ==",
+			"folder": "analyzers/dotnet/roslyn4.14/cs",
+			"assemblies": {
+				"Meziantou.Analyzer.dll": "f8f56178cc8345fbd750a5e05e565c935e30652832da9432d90c143969c941ec",
+				"Meziantou.Analyzer.CodeFixers.dll": "ec132ebe955d0fc214a16ec02d8e55a401954bc41b994c9c1ee4b0c560833f4c"
+			}
+		}
+	]
+}

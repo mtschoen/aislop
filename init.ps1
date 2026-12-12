@@ -83,7 +83,9 @@ Write-Host ''
 Write-Host 'Restoring packages...'
 & pnpm install --frozen-lockfile --ignore-scripts
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$completedSteps.Add('Packages restored')
+& node scripts/install-analyzers.mjs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$completedSteps.Add('Packages and C# analyzers restored')
 
 # Build before the agent instruction files: the documented fleet installation
 # runs `aislop` through scripts/wrappers/aislop.cmd, which needs this checkout's

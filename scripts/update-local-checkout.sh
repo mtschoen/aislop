@@ -66,6 +66,7 @@ fi
 # invoke pnpm through the checkout rather than assuming the caller's pnpm matches.
 cd "$checkoutDirectory"
 pnpm install --frozen-lockfile
+node scripts/install-analyzers.mjs
 pnpm build
 
 headCommit="$(git rev-parse HEAD)"

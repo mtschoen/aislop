@@ -7,11 +7,11 @@ import { parse as parseYaml } from "yaml";
 const projectRoot = "tests/fixtures/dotnet/sample-project";
 const assetsPath = `${projectRoot}/obj/project.assets.json`;
 const tools = ["jb inspectcode", "roslynator"] as const;
-const expectedFinding = {
-	engine: "lint",
-	filePath: "Bad.cs",
-	rule: "dotnet/AsyncFixer03",
-};
+const expectedFindings = [
+	{ engine: "lint", filePath: "Bad.cs", rule: "dotnet/AsyncFixer03" },
+	{ engine: "lint", filePath: "Bad.cs", rule: "dotnet/IDISP001" },
+];
+const [expectedFinding, bundledFinding] = expectedFindings;
 const skippedAdvisory = { engine: "lint", rule: "dotnet/projects-skipped" };
 
 type ReportOptions = {
@@ -61,7 +61,7 @@ const report = (options: ReportOptions = {}) => ({
 		},
 		...options.engines,
 	},
-	diagnostics: options.diagnostics === undefined ? [expectedFinding] : options.diagnostics,
+	diagnostics: options.diagnostics === undefined ? expectedFindings : options.diagnostics,
 });
 
 const unrestoredReport = (options: ReportOptions = {}) =>
@@ -269,8 +269,12 @@ describe("Gitea C# lint integration gate", () => {
 		{ name: "engine failures", value: report({ engines: { format: { failures: ["failed"] } } }) },
 		{ name: "missing tools", value: report({ lint: { missingTools: ["jb"] } }) },
 		{
-			name: "missing exact finding",
-			value: report({ diagnostics: [{ ...expectedFinding, rule: "dotnet/Other" }] }),
+			name: "missing project-referenced analyzer finding",
+			value: report({ diagnostics: [bundledFinding] }),
+		},
+		{
+			name: "missing bundled analyzer finding",
+			value: report({ diagnostics: [expectedFinding] }),
 		},
 	])("rejects a positive report with $name", ({ value }) => {
 		expectWorkflowFailure({ positive: { report: value } });
