@@ -90,6 +90,13 @@ neither tool is installed, and a provisioning failure does not undo the restore.
 - Issues here are auto-claimed by pr-crew, which lands its own PR within the
   hour. Implementing a fix in the same session? Open the PR directly, not an
   issue first, or the two lanes race.
+- **Consumer-scan hold for behaviour-changing PRs:** label pull requests that
+  add a fail-closed check, add an analyzer, or change engine invocation with
+  `queue:wait` at open. Lift `queue:wait` only after recording a manual
+  consumer scan using the PR's own build against `MFTLib`, `file-wizard`, and
+  `git-wizard` (PR head, scanned consumer commits, and results, as in PR #225).
+  This is a manual lane reusing `queue:wait` (no automated CI job); reverse it
+  by removing this rule and stopping use of the label.
 - **CI:** Node 22 + 24, typecheck + build + test + self-scan.
 - **Fork verification backstop:** `.gitea/workflows/ci.yml` runs Ubuntu Node
   22/24, Windows host-Node, coverage status, quality gate, and C# lint on pushes
