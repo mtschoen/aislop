@@ -15,7 +15,6 @@ import path from "node:path";
 
 export const JB_CACHES_HOME_VARIABLE = "AISLOP_JB_CACHES_HOME";
 const JB_CACHE_EPOCH_VARIABLE = "AISLOP_JB_CACHE_EPOCH";
-const JB_MSBUILD_PROPERTIES_VARIABLE = "AISLOP_JB_MSBUILD_PROPERTIES";
 
 const TEMPORARY_PREFIX = "aislop-jb-";
 const SKIPPED_DIRECTORIES = new Set([".git", "node_modules", "bin", "obj"]);
@@ -30,7 +29,7 @@ export interface JbCacheInputs {
 	projectScope: string | undefined;
 	includeCsharp: boolean;
 	includeCpp: boolean;
-	msbuildProperties: string | undefined;
+	msbuildProperties: readonly string[];
 	aislopVersion: string;
 }
 
@@ -50,13 +49,6 @@ export interface JbCacheSession {
 	/** Remove temporaries and release the lock. */
 	close: () => void;
 }
-
-export const readMsbuildProperties = (
-	environment: NodeJS.ProcessEnv = process.env,
-): string | undefined => {
-	const value = environment[JB_MSBUILD_PROPERTIES_VARIABLE]?.trim();
-	return value ? value : undefined;
-};
 
 const collectConfigurationFiles = (rootDirectory: string): string[] => {
 	const found: string[] = [];
@@ -92,7 +84,10 @@ export const computeJbCacheKey = (
 	add("projects", inputs.projectScope ?? "");
 	add("target", inputs.target);
 	add("languages", `${inputs.includeCsharp}:${inputs.includeCpp}`);
-	add("properties", inputs.msbuildProperties ?? "");
+	add("properties.count", String(inputs.msbuildProperties.length));
+	for (const [index, property] of inputs.msbuildProperties.entries()) {
+		add(`property:${index}`, property);
+	}
 	for (const file of configurationFiles) {
 		const relative = path.relative(inputs.rootDirectory, file).replace(/\\/g, "/");
 		add(`file:${relative}`, fs.readFileSync(file, "utf-8"));

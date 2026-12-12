@@ -44,6 +44,11 @@ const QualitySchema = z.object({
 	maxTrackedFileBytes: z.number().int().positive().default(524288),
 });
 
+const MsbuildPropertySchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]*=[^;\r\n]*$/, {
+	error: (issue) =>
+		`must be a single MSBuild Name=Value pair without ";", got ${JSON.stringify(issue.input)}`,
+});
+
 const CsharpLintSchema = z.object({
 	projectEvaluation: z.boolean().default(false),
 	jb: z.boolean().default(true),
@@ -53,6 +58,7 @@ const CsharpLintSchema = z.object({
 		.default(DEFAULT_JB_SEVERITY_FLOOR),
 	jbExcludeTypes: z.array(z.string()).default(() => ["InconsistentNaming"]),
 	jbProjects: z.string().optional(),
+	msbuildProperties: z.array(MsbuildPropertySchema).default(() => []),
 });
 
 const CsharpFormatSchema = z.object({
@@ -80,6 +86,24 @@ const CppLintSchema = z.object({
 	jbExcludeTypes: z.array(z.string()).default(() => []),
 });
 
+const defaultCsharpLint = () => ({
+	projectEvaluation: false,
+	jb: true,
+	roslynator: true,
+	jbSeverityFloor: DEFAULT_JB_SEVERITY_FLOOR,
+	jbExcludeTypes: ["InconsistentNaming"],
+	msbuildProperties: [] as string[],
+});
+
+const defaultCppLint = () => ({
+	cppcheck: true,
+	clangTidy: true,
+	cppcheckEnable: "warning,performance,portability",
+	jb: false,
+	jbSeverityFloor: DEFAULT_JB_SEVERITY_FLOOR,
+	jbExcludeTypes: [] as string[],
+});
+
 const LintConfigSchema = z.object({
 	typecheck: z.boolean().default(false),
 	/**
@@ -92,21 +116,8 @@ const LintConfigSchema = z.object({
 	 * C++ passes. A solution-wide pass on a loaded runner can exceed ten minutes.
 	 */
 	jbTimeout: z.number().int().positive().max(MAXIMUM_JB_TIMEOUT).default(DEFAULT_JB_TIMEOUT),
-	csharp: CsharpLintSchema.default(() => ({
-		projectEvaluation: false,
-		jb: true,
-		roslynator: true,
-		jbSeverityFloor: DEFAULT_JB_SEVERITY_FLOOR,
-		jbExcludeTypes: ["InconsistentNaming"],
-	})),
-	cpp: CppLintSchema.default(() => ({
-		cppcheck: true,
-		clangTidy: true,
-		cppcheckEnable: "warning,performance,portability",
-		jb: false,
-		jbSeverityFloor: DEFAULT_JB_SEVERITY_FLOOR,
-		jbExcludeTypes: [],
-	})),
+	csharp: CsharpLintSchema.default(defaultCsharpLint),
+	cpp: CppLintSchema.default(defaultCppLint),
 });
 
 const isCalendarDate = (value: string): boolean => {
@@ -303,21 +314,8 @@ const AislopConfigSchema = z.object({
 		typecheck: false,
 		expoDoctor: false,
 		jbTimeout: DEFAULT_JB_TIMEOUT,
-		csharp: {
-			projectEvaluation: false,
-			jb: true,
-			roslynator: true,
-			jbSeverityFloor: DEFAULT_JB_SEVERITY_FLOOR,
-			jbExcludeTypes: ["InconsistentNaming"],
-		},
-		cpp: {
-			cppcheck: true,
-			clangTidy: true,
-			cppcheckEnable: "warning,performance,portability",
-			jb: false,
-			jbSeverityFloor: DEFAULT_JB_SEVERITY_FLOOR,
-			jbExcludeTypes: [],
-		},
+		csharp: defaultCsharpLint(),
+		cpp: defaultCppLint(),
 	})),
 	security: SecurityConfigSchema.default(() => ({
 		audit: true,

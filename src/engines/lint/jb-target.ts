@@ -11,12 +11,7 @@ import {
 } from "./csharp-execution.js";
 import { checkSolutionProjectEvidence, parseJbProjectEvidence } from "./csharp-project-evidence.js";
 import type { JbParseOptions, JbSeverity } from "./jb.js";
-import {
-	type JbCacheInputs,
-	type JbCacheSession,
-	openJbCacheSession,
-	readMsbuildProperties,
-} from "./jb-cache.js";
+import { type JbCacheInputs, type JbCacheSession, openJbCacheSession } from "./jb-cache.js";
 import { findAnalyzerLoadError } from "./jb-load-errors.js";
 import { projectNameInScope } from "./jb-scope.js";
 
@@ -30,6 +25,7 @@ export interface JbTargetRequest {
 	projectScope: string | undefined;
 	includeCsharp: boolean;
 	includeCpp: boolean;
+	msbuildProperties: readonly string[];
 	target: string;
 	jbIdentity: string | null;
 	csharpInventory: CsharpProjectInventory;
@@ -126,7 +122,7 @@ const jbCacheInputs = (context: EngineContext, request: JbTargetRequest): JbCach
 		projectScope: request.projectScope,
 		includeCsharp: request.includeCsharp,
 		includeCpp: request.includeCpp,
-		msbuildProperties: readMsbuildProperties(),
+		msbuildProperties: request.msbuildProperties,
 		aislopVersion: APP_VERSION,
 	};
 };

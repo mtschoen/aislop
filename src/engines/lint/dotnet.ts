@@ -121,6 +121,7 @@ const analyzeTarget = async (
 	context: EngineContext,
 	roslynator: string,
 	analyzerAssemblies: string[],
+	msbuildProperties: readonly string[],
 	target: string,
 ): Promise<AnalyzeResult> => {
 	let outputDirectory: string | undefined;
@@ -131,6 +132,9 @@ const analyzeTarget = async (
 		if (isSolutionTarget(target)) analyzeArgs.push("--verbosity", "detailed");
 		if (analyzerAssemblies.length > 0) {
 			analyzeArgs.push("--analyzer-assemblies", ...analyzerAssemblies);
+		}
+		if (msbuildProperties.length > 0) {
+			analyzeArgs.push("--properties", ...msbuildProperties);
 		}
 		const result = await runSerializedMsbuildPass(context.rootDirectory, () =>
 			runSubprocess(roslynator, analyzeArgs, {
@@ -208,10 +212,17 @@ export const runDotnetLint = async (
 	// Bundled analyzers extend coverage to projects that don't reference them;
 	// when none are bundled, roslynator still runs the project's own analyzers.
 	const analyzerAssemblies = resolveBundledAnalyzerAssemblies();
+	const msbuildProperties = context.config.lint.csharp?.msbuildProperties ?? [];
 	const diagnostics: Diagnostic[] = [];
 	for (const target of selection.targets) {
 		attemptedTargets.push(toRelative(context, target));
-		const result = await analyzeTarget(context, roslynator, analyzerAssemblies, target);
+		const result = await analyzeTarget(
+			context,
+			roslynator,
+			analyzerAssemblies,
+			msbuildProperties,
+			target,
+		);
 		diagnostics.push(...result.diagnostics);
 		if (!result.failed) {
 			if (isSolutionTarget(target)) {
@@ -268,6 +279,7 @@ export const runDotnetLint = async (
 				context,
 				roslynator,
 				analyzerAssemblies,
+				msbuildProperties,
 				projectAbsolute,
 			);
 			diagnostics.push(...projectResult.diagnostics);

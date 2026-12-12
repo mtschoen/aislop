@@ -35,6 +35,7 @@ lint:
     jbSeverityFloor: WARNING              # ERROR | WARNING | SUGGESTION | HINT
     jbExcludeTypes: [InconsistentNaming]  # CLI-unreliable; bound to machine-global config
     # jbProjects: "MyApp*"               # optional --project glob to scope big solutions
+    # msbuildProperties: [Configuration=Release]  # optional MSBuild Name=Value pairs for jb and roslynator
 
 quality:
   maxFunctionLoc: 80

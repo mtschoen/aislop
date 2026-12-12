@@ -150,6 +150,7 @@ export interface EngineConfig {
 			jbSeverityFloor: "ERROR" | "WARNING" | "SUGGESTION" | "HINT";
 			jbExcludeTypes: string[];
 			jbProjects?: string;
+			msbuildProperties?: string[];
 		};
 		cpp?: {
 			cppcheck: boolean;

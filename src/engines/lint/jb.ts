@@ -22,12 +22,7 @@ import {
 	toRelative,
 } from "./csharp-execution.js";
 import { unrestoredProjectFailures } from "./csharp-strict-evaluation.js";
-import {
-	JB_CACHES_HOME_VARIABLE,
-	type JbCacheSession,
-	readMsbuildProperties,
-	resolveJbIdentity,
-} from "./jb-cache.js";
+import { JB_CACHES_HOME_VARIABLE, type JbCacheSession, resolveJbIdentity } from "./jb-cache.js";
 import { projectNameInScope } from "./jb-scope.js";
 import { type JbTargetRequest, runJbTarget, targetFailure } from "./jb-target.js";
 import { withVcxprojSkip } from "./jb-vcxproj-skip.js";
@@ -132,6 +127,7 @@ interface CsharpLintConfig {
 	jbSeverityFloor: JbSeverity;
 	jbExcludeTypes: string[];
 	jbProjects?: string;
+	msbuildProperties: string[];
 }
 
 const CSHARP_LINT_DEFAULTS: CsharpLintConfig = {
@@ -140,6 +136,7 @@ const CSHARP_LINT_DEFAULTS: CsharpLintConfig = {
 	roslynator: true,
 	jbSeverityFloor: "WARNING",
 	jbExcludeTypes: ["InconsistentNaming"],
+	msbuildProperties: [],
 };
 
 export const resolveCsharpLintConfig = (context: EngineContext): CsharpLintConfig => {
@@ -152,6 +149,7 @@ export const resolveCsharpLintConfig = (context: EngineContext): CsharpLintConfi
 		jbSeverityFloor: raw.jbSeverityFloor,
 		jbExcludeTypes: raw.jbExcludeTypes,
 		jbProjects: raw.jbProjects,
+		msbuildProperties: raw.msbuildProperties ?? [],
 	};
 };
 
@@ -207,8 +205,9 @@ const analyzeJbTarget = async (
 		];
 		if (settings) args.push(`--settings=${settings}`);
 		if (projectScope) args.push(`--project=${projectScope}`);
-		const msbuildProperties = readMsbuildProperties();
-		if (msbuildProperties) args.push(`--properties:${msbuildProperties}`);
+		for (const property of request.msbuildProperties) {
+			args.push(`--properties:${property}`);
+		}
 		if (includeCsharp) {
 			// Solution-wide analysis ensures cross-project symbol usage is indexed,
 			// preventing spurious UnusedAutoPropertyAccessor.Global / UnusedMember.Global
@@ -349,6 +348,7 @@ export const runJbLint = async (
 				projectScope,
 				includeCsharp: options.includeCsharp,
 				includeCpp: options.includeCpp,
+				msbuildProperties: options.includeCsharp ? csharp.msbuildProperties : [],
 				target,
 				jbIdentity,
 				csharpInventory,

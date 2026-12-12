@@ -245,6 +245,43 @@ describe("parseConfig", () => {
 		expect(cfg.lint.csharp.jbSeverityFloor).toBe("WARNING");
 		expect(cfg.lint.csharp.jbExcludeTypes).toEqual(["InconsistentNaming"]);
 		expect(cfg.lint.csharp.jbProjects).toBeUndefined();
+		expect(cfg.lint.csharp.msbuildProperties).toEqual([]);
+	});
+
+	it("preserves valid lint.csharp.msbuildProperties entries", () => {
+		const properties = [
+			"Configuration=Release",
+			"Platform=x64",
+			"NuGetLockFilePath=obj/packages.lock.json",
+			"TreatWarningsAsErrors=",
+		];
+		const cfg = parseConfig({ lint: { csharp: { msbuildProperties: properties } } });
+		expect(cfg.lint.csharp.msbuildProperties).toEqual(properties);
+	});
+
+	it("drops invalid lint.csharp.msbuildProperties entries with a warning and keeps valid siblings", () => {
+		let cfg: ReturnType<typeof parseConfig> | undefined;
+		const stderr = withStderr(() => {
+			cfg = parseConfig({
+				engines: { format: false },
+				lint: {
+					csharp: {
+						msbuildProperties: [
+							"Configuration=Release",
+							"",
+							"Release",
+							"=Release",
+							"--no-build",
+							"Configuration=Release;Platform=x64",
+							"Platform=x64",
+						],
+					},
+				},
+			});
+		});
+		expect(cfg?.engines.format).toBe(false);
+		expect(cfg?.lint.csharp.msbuildProperties).toEqual(["Configuration=Release", "Platform=x64"]);
+		expect(stderr).toContain("lint.csharp.msbuildProperties");
 	});
 
 	it("requires explicit opt-in before evaluating C# project files", () => {

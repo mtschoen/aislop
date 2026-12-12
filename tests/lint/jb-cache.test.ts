@@ -27,7 +27,7 @@ const baseInputs = (rootDirectory: string): JbCacheInputs => ({
 	projectScope: "App;App.Tests",
 	includeCsharp: true,
 	includeCpp: false,
-	msbuildProperties: undefined,
+	msbuildProperties: [],
 	aislopVersion: "0.16.0",
 });
 
@@ -52,12 +52,29 @@ describe("computeJbCacheKey", () => {
 		["project list", { projectScope: "App" }],
 		["aislop version", { aislopVersion: "0.17.0" }],
 		["target", { target: "Other.sln" }],
-		["msbuild properties", { msbuildProperties: "Configuration=Release" }],
+		["msbuild properties", { msbuildProperties: ["Configuration=Release"] }],
 		["languages", { includeCpp: true }],
 	])("changes when the %s changes", (_name, override) => {
 		expect(computeJbCacheKey({ ...baseInputs(root), ...override }, "")).not.toBe(
 			computeJbCacheKey(baseInputs(root), ""),
 		);
+	});
+
+	it("distinguishes empty, single, multiple, and reordered msbuildProperties", () => {
+		const empty = computeJbCacheKey(baseInputs(root), "");
+		const single = computeJbCacheKey(
+			{ ...baseInputs(root), msbuildProperties: ["Configuration=Release"] },
+			"",
+		);
+		const pair = computeJbCacheKey(
+			{ ...baseInputs(root), msbuildProperties: ["Configuration=Release", "Platform=x64"] },
+			"",
+		);
+		const reversed = computeJbCacheKey(
+			{ ...baseInputs(root), msbuildProperties: ["Platform=x64", "Configuration=Release"] },
+			"",
+		);
+		expect(new Set([empty, single, pair, reversed]).size).toBe(4);
 	});
 
 	it("changes when the epoch changes", () => {
@@ -504,16 +521,73 @@ describe("runJbLint with a persistent cache", () => {
 		expect(console.error).toHaveBeenCalledWith(expect.stringContaining(notice));
 	});
 
-	it("passes AISLOP_JB_MSBUILD_PROPERTIES as --properties", async () => {
-		vi.stubEnv("AISLOP_JB_MSBUILD_PROPERTIES", "Configuration=Release;Platform=x64");
+	const contextWithProperties = (msbuildProperties: string[]): EngineContext => ({
+		...context(root),
+		config: {
+			...context(root).config,
+			lint: {
+				...context(root).config.lint,
+				csharp: {
+					projectEvaluation: false,
+					jb: true,
+					roslynator: false,
+					jbSeverityFloor: "WARNING",
+					jbExcludeTypes: [],
+					msbuildProperties,
+				},
+			},
+		},
+	});
+
+	it("passes lint.csharp.msbuildProperties as repeated --properties: arguments", async () => {
 		runSubprocessMock.mockImplementation(succeedWithReport);
-		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
-		expect(inspections()[0]).toContain("--properties:Configuration=Release;Platform=x64");
+		await runJbLint(contextWithProperties(["Configuration=Release", "Platform=x64"]), {
+			includeCsharp: true,
+			includeCpp: false,
+		});
+		const [args] = inspections();
+		expect(args).toContain("--properties:Configuration=Release");
+		expect(args).toContain("--properties:Platform=x64");
+	});
+
+	it("selects a different persistent --caches-home subdirectory when msbuildProperties changes", async () => {
+		runSubprocessMock.mockImplementation(succeedWithReport);
+		await runJbLint(contextWithProperties(["Configuration=Debug"]), {
+			includeCsharp: true,
+			includeCpp: false,
+		});
+		await runJbLint(contextWithProperties(["Configuration=Release"]), {
+			includeCsharp: true,
+			includeCpp: false,
+		});
+		const [firstArgs, secondArgs] = inspections();
+		expect(cachesArgument(firstArgs)).not.toBe(cachesArgument(secondArgs));
 	});
 
 	it("passes no --properties by default", async () => {
 		runSubprocessMock.mockImplementation(succeedWithReport);
 		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		expect(inspections()[0].some((value) => value.startsWith("--properties"))).toBe(false);
+	});
+
+	it("ignores the deleted AISLOP_JB_MSBUILD_PROPERTIES environment variable", async () => {
+		runSubprocessMock.mockImplementation(succeedWithReport);
+		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		const baselineCaches = cachesArgument(inspections()[0]);
+		runSubprocessMock.mockClear();
+		vi.stubEnv("AISLOP_JB_MSBUILD_PROPERTIES", "Configuration=Release;Platform=x64");
+		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		const [args] = inspections();
+		expect(args.some((value) => value.startsWith("--properties"))).toBe(false);
+		expect(cachesArgument(args)).toBe(baselineCaches);
+	});
+
+	it("does not pass lint.csharp.msbuildProperties on a C++-only pass", async () => {
+		runSubprocessMock.mockImplementation(succeedWithReport);
+		await runJbLint(contextWithProperties(["Configuration=Release"]), {
+			includeCsharp: false,
+			includeCpp: true,
+		});
 		expect(inspections()[0].some((value) => value.startsWith("--properties"))).toBe(false);
 	});
 });

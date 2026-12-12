@@ -65,6 +65,7 @@ describe("runJbTarget analyzer load gate", () => {
 		projectScope: undefined,
 		includeCsharp,
 		includeCpp: !includeCsharp,
+		msbuildProperties: [],
 		target: path.resolve("repo", "App.csproj"),
 		jbIdentity: null,
 		csharpInventory: {} as JbTargetRequest["csharpInventory"],

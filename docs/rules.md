@@ -142,6 +142,7 @@ lint:
     jbSeverityFloor: WARNING              # ERROR | WARNING | SUGGESTION | HINT
     jbExcludeTypes: [InconsistentNaming]  # default hides it (machine-global naming rules); [] opts in
     # jbProjects: "MyApp*"               # optional --project glob to scope big solutions
+    # msbuildProperties: [Configuration=Release]  # optional MSBuild Name=Value pairs for jb and roslynator
 ```
 
 | Field | Default | Description |
@@ -152,6 +153,7 @@ lint:
 | `jbSeverityFloor` | `WARNING` | Drop jb findings below this severity. The effective severity decides: an issue's own `Severity` in the jb report (set when the solution's `.editorconfig` or `.DotSettings` moves it off the inspection default) wins over the inspection's default |
 | `jbExcludeTypes` | `["InconsistentNaming"]` | Inspection type IDs to exclude from jb results. Set `[]` to receive `InconsistentNaming` findings; the bundled settings no longer hide it |
 | `jbProjects` | (unset) | Optional `--project` glob passed to jb inspectcode to scope analysis in large solutions |
+| `msbuildProperties` | `[]` | Optional list of MSBuild `Name=Value` pairs (one per entry, without `;`; use `%3B` for a literal semicolon). Passed to `jb inspectcode` as repeated `--properties:<entry>` arguments on C# passes (and folded into the persistent jb cache key), and to `roslynator analyze` as `--properties <entry> ...`. Not applied to C++-only jb passes or `dotnet format`. |
 
 #### jb and `.vcxproj` projects
 

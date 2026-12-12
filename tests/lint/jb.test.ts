@@ -183,6 +183,7 @@ describe("resolveCsharpLintConfig", () => {
 			roslynator: true,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: ["InconsistentNaming"],
+			msbuildProperties: [],
 		});
 	});
 });

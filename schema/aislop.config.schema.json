@@ -137,7 +137,8 @@
 					"jbSeverityFloor": "WARNING",
 					"jbExcludeTypes": [
 						"InconsistentNaming"
-					]
+					],
+					"msbuildProperties": []
 				},
 				"cpp": {
 					"cppcheck": true,
@@ -172,7 +173,8 @@
 						"jbSeverityFloor": "WARNING",
 						"jbExcludeTypes": [
 							"InconsistentNaming"
-						]
+						],
+						"msbuildProperties": []
 					},
 					"type": "object",
 					"properties": {
@@ -209,6 +211,14 @@
 						},
 						"jbProjects": {
 							"type": "string"
+						},
+						"msbuildProperties": {
+							"default": [],
+							"type": "array",
+							"items": {
+								"type": "string",
+								"pattern": "^[A-Za-z_][A-Za-z0-9_-]*=[^;\\r\\n]*$"
+							}
 						}
 					}
 				},

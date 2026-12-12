@@ -296,4 +296,65 @@ describe("runDotnetLint - solution-level analyze failure (regression for #dotnet
 		expect(warnSpy).not.toHaveBeenCalled();
 		warnSpy.mockRestore();
 	});
+
+	it("omits --properties when msbuildProperties is empty or unset", async () => {
+		writeRestoredProject(root, "App");
+		runSubprocess.mockResolvedValue({ stdout: cleanRunStdout, stderr: "", exitCode: 0 });
+
+		await runDotnetLint(csharpContext(root));
+		const args = runSubprocess.mock.calls[0][1] as string[];
+		expect(args).not.toContain("--properties");
+	});
+
+	it("passes msbuildProperties as a single --properties flag followed by each Name=Value entry", async () => {
+		writeRestoredProject(root, "App");
+		runSubprocess.mockResolvedValue({ stdout: cleanRunStdout, stderr: "", exitCode: 0 });
+		const contextWithProperties = csharpContext(root);
+		contextWithProperties.config.lint.csharp!.msbuildProperties = [
+			"Configuration=Release",
+			"Platform=x64",
+		];
+
+		await runDotnetLint(contextWithProperties);
+		const args = runSubprocess.mock.calls[0][1] as string[];
+		const propertiesIndex = args.indexOf("--properties");
+		expect(propertiesIndex).toBeGreaterThan(-1);
+		expect(args.slice(propertiesIndex, propertiesIndex + 3)).toEqual([
+			"--properties",
+			"Configuration=Release",
+			"Platform=x64",
+		]);
+		expect(args.filter((value) => value === "--properties")).toHaveLength(1);
+	});
+
+	it("also passes msbuildProperties on per-project fallback runs after a solution failure", async () => {
+		writeRestoredProject(root, "Proj");
+		const filePath = path.join(root, "Proj", "Foo.cs");
+		const contextWithProperties = csharpContext(root);
+		contextWithProperties.config.lint.csharp!.msbuildProperties = [
+			"Configuration=Release",
+			"Platform=x64",
+		];
+		runSubprocess
+			.mockResolvedValueOnce({ stdout: "", stderr: "boom: MissingFieldException", exitCode: 1 })
+			.mockImplementationOnce(async (_command: string, args: string[]) => {
+				fs.writeFileSync(outputPathFromArgs(args), roslynatorXml(filePath), "utf-8");
+				return { stdout: "", stderr: "", exitCode: 0 };
+			});
+		const warnSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		await runDotnetLint(contextWithProperties);
+		expect(runSubprocess).toHaveBeenCalledTimes(2);
+		for (const call of runSubprocess.mock.calls) {
+			const args = call[1] as string[];
+			const propertiesIndex = args.indexOf("--properties");
+			expect(propertiesIndex).toBeGreaterThan(-1);
+			expect(args.slice(propertiesIndex, propertiesIndex + 3)).toEqual([
+				"--properties",
+				"Configuration=Release",
+				"Platform=x64",
+			]);
+		}
+		warnSpy.mockRestore();
+	});
 });

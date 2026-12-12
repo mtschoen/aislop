@@ -190,17 +190,16 @@ If the configured file is missing or invalid, the run prints a warning and treat
 
 ## Persistent jb inspectcode caches (opt-in)
 
-By default every `jb inspectcode` pass uses a fresh `--caches-home` that is deleted afterwards, so each run is cold. Three environment variables change that for CI runners that keep a directory between runs:
+By default every `jb inspectcode` pass uses a fresh `--caches-home` that is deleted afterwards, so each run is cold. Two environment variables change that for CI runners that keep a directory between runs:
 
 | Variable | Effect |
 | --- | --- |
 | `AISLOP_JB_CACHES_HOME` | Directory that holds the persistent caches. Unset (the default) keeps the fresh-per-run behavior. Applies to C# inspections only; a C++-only pass is never cached. |
 | `AISLOP_JB_CACHE_EPOCH` | Any string; part of the cache key. Change it (for example from a repository variable) to force every runner cold. |
-| `AISLOP_JB_MSBUILD_PROPERTIES` | Passed to jb as `--properties:<value>` (for example `Configuration=Release;Platform=x64`) so jb's build pass reuses the configuration and platform the caller already built instead of its own Debug build. Unset passes nothing. Part of the cache key. |
 
 Safety rules:
 
-- **Keyed subdirectory.** Caches live in `<AISLOP_JB_CACHES_HOME>/<key>/`. The key hashes the jb banner and launcher fingerprint, the merged `.DotSettings`, every `.editorconfig` and `*.DotSettings` file in the scanned tree (`.git`, `node_modules`, `bin` and `obj` skipped), the severity floor, the `jbProjects` scope, the target, the language set, the MSBuild properties, the epoch and the aislop version. jb's own cache survives config edits and tool upgrades, so any change of these inputs starts from an empty directory. If the jb version cannot be determined, key generation fails, or the persistent session cannot be opened, aislop warns and runs the inspection with private temporary caches.
+- **Keyed subdirectory.** Caches live in `<AISLOP_JB_CACHES_HOME>/<key>/`. The key hashes the jb banner and launcher fingerprint, the merged `.DotSettings`, every `.editorconfig` and `*.DotSettings` file in the scanned tree (`.git`, `node_modules`, `bin` and `obj` skipped), the severity floor, the `jbProjects` scope, the target, the language set, `lint.csharp.msbuildProperties`, the epoch and the aislop version. jb's own cache survives config edits and tool upgrades, so any change of these inputs starts from an empty directory. If the jb version cannot be determined, key generation fails, or the persistent session cannot be opened, aislop warns and runs the inspection with private temporary caches.
 - **Degraded-model guard.** When a run restored a non-empty cache and then failed (subprocess error, analyzer-load error, missing or incomplete XML report, clean report after a non-zero exit, or missing project evidence for a requested project), aislop empties that subdirectory (or falls back to a fresh private cache if the wipe fails), says so on stderr and reruns once cold. The second result stands. A cold run that fails is not retried.
 - **Never `--no-build`.** A C# pass with a kept cache always builds; `--no-build` stays reserved for C++-only passes, which never use the cache.
 - **Escape hatch.** Delete the directory, or change `AISLOP_JB_CACHE_EPOCH`.

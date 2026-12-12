@@ -33,6 +33,7 @@ export const DEFAULT_CONFIG: AislopConfig = {
 			roslynator: true,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: ["InconsistentNaming"],
+			msbuildProperties: [],
 		},
 		cpp: {
 			cppcheck: true,
