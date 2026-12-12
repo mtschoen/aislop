@@ -332,6 +332,27 @@ describe("scanCommand", () => {
 		expect(logErrorMock.mock.calls[0][0]).toContain('Could not resolve base ref "origin/main"');
 	});
 
+	it("issue 292: fails the scan when an engine crashes without target failures", async () => {
+		setupSuccessfulRun();
+		runEnginesMock.mockResolvedValueOnce([
+			engineResult([], { skipped: true, failed: true, skipReason: "boom" }),
+		]);
+		const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+		const result = await scanCommand(tmpDir, config, {
+			changes: false,
+			staged: false,
+			verbose: false,
+			json: true,
+			sarif: false,
+		});
+
+		expect(result.exitCode).toBe(1);
+		const stderr = stderrWrite.mock.calls.map(([chunk]) => String(chunk)).join("");
+		expect(stderr).toContain("aislop: Scan incomplete;");
+		expect(stderr).toContain("aislop: lint failed: boom");
+	});
+
 	it("writes human output for full scope scans and records history", async () => {
 		setupSuccessfulRun();
 		applySuppressionsMock.mockImplementationOnce(() => ({

@@ -9,6 +9,7 @@ import {
 	hasRestoreEvidence,
 	MAXIMUM_PROJECT_TARGETS,
 	projectsSkippedNotice,
+	roslynatorExcludeArguments,
 } from "../dotnet-targets.js";
 import { runEngineMsbuildPass } from "../msbuild-serial.js";
 import type {
@@ -135,6 +136,11 @@ const analyzeTarget = async (
 		}
 		if (msbuildProperties.length > 0) {
 			analyzeArgs.push("--properties", ...msbuildProperties);
+		}
+		if (isSolutionTarget(target)) {
+			analyzeArgs.push(
+				...roslynatorExcludeArguments(context.rootDirectory, target, context.excludePatterns),
+			);
 		}
 		const result = await runEngineMsbuildPass(context, "roslynator", target, () =>
 			runSubprocess(roslynator, analyzeArgs, {

@@ -182,16 +182,7 @@ describe("C# pass execution record", () => {
 			},
 			'<Report><Issues><Project Name="DisplayName"></Project><Project Name="Two"></Project><Project Name="Esc&amp;App"></Project><Project Name="RocketDec"></Project><Project Name="RocketHex"></Project><Project Name="EscapedIntroducer"></Project><Project Name="NumericAmpDec"></Project><Project Name="NumericAmpHex"></Project></Issues></Report>',
 			["One/One.csproj", "Two/Two.csproj"],
-			[
-				"&#x41;Dir/App.csproj",
-				"&amp;Dec/App.csproj",
-				"&amp;Hex/App.csproj",
-				"A&B/App.csproj",
-				"One/One.csproj",
-				"Two/Two.csproj",
-				"\u{1F680}Dec/App.csproj",
-				"\u{1F680}Hex/App.csproj",
-			],
+			["One/One.csproj", "Two/Two.csproj"],
 			"failed",
 		],
 	])(
@@ -225,16 +216,18 @@ describe("C# pass execution record", () => {
 			else expect(jb?.reason).toContain("duplicate project file names");
 
 			const roslynator = toolRecord(result, "roslynator");
-			expect(roslynator?.status).toBe("ran");
-			if (solutionFilename.endsWith(".sln")) {
-				expect(roslynator).toEqual(
-					expect.objectContaining({
-						tool: "roslynator",
-						status: "ran",
-						targets: [solutionFilename],
-						analyzedProjects: expectedRoslynatorAnalyzed,
-					}),
-				);
+			// One solution run for every shape; the same duplicate-basename ambiguity that
+			// fails jb fails roslynator closed rather than claiming unattributed coverage.
+			expect(roslynator).toEqual(
+				expect.objectContaining({
+					tool: "roslynator",
+					status: expectedJbStatus,
+					targets: [solutionFilename],
+					analyzedProjects: expectedRoslynatorAnalyzed,
+				}),
+			);
+			if (expectedJbStatus === "failed") {
+				expect(roslynator?.reason).toContain("duplicate project file names");
 			}
 
 			// Scaling guard covering jb and roslynator (issue 118 findings 1, 2, 8, 10, 11, 12)
@@ -559,7 +552,7 @@ describe("C# pass execution record", () => {
 		["duplicate display names (issue 118 finding 1)", "display-name"],
 		["duplicate basenames (issue 118 finding 10)", "basename"],
 	])(
-		"pins jb on the whole solution and roslynator per project when a project is excluded with %s",
+		"pins jb and roslynator on the whole solution when a project is excluded with %s",
 		async (_label, ambiguityType) => {
 			let expectedExcluded = "A/App.csproj";
 			let expectedVisible = "B/App.csproj";
@@ -632,8 +625,10 @@ describe("C# pass execution record", () => {
 			expect(jb?.analyzedProjects).not.toContain(expectedExcluded);
 
 			const roslynator = toolRecord(result, "roslynator");
-			expect(roslynator?.targets).toContain(expectedVisible);
-			expect(roslynator?.analyzedProjects).toContain(expectedVisible);
+			expect(roslynator?.targets).toEqual(["App.sln"]);
+			expect(roslynator?.status).toBe("failed");
+			expect(roslynator?.reason).toContain("duplicate project file names");
+			expect(roslynator?.analyzedProjects).not.toContain(expectedExcluded);
 			expect(roslynator?.excludedProjects).toContain(expectedExcluded);
 
 			// Scaling guard covering both adapters (issue 118 finding 9)

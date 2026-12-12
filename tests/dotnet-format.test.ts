@@ -426,6 +426,33 @@ describe("dotnet format exclude scoping", () => {
 		expect(runSubprocessMock).not.toHaveBeenCalled();
 	});
 
+	it.each(["check", "fix"] as const)(
+		"uses only the visible project for a solution with an excluded member during %s",
+		async (operation) => {
+			const visible = writeWarmProject(tmpDir, "App");
+			writeWarmProject(tmpDir, "Vendored");
+			fs.writeFileSync(
+				path.join(tmpDir, "App.slnx"),
+				'<Solution>\n  <Project Path="App/App.csproj" />\n  <Project Path="Vendored/Vendored.csproj" />\n</Solution>',
+			);
+
+			if (operation === "check") {
+				await runDotnetFormat({
+					...scopedContext(tmpDir, ["Vendored"]),
+					languages: ["csharp"],
+					frameworks: [],
+					installedTools: { dotnet: true },
+				} as EngineContext);
+			} else {
+				await fixDotnetFormat(scopedContext(tmpDir, ["Vendored"]));
+			}
+
+			expect(runSubprocessMock).toHaveBeenCalledTimes(1);
+			expect(runSubprocessMock.mock.calls[0][1]).toContain(visible);
+			expect(runSubprocessMock.mock.calls[0][1]).not.toContain(path.join(tmpDir, "App.slnx"));
+		},
+	);
+
 	it("refuses to rewrite when an exclude pattern cannot be expressed", async () => {
 		writeWarmProject(tmpDir, "App");
 
