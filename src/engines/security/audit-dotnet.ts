@@ -6,7 +6,7 @@ import { enumerateProjectFilesFromDisk } from "../../utils/project-file-list.js"
 import { WALK_PRUNE_DIRECTORIES } from "../../utils/source-file-policy.js";
 import { filterDependencyAuditFiles, listProjectFiles } from "../../utils/source-file-selection.js";
 import { runSubprocess, SubprocessTimeoutError } from "../../utils/subprocess.js";
-import { runSerializedMsbuildPass } from "../msbuild-serial.js";
+import { runEngineMsbuildPass } from "../msbuild-serial.js";
 import type { Diagnostic, EngineContext } from "../types.js";
 import {
 	type AuditOutcome,
@@ -275,6 +275,7 @@ type DotnetAuditContext = Pick<
 	| "projectFiles"
 	| "excludePatterns"
 	| "includePatterns"
+	| "msbuildTiming"
 >;
 
 const isCsprojPath = (filePath: string): boolean => filePath.toLowerCase().endsWith(".csproj");
@@ -373,7 +374,7 @@ export const inspectDotnetAudit = async (
 	// contending with them for the machine while they build. An empty scope has
 	// nothing to evaluate, so it must not queue behind a pass it cannot contend with.
 	if (projects.length === 0) return { diagnostics: [], completed: false };
-	const outcomes = await runSerializedMsbuildPass(context.rootDirectory, () =>
+	const outcomes = await runEngineMsbuildPass(context, "dotnet list package", undefined, () =>
 		mapWithConcurrencyLimit(projects, 4, async (project) =>
 			warnWhenIncomplete(
 				await auditDotnet(context.rootDirectory, project, timeout),

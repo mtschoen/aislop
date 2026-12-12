@@ -5,7 +5,7 @@ import { projectRelativePosix } from "../../utils/paths.js";
 import { runSubprocess } from "../../utils/subprocess.js";
 import { resolveBundledJbSettings, resolveToolBinary } from "../../utils/tooling.js";
 import { findJbTargets, projectsSkippedNotice } from "../dotnet-targets.js";
-import { runSerializedMsbuildPass } from "../msbuild-serial.js";
+import { runEngineMsbuildPass } from "../msbuild-serial.js";
 import type {
 	AnalyzerExecution,
 	AnalyzerRunResult,
@@ -226,7 +226,7 @@ const analyzeJbTarget = async (
 		const runJb = () => runSubprocess(jb, args, { cwd: context.rootDirectory, timeout });
 		// The C# inspection builds the solution through MSBuild; C++ with --no-build does not.
 		const result = includeCsharp
-			? await runSerializedMsbuildPass(context.rootDirectory, runJb)
+			? await runEngineMsbuildPass(context, "jb inspectcode", target, runJb)
 			: await runJb();
 		if (!fs.existsSync(outputPath)) {
 			throw new Error(

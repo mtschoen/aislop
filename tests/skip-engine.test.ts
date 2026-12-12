@@ -9,6 +9,7 @@ import {
 	parseSkipEngines,
 	SKIPPABLE_ENGINES,
 } from "../src/engines/lint/skippable-engines.js";
+import type { EngineTiming } from "../src/engines/timing.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const { subprocess, tools } = vi.hoisted(() => ({ subprocess: vi.fn(), tools: vi.fn() }));
@@ -102,15 +103,19 @@ interface Report {
 	findingAssessment: unknown;
 	skippedByRequest?: string[];
 	summary: { elapsed?: string };
-	engines: Record<string, { issues: number; elapsed?: number; executions?: Execution[] }>;
+	engines: Record<
+		string,
+		{ issues: number; elapsed?: number; executions?: Execution[]; timing?: EngineTiming }
+	>;
 }
 
-// Wall-clock fields are the only run-to-run variation; drop them so reports compare exactly.
+// Compare findings and execution records independently of timing for passes that ran.
 const withoutTimings = (report: Report): Report => {
 	const copy = structuredClone(report);
 	delete copy.summary.elapsed;
 	for (const engine of Object.values(copy.engines)) {
 		delete engine.elapsed;
+		delete engine.timing;
 		for (const execution of engine.executions ?? []) delete execution.elapsed;
 	}
 	return copy;
@@ -195,6 +200,12 @@ describe("--skip-engine at the CI boundary", () => {
 		expect(skipped.report.skippedByRequest).toEqual(["lint.csharp.jb"]);
 		expect(skipped.stderr).toContain("Scan partial by request; skipped lint.csharp.jb");
 		expect(full.stderr).not.toContain("partial by request");
+		expect(full.report.engines.lint.timing?.msbuildPasses.map((pass) => pass.label).sort()).toEqual(
+			["jb inspectcode (App.sln)", "roslynator (App.sln)"],
+		);
+		expect(skipped.report.engines.lint.timing?.msbuildPasses.map((pass) => pass.label)).toEqual([
+			"roslynator (App.sln)",
+		]);
 
 		const jbMarker = skipped.report.engines.lint.executions.find(
 			(execution) => execution.tool === "jb inspectcode",

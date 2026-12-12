@@ -11,7 +11,7 @@ import {
 	projectsSkippedNotice,
 	roslynatorExcludeArguments,
 } from "../dotnet-targets.js";
-import { runSerializedMsbuildPass } from "../msbuild-serial.js";
+import { runEngineMsbuildPass } from "../msbuild-serial.js";
 import type {
 	AnalyzerExecution,
 	AnalyzerRunResult,
@@ -142,7 +142,7 @@ const analyzeTarget = async (
 				...roslynatorExcludeArguments(context.rootDirectory, target, context.excludePatterns),
 			);
 		}
-		const result = await runSerializedMsbuildPass(context.rootDirectory, () =>
+		const result = await runEngineMsbuildPass(context, "roslynator", target, () =>
 			runSubprocess(roslynator, analyzeArgs, {
 				cwd: context.rootDirectory,
 				timeout: ANALYZE_TIMEOUT_MS,

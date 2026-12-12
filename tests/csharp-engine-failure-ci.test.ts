@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { performance } from "node:perf_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ciCommand } from "../src/commands/ci.js";
 import { scanCommand } from "../src/commands/scan.js";
@@ -93,6 +94,48 @@ describe("C# analyzer execution at the CI boundary", () => {
 		vi.restoreAllMocks();
 		fs.rmSync(root, { recursive: true, force: true });
 	});
+
+	it.each(["json", "sarif"] as const)(
+		"prints CI timing only to stderr with %s output",
+		async (format) => {
+			let milliseconds = 0;
+			vi.spyOn(performance, "now").mockImplementation(() => milliseconds);
+			subprocess.mockImplementation(async (_command: string, arguments_: string[]) => {
+				milliseconds += 1250;
+				fs.writeFileSync(arguments_[arguments_.indexOf("--output") + 1], "<Roslynator />");
+				return { stdout: "", stderr: "", exitCode: 0 };
+			});
+
+			expect((await ciCommand(root, configuration, { sarif: format === "sarif" })).exitCode).toBe(
+				0,
+			);
+			expect(
+				stderr
+					.join("")
+					.split("\n")
+					.filter((line) => line.startsWith("aislop timing:")),
+			).toEqual([
+				"aislop timing: engine lint started (elapsed 0.000s, lock wait 0.000s)",
+				"aislop timing: MSBuild lint: roslynator (App.sln) started (elapsed 0.000s, lock wait 0.000s)",
+				"aislop timing: MSBuild lint: roslynator (App.sln) finished (elapsed 1.250s, lock wait 0.000s)",
+				"aislop timing: engine lint finished (elapsed 1.250s, lock wait 0.000s)",
+			]);
+			expect(process.stdout.write).not.toHaveBeenCalled();
+			expect(messages).toHaveLength(1);
+			const output = JSON.parse(messages[0]);
+			if (format === "sarif") {
+				expect(output.version).toBe("2.1.0");
+			} else {
+				expect(output.engines.lint).toMatchObject({
+					elapsed: 1250,
+					timing: {
+						lockWait: 0,
+						msbuildPasses: [{ label: "roslynator (App.sln)", elapsed: 1250, lockWait: 0 }],
+					},
+				});
+			}
+		},
+	);
 
 	it("fails CI when the solution and every fallback produce no report", async () => {
 		const result = await ciCommand(root, configuration);

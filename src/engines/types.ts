@@ -1,6 +1,7 @@
 import type { AislopConfig, DotnetFormatSubcommand } from "../config/schema.js";
 import type { Framework, Language } from "../utils/discover.js";
 import type { SkippableEngine } from "./lint/skippable-engines.js";
+import type { EngineTiming, MsbuildTimingObserver } from "./timing.js";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -78,6 +79,7 @@ export interface EngineResult {
 	engine: EngineName;
 	diagnostics: Diagnostic[];
 	elapsed: number;
+	timing?: EngineTiming;
 	skipped: boolean;
 	skipReason?: string;
 	missingTools?: string[];
@@ -95,6 +97,7 @@ export interface EngineContext {
 	readonly dependencyAuditScope?: "full" | "files";
 	readonly restrictKnipToSelectedFiles?: boolean;
 	readonly invokingCommand?: "ci" | "scan";
+	readonly msbuildTiming?: MsbuildTimingObserver;
 	/** Lint sub-engines the invoker switched off for this run only. */
 	readonly skippedEngines?: readonly SkippableEngine[];
 	files?: string[];

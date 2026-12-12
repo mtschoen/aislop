@@ -237,6 +237,13 @@ An engine that crashed during the scan also carries `"failed": true`. A `skipped
 
 An engine skipped only because the scan has no files it applies to has no `missingTools`.
 
+During `aislop ci`, engine and MSBuild pass start and finish lines go to stderr
+in seconds. Engine `elapsed` stays in milliseconds and includes queue time.
+Each engine's `timing` object contains `lockWait` (the sum of its passes' queue
+times, which can overlap) and `msbuildPasses`. Each pass has a `label`, `lockWait`,
+and `elapsed`. Both pass durations are in milliseconds; pass `elapsed` starts
+when the lock is acquired and includes any timeout cleanup before release.
+
 ### C# pass execution record
 
 `schemaVersion` 2 adds `engines.lint.executions` whenever the scan detects C#. It holds one record for the JetBrains pass (`jb inspectcode`) and one for the Roslynator pass, produced for successful runs as well as failed and unselected ones, so a clean zero is distinguishable from a pass that never ran:
