@@ -1,17 +1,17 @@
 import type { Command } from "commander";
+import { agentMonitorCommand } from "../commands/agent-monitor.js";
 import {
 	agentMonitorListCommand,
 	agentMonitorShowCommand,
 	agentMonitorStopCommand,
 } from "../commands/agent-monitor-lifecycle.js";
-import { agentMonitorCommand } from "../commands/agent-monitor.js";
 import {
-	addMonitorOptions,
-	agentOptionsFromFlags,
 	type AgentMonitorFlags,
 	type AgentSessionsFlags,
 	type AgentShowFlags,
 	type AgentStopFlags,
+	addMonitorOptions,
+	agentOptionsFromFlags,
 	monitorTelemetryProperties,
 	parseInteger,
 	withAgentLifecycle,

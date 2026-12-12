@@ -289,8 +289,9 @@ const extractDefinitions = (
 ): FunctionDefinition[] => {
 	const definitions: FunctionDefinition[] = [];
 	const namePattern = /([A-Za-z_]\w*)\s*\(/g;
-	let match: RegExpExecArray | null;
-	while ((match = namePattern.exec(scanContents)) !== null) {
+	while (true) {
+		const match = namePattern.exec(scanContents);
+		if (match === null) break;
 		const name = match[1] ?? "";
 		if (NON_DEFINITION_KEYWORDS.has(name)) continue;
 		const nameStart = match.index;

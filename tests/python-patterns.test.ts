@@ -229,11 +229,7 @@ describe("python: mutable-default-arg", () => {
 	it("does NOT flag a wrapped keyword argument after a string containing a close parenthesis", async () => {
 		writeFile(
 			"src/string_close_paren.py",
-			[
-				'def g(payload: dict = Body(sep=")", default={})):',
-				"    return payload",
-				"",
-			].join("\n"),
+			['def g(payload: dict = Body(sep=")", default={})):', "    return payload", ""].join("\n"),
 		);
 		const diagnostics = await detectPythonPatterns(buildContext());
 		const matches = diagnostics.filter((d) => d.rule === "ai-slop/python-mutable-default");
@@ -301,13 +297,7 @@ describe("python: mutable-default-arg", () => {
 	it("still flags a bare default when a trailing comment in the signature contains a parenthesis", async () => {
 		writeFile(
 			"src/comment_paren.py",
-			[
-				"def handler(  # builds ( tuples",
-				"    seen=[],",
-				"):",
-				"    return seen",
-				"",
-			].join("\n"),
+			["def handler(  # builds ( tuples", "    seen=[],", "):", "    return seen", ""].join("\n"),
 		);
 		const diagnostics = await detectPythonPatterns(buildContext());
 		const matches = diagnostics.filter((d) => d.rule === "ai-slop/python-mutable-default");
@@ -432,12 +422,7 @@ describe("python: print-debug", () => {
 	it("does NOT flag print-shaped lines inside an assigned triple-quoted template string", async () => {
 		writeFile(
 			"src/template.py",
-			[
-				'SCRIPT_TEMPLATE = """',
-				"print('hello from the generated script')",
-				'"""',
-				"",
-			].join("\n"),
+			['SCRIPT_TEMPLATE = """', "print('hello from the generated script')", '"""', ""].join("\n"),
 		);
 		const diagnostics = await detectPythonPatterns(buildContext());
 		const matches = diagnostics.filter((d) => d.rule === "ai-slop/python-print-debug");

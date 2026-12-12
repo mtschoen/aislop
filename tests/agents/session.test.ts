@@ -2,10 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-	buildAgentSessionId,
-	createAgentSessionRecorder,
-} from "../../src/agents/session.js";
+import { buildAgentSessionId, createAgentSessionRecorder } from "../../src/agents/session.js";
 
 let tempDirs: string[] = [];
 
@@ -21,9 +18,7 @@ describe("agent sessions", () => {
 		expect(buildAgentSessionId(new Date("2026-06-07T08:09:10.000Z"), 42)).toMatch(
 			/^20260607-\d{6}-42$/,
 		);
-		expect(buildAgentSessionId(new Date("2026-06-07T08:09:10.000Z"), 42)).not.toContain(
-			":",
-		);
+		expect(buildAgentSessionId(new Date("2026-06-07T08:09:10.000Z"), 42)).not.toContain(":");
 	});
 
 	it("writes JSONL session events under the repo-local agent directory", () => {
@@ -43,10 +38,7 @@ describe("agent sessions", () => {
 			.trim()
 			.split("\n")
 			.map((line) => JSON.parse(line) as { type: string; sessionId: string });
-		expect(events.map((event) => event.type)).toEqual([
-			"session.started",
-			"session.completed",
-		]);
+		expect(events.map((event) => event.type)).toEqual(["session.started", "session.completed"]);
 		expect(events.every((event) => event.sessionId === recorder.id)).toBe(true);
 	});
 

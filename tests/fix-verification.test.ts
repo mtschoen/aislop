@@ -27,13 +27,11 @@ describe("buildPostFixVerificationEngines", () => {
 				fs.writeFileSync(path.join(directory, "Cargo.toml"), '[package]\nname = "example"\n');
 				vi.stubEnv("CARGO_HOME", directory);
 				vi.spyOn(tooling, "isToolAvailable").mockImplementation(async (tool) => tool === "cargo");
-				const run = vi
-					.spyOn(subprocess, "runSubprocess")
-					.mockResolvedValue({
-						stdout: "    audit    Check dependencies\n",
-						stderr: "",
-						exitCode: 0,
-					});
+				const run = vi.spyOn(subprocess, "runSubprocess").mockResolvedValue({
+					stdout: "    audit    Check dependencies\n",
+					stderr: "",
+					exitCode: 0,
+				});
 				vi.spyOn(fixScope, "collectFixFileScope").mockReturnValue(
 					scoped
 						? {

@@ -243,7 +243,7 @@ const assertCanRepair = (provider: ProviderStatus | null, options: AgentMonitorO
 			"Monitor repair edits the watched checkout. Re-run with `--repair --in-place`.",
 		);
 	}
-	if (!provider || !provider.installed) {
+	if (!provider?.installed) {
 		throw new Error("Monitor repair needs an installed provider. Run `aislop agent providers`.");
 	}
 	if (provider.authenticated === false) {

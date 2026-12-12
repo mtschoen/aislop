@@ -3,8 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { languageLabelFor } from "../src/commands/doctor-plan.js";
 import { planFormatForTest, planLintForTest, planSecurityForTest } from "../src/commands/doctor.js";
+import { languageLabelFor } from "../src/commands/doctor-plan.js";
 import { detectLanguages, detectSourceLanguages, discoverProject } from "../src/utils/discover.js";
 import { stripAnsi } from "./helpers/ansi.js";
 
@@ -108,7 +108,12 @@ describe("languageLabelFor multi-language projects", () => {
 			languages: ["csharp", "cpp"],
 			frameworks: ["none"],
 			sourceFileCount: 65,
-			coverage: { supportedFiles: 65, unsupportedFiles: 0, dominantUnsupported: null, scoreable: true },
+			coverage: {
+				supportedFiles: 65,
+				unsupportedFiles: 0,
+				dominantUnsupported: null,
+				scoreable: true,
+			},
 			installedTools: {},
 		});
 		expect(label).toBe("csharp (mixed)");
@@ -121,7 +126,12 @@ describe("languageLabelFor multi-language projects", () => {
 			languages: ["csharp"],
 			frameworks: ["none"],
 			sourceFileCount: 65,
-			coverage: { supportedFiles: 65, unsupportedFiles: 0, dominantUnsupported: null, scoreable: true },
+			coverage: {
+				supportedFiles: 65,
+				unsupportedFiles: 0,
+				dominantUnsupported: null,
+				scoreable: true,
+			},
 			installedTools: {},
 		});
 		expect(label).toBe("csharp");
@@ -174,4 +184,3 @@ describe("scanCommand reporting for C#/C++ project with tooling package.json", (
 		expect(out).not.toContain("javascript");
 	});
 });
-

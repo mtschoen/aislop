@@ -52,19 +52,21 @@ const writeProject = (rootDirectory: string): string[] => {
 	];
 };
 
-describe.skipIf(process.platform === "win32")("ruff respects the project's exclude settings", () => {
-	let tmpDir: string;
-	let argsLog: string;
-	let originalPath: string | undefined;
+describe.skipIf(process.platform === "win32")(
+	"ruff respects the project's exclude settings",
+	() => {
+		let tmpDir: string;
+		let argsLog: string;
+		let originalPath: string | undefined;
 
-	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ruff-config-"));
-		argsLog = path.join(tmpDir, "ruff-args.log");
-		const binDir = path.join(tmpDir, "bin");
-		fs.mkdirSync(binDir);
-		fs.writeFileSync(
-			path.join(binDir, "ruff"),
-			`#!/usr/bin/env node
+		beforeEach(() => {
+			tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ruff-config-"));
+			argsLog = path.join(tmpDir, "ruff-args.log");
+			const binDir = path.join(tmpDir, "bin");
+			fs.mkdirSync(binDir);
+			fs.writeFileSync(
+				path.join(binDir, "ruff"),
+				`#!/usr/bin/env node
 const fs = require("node:fs");
 const args = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(argsLog)}, JSON.stringify(args) + "\\n");
@@ -80,45 +82,46 @@ if (args[0] === "check") {
 }
 process.exit(flagged.length > 0 ? 1 : 0);
 `,
-			{ mode: 0o755 },
-		);
-		originalPath = process.env.PATH;
-		process.env.PATH = `${binDir}${path.delimiter}${originalPath ?? ""}`;
-	});
+				{ mode: 0o755 },
+			);
+			originalPath = process.env.PATH;
+			process.env.PATH = `${binDir}${path.delimiter}${originalPath ?? ""}`;
+		});
 
-	afterEach(() => {
-		process.env.PATH = originalPath;
-		fs.rmSync(tmpDir, { recursive: true, force: true });
-	});
+		afterEach(() => {
+			process.env.PATH = originalPath;
+			fs.rmSync(tmpDir, { recursive: true, force: true });
+		});
 
-	const loggedArgs = (): string[][] =>
-		fs
-			.readFileSync(argsLog, "utf-8")
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line));
+		const loggedArgs = (): string[][] =>
+			fs
+				.readFileSync(argsLog, "utf-8")
+				.trim()
+				.split("\n")
+				.map((line) => JSON.parse(line));
 
-	it("does not report formatting in files the project's ruff config excludes", async () => {
-		const files = writeProject(tmpDir);
+		it("does not report formatting in files the project's ruff config excludes", async () => {
+			const files = writeProject(tmpDir);
 
-		expect(await runRuffFormat(buildContext(tmpDir, files))).toEqual([]);
-		expect(await runRuffLint(buildContext(tmpDir, files))).toEqual([]);
-	});
+			expect(await runRuffFormat(buildContext(tmpDir, files))).toEqual([]);
+			expect(await runRuffLint(buildContext(tmpDir, files))).toEqual([]);
+		});
 
-	it("passes --force-exclude to every scan and fix invocation", async () => {
-		const files = writeProject(tmpDir);
-		const context = buildContext(tmpDir, files);
+		it("passes --force-exclude to every scan and fix invocation", async () => {
+			const files = writeProject(tmpDir);
+			const context = buildContext(tmpDir, files);
 
-		await runRuffFormat(context);
-		await runRuffLint(context);
-		await fixRuffFormat(context);
-		await fixRuffLint(context);
+			await runRuffFormat(context);
+			await runRuffLint(context);
+			await fixRuffFormat(context);
+			await fixRuffLint(context);
 
-		const invocations = loggedArgs();
-		expect(invocations).toHaveLength(4);
-		for (const args of invocations) expect(args).toContain("--force-exclude");
-	});
-});
+			const invocations = loggedArgs();
+			expect(invocations).toHaveLength(4);
+			for (const args of invocations) expect(args).toContain("--force-exclude");
+		});
+	},
+);
 
 const realRuff = resolveToolBinary("ruff");
 const realRuffAvailable =

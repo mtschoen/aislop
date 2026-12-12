@@ -62,5 +62,5 @@ export const loadConfigWithStatus = (directory: string): LoadedConfig => {
 export const loadConfig = (directory: string): AislopConfig =>
 	loadConfigWithStatus(directory).config;
 
-export { resetConfigWarnings } from "./warnings.js";
 export type { AislopConfig } from "./schema.js";
+export { resetConfigWarnings } from "./warnings.js";

@@ -188,7 +188,7 @@ const attr = (tag: string, name: string): string => xmlAttribute(tag, name) ?? "
 // emits each finding as <error ...><location .../></error>; entries without a
 // <location> (e.g. whole-program notes) are skipped.
 export const parseCppcheckXml = (xml: string, rootDirectory: string): Diagnostic[] => {
-	if (!xml || !xml.includes("<error")) return [];
+	if (!xml?.includes("<error")) return [];
 	const out: Diagnostic[] = [];
 	for (const block of xml.match(/<error\b[\s\S]*?<\/error>/g) ?? []) {
 		const open = /<error\b[^>]*>/.exec(block)?.[0] ?? "";

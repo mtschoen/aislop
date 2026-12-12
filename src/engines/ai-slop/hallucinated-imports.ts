@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { relativePosix } from "../../utils/paths.js";
+import { scanPythonDocstrings } from "../../utils/python-docstrings.js";
 import {
 	getProjectSourceFiles,
 	getSourceFiles,
@@ -22,9 +23,8 @@ import {
 import { collectTsPathAliases } from "./js-import-aliases.js";
 import { collectWorkspaceDirs } from "./js-workspaces.js";
 import { isNonProductionPath } from "./non-production-paths.js";
-import { scanPythonDocstrings } from "../../utils/python-docstrings.js";
-import { collectFromInlineScriptMetadata } from "./python-dependency-parser.js";
 import { PYTHON_IMPORT_TO_PIP, PYTHON_STDLIB } from "./python-data.js";
+import { collectFromInlineScriptMetadata } from "./python-dependency-parser.js";
 
 const JS_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const PY_EXTENSIONS = new Set([".py"]);

@@ -55,7 +55,8 @@ describe("read-jsonc", () => {
 	});
 
 	it("strips UTF-8 BOM from JSONC content with comments and trailing commas", () => {
-		const raw = '\uFEFF// Header comment\r\n{\r\n  /* Block comment */\r\n  "statusLine": true,\r\n  "hooks": [\r\n    "test",\r\n  ],\r\n}';
+		const raw =
+			'\uFEFF// Header comment\r\n{\r\n  /* Block comment */\r\n  "statusLine": true,\r\n  "hooks": [\r\n    "test",\r\n  ],\r\n}';
 		expect(parseJsonc(raw)).toEqual({
 			statusLine: true,
 			hooks: ["test"],

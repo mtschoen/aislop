@@ -22,27 +22,24 @@ describe("provider runner", () => {
 		{ outcomes: ["stop"] },
 		{ outcomes: ["error", "stop"] },
 		{ outcomes: ["error", "length"] },
-	])(
-		"resolves a successful process and recovered Pi outcomes $outcomes",
-		async ({ outcomes }) => {
-			const provider =
-				outcomes.length === 0
-					? providerWithExitCode(0)
-					: {
-							...providerRunning(
-								`process.stdout.write(${JSON.stringify(outcomes.map((stopReason) => JSON.stringify({ type: "message_end", message: { role: "assistant", stopReason, errorMessage: "Unauthorized" } })).join("\n"))})`,
-							),
-							id: "pi" as const,
-						};
-			await expect(
-				runProvider(provider, {
-					cwd: process.cwd(),
-					prompt: "repair",
-					maxTurns: 1,
-				}),
-			).resolves.toBe(0);
-		},
-	);
+	])("resolves a successful process and recovered Pi outcomes $outcomes", async ({ outcomes }) => {
+		const provider =
+			outcomes.length === 0
+				? providerWithExitCode(0)
+				: {
+						...providerRunning(
+							`process.stdout.write(${JSON.stringify(outcomes.map((stopReason) => JSON.stringify({ type: "message_end", message: { role: "assistant", stopReason, errorMessage: "Unauthorized" } })).join("\n"))})`,
+						),
+						id: "pi" as const,
+					};
+		await expect(
+			runProvider(provider, {
+				cwd: process.cwd(),
+				prompt: "repair",
+				maxTurns: 1,
+			}),
+		).resolves.toBe(0);
+	});
 
 	it.each([
 		{ outcome: null, code: 7, id: "opencode" as const, message: "OpenCode exited with code 7." },

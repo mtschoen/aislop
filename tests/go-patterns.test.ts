@@ -114,14 +114,7 @@ describe("go: library-panic", () => {
 		);
 		writeFile(
 			"pkg/parser/testdata/bad.go",
-			[
-				"package bad",
-				"",
-				"func Fixture() {",
-				'    panic("fixture")',
-				"}",
-				"",
-			].join("\n"),
+			["package bad", "", "func Fixture() {", '    panic("fixture")', "}", ""].join("\n"),
 		);
 
 		const diagnostics = await detectGoPatterns(buildContext());

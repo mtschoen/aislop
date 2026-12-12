@@ -65,12 +65,7 @@ describe("runSerializedMsbuildPass", () => {
 
 	it("releases the lock when a pass rejects or throws", async () => {
 		const termination = Promise.withResolvers<void>();
-		const prebuiltTimeout = new SubprocessTimeoutError(
-			"timed out",
-			"",
-			"",
-			termination.promise,
-		);
+		const prebuiltTimeout = new SubprocessTimeoutError("timed out", "", "", termination.promise);
 		const failing = runSerializedMsbuildPass("scan-root", async () => {
 			throw new Error("boom");
 		});
@@ -232,12 +227,7 @@ describe("MSBuild-loading C# passes of one scan", () => {
 			inFlight.push({ label, settle, terminate, timedOut });
 			await settle.promise;
 			if (timedOut) {
-				throw new SubprocessTimeoutError(
-					`Command timed out: ${label}`,
-					"",
-					"",
-					terminate.promise,
-				);
+				throw new SubprocessTimeoutError(`Command timed out: ${label}`, "", "", terminate.promise);
 			}
 			terminate.resolve();
 			const output =

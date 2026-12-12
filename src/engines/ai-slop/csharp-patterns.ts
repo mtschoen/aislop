@@ -184,8 +184,9 @@ const flagSuppressedWarnings = (
 		}
 
 		SUPPRESS_MESSAGE_CALL_RE.lastIndex = 0;
-		let match: RegExpExecArray | null;
-		while ((match = SUPPRESS_MESSAGE_CALL_RE.exec(line)) !== null) {
+		while (true) {
+			const match = SUPPRESS_MESSAGE_CALL_RE.exec(line);
+			if (match === null) break;
 			const openParenthesisColumn = match.index + match[0].length - 1;
 			const { codeBody, rawBody } = extractParenthesizedSpan(source, i, openParenthesisColumn);
 			if (!JUSTIFICATION_ARG_RE.test(codeBody)) {

@@ -1,19 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	vi,
-} from "vitest";
-import type { AislopConfig } from "../src/config/schema.js";
-import { DEFAULT_CONFIG } from "../src/config/defaults.js";
-import type { Coverage, ProjectInfo } from "../src/utils/discover.js";
-import type { Diagnostic, EngineResult } from "../src/engines/types.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scanCommand } from "../src/commands/scan.js";
+import { DEFAULT_CONFIG } from "../src/config/defaults.js";
+import type { AislopConfig } from "../src/config/schema.js";
+import type { Diagnostic, EngineResult } from "../src/engines/types.js";
+import type { Coverage, ProjectInfo } from "../src/utils/discover.js";
 
 const {
 	appendHistoryMock,
@@ -173,7 +166,10 @@ const warningDiagnostic = (overrides: Partial<Diagnostic> = {}): Diagnostic => (
 	...overrides,
 });
 
-const engineResult = (diagnostics: Diagnostic[], overrides: Partial<EngineResult> = {}): EngineResult => ({
+const engineResult = (
+	diagnostics: Diagnostic[],
+	overrides: Partial<EngineResult> = {},
+): EngineResult => ({
 	engine: "lint",
 	diagnostics,
 	elapsed: 12,
@@ -224,11 +220,7 @@ describe("scanCommand", () => {
 				elapsed: 10,
 				skipped: true,
 			});
-			onResult(
-				engineResult([
-					warningDiagnostic({ message: "A warning", rule: "lint/warn" }),
-				]),
-			);
+			onResult(engineResult([warningDiagnostic({ message: "A warning", rule: "lint/warn" })]));
 			return [
 				engineResult([], { engine: "format", skipped: true }),
 				engineResult([warningDiagnostic()], { engine: "lint", elapsed: 21 }),
@@ -386,7 +378,9 @@ describe("scanCommand", () => {
 		);
 		expect(buildScanRenderMock).toHaveBeenCalled();
 		expect(printEngineStatusMock).toHaveBeenCalledTimes(2);
-		expect(logMutedMock).toHaveBeenCalledWith("Suppressed 2 finding(s) via aislop-ignore directives");
+		expect(logMutedMock).toHaveBeenCalledWith(
+			"Suppressed 2 finding(s) via aislop-ignore directives",
+		);
 		expect(capturedStdout).toContain("scan header");
 		expect(capturedStdout).toContain("scan rendered");
 		expect(capturedStdout).toContain("1 file(s) after exclusions");

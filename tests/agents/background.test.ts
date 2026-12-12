@@ -25,9 +25,7 @@ const baseOptions = (overrides: Partial<AgentOptions> = {}): AgentOptions => ({
 	...overrides,
 });
 
-const monitorOptions = (
-	overrides: Partial<AgentMonitorOptions> = {},
-): AgentMonitorOptions => ({
+const monitorOptions = (overrides: Partial<AgentMonitorOptions> = {}): AgentMonitorOptions => ({
 	...baseOptions({ background: true, inPlace: true }),
 	interval: 5000,
 	debounce: 1500,

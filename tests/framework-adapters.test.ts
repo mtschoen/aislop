@@ -1,45 +1,38 @@
-import { EventEmitter } from "node:events";
 import { spawn } from "node:child_process";
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	vi,
-} from "vitest";
-import { createViteAislopScripts, createViteAislopWorkflow, runViteAislop } from "../src/framework-adapters/vite.js";
-import {
-	createAislopPackageScripts,
-	createAislopCiWorkflow,
-	maybeRunAislop,
-	resolveAislopRunRequest,
-	type AislopRunRequest,
-} from "../src/framework-adapters/core.js";
-import {
+import { EventEmitter } from "node:events";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import aislopAstro, {
 	createAstroAislopScripts,
 	createAstroAislopWorkflow,
 } from "../src/framework-adapters/astro.js";
 import {
+	type AislopRunRequest,
+	createAislopCiWorkflow,
+	createAislopPackageScripts,
+	maybeRunAislop,
+	resolveAislopRunRequest,
+} from "../src/framework-adapters/core.js";
+import withAislopExpo, {
 	createExpoAislopScripts,
 	createExpoAislopWorkflow,
 	runExpoAislop,
 } from "../src/framework-adapters/expo.js";
 import {
+	createAislopNuxtModule,
 	createNuxtAislopScripts,
 	createNuxtAislopWorkflow,
-	createAislopNuxtModule,
 	runNuxtAislop,
 } from "../src/framework-adapters/nuxt.js";
-import {
+import aislopSvelteKit, {
 	createSvelteKitAislopScripts,
 	createSvelteKitAislopWorkflow,
 	runSvelteKitAislop,
 } from "../src/framework-adapters/sveltekit.js";
-import aislopAstro from "../src/framework-adapters/astro.js";
-import aislopSvelteKit from "../src/framework-adapters/sveltekit.js";
-import aislopVite from "../src/framework-adapters/vite.js";
-import withAislopExpo from "../src/framework-adapters/expo.js";
+import aislopVite, {
+	createViteAislopScripts,
+	createViteAislopWorkflow,
+	runViteAislop,
+} from "../src/framework-adapters/vite.js";
 
 vi.mock("node:child_process", () => ({
 	spawn: vi.fn(),
@@ -152,7 +145,10 @@ describe("framework adapters", () => {
 
 		const nuxtResult = await runNuxtAislop({ enabled: true, runner: undefined });
 		const expoResult = await runExpoAislop({ enabled: true, runner: undefined });
-		const svelteResult = await runSvelteKitAislop({ enabled: true, runner: recordingRunner(calls) });
+		const svelteResult = await runSvelteKitAislop({
+			enabled: true,
+			runner: recordingRunner(calls),
+		});
 		const viteResult = await runViteAislop({ enabled: true, runner: undefined });
 
 		expect(nuxtResult.exitCode).toBe(0);

@@ -22,7 +22,7 @@ const write = (root: string, rel: string, body = "") => {
 	fs.writeFileSync(abs, body, "utf-8");
 };
 
-	describe("getChangedFiles", () => {
+describe("getChangedFiles", () => {
 	let tmpDir: string;
 
 	beforeEach(() => {

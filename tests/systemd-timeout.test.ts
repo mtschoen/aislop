@@ -198,10 +198,7 @@ describe("Type=oneshot systemd units missing TimeoutStartSec", () => {
 	});
 
 	it("does not flag services with omitted Type= (defaults to simple)", async () => {
-		writeFile("default-simple.service", [
-			"[Service]",
-			"ExecStart=/usr/bin/simple-service",
-		]);
+		writeFile("default-simple.service", ["[Service]", "ExecStart=/usr/bin/simple-service"]);
 
 		const findings = await findingsForContext(buildContext());
 		expect(findings).toEqual([]);
@@ -358,12 +355,7 @@ describe("explicit unbounded timeouts across unit types", () => {
 	});
 
 	it("flags explicit TimeoutSec=0 in a [Mount] unit", async () => {
-		writeFile("data.mount", [
-			"[Mount]",
-			"What=/dev/sdb1",
-			"Where=/data",
-			"TimeoutSec=0",
-		]);
+		writeFile("data.mount", ["[Mount]", "What=/dev/sdb1", "Where=/data", "TimeoutSec=0"]);
 
 		const findings = await findingsForContext(buildContext());
 		expect(findings).toEqual([

@@ -1,7 +1,6 @@
 import type { Coverage } from "../utils/discover.js";
 import { getChangedFiles, getStagedFiles } from "../utils/git.js";
 import { isWithinProject, toProjectPath } from "../utils/source-file-policy.js";
-import { KNOWN_EXTRA_EXTENSIONS } from "../utils/source-files.js";
 import {
 	filterDependencyAuditFiles,
 	filterEnumeratedProjectFiles,
@@ -9,6 +8,7 @@ import {
 	filterProjectDeclarationFiles,
 	listProjectFiles,
 } from "../utils/source-file-selection.js";
+import { KNOWN_EXTRA_EXTENSIONS } from "../utils/source-files.js";
 
 const SCOPE_DISCOVERY_FAILURE = Symbol.for("aislop.scopeDiscoveryFailure");
 

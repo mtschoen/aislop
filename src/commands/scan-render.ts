@@ -1,4 +1,3 @@
-import { renderBaselineSummary, type ScanBaselineSummary } from "./scan-baseline.js";
 import { collectMissingTools } from "../engines/missing-tools.js";
 import type { Diagnostic, EngineResult } from "../engines/types.js";
 import { summarizeFindingAssessments } from "../output/finding-assessment.js";
@@ -18,6 +17,7 @@ import {
 import { createSymbols } from "../ui/symbols.js";
 import { createTheme } from "../ui/theme.js";
 import { APP_VERSION } from "../version.js";
+import { renderBaselineSummary, type ScanBaselineSummary } from "./scan-baseline.js";
 
 const BREAKDOWN_TOP_N = 10;
 

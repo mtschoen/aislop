@@ -2,8 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { APP_VERSION } from "../../src/version.js";
 import { appendHistory, readHistory } from "../../src/utils/history.js";
+import { APP_VERSION } from "../../src/version.js";
 
 let tmpDir: string;
 let historyPath: string;

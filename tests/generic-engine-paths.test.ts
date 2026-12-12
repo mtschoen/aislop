@@ -49,11 +49,7 @@ describe("generic engine diagnostic paths", () => {
 				],
 			}),
 		],
-		[
-			"php",
-			"src/index.php",
-			JSON.stringify({ files: [{ name: path.join("src", "index.php") }] }),
-		],
+		["php", "src/index.php", JSON.stringify({ files: [{ name: path.join("src", "index.php") }] })],
 	])("normalizes %s formatter output", async (language, expectedPath, output) => {
 		runSubprocess.mockResolvedValue({ stdout: output, stderr: output, exitCode: 1 });
 
@@ -101,9 +97,7 @@ describe("generic engine diagnostic paths", () => {
 				files: [
 					{
 						path: path.join("app", "main.rb"),
-						offenses: [
-							{ cop_name: "Style/Example", severity: "warning", message: "example" },
-						],
+						offenses: [{ cop_name: "Style/Example", severity: "warning", message: "example" }],
 					},
 				],
 			}),

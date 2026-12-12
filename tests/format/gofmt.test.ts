@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../../src/config/defaults.js";
-import { runSubprocess } from "../../src/utils/subprocess.js";
-import type { EngineContext } from "../../src/engines/types.js";
 import { fixGofmt, runGofmt } from "../../src/engines/format/gofmt.js";
+import type { EngineContext } from "../../src/engines/types.js";
+import { runSubprocess } from "../../src/utils/subprocess.js";
 
 const context: EngineContext = {
 	rootDirectory: "/tmp",

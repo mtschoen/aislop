@@ -321,7 +321,7 @@ describe("detectTrivialComments", () => {
     rules: [
       {
         // Vue SFC
-        test: /\.vue$/,
+        test: /.vue$/,
         use: ['vue-loader']
       },
       function somePluginLogic() {

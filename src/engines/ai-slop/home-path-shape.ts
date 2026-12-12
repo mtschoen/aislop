@@ -23,7 +23,7 @@ const POSIX_DESCENDANT = String.raw`(?:\/${DESCENDANT_REMAINDER})?`;
 const WINDOWS_DESCENDANT = String.raw`(?:[\\/]${DESCENDANT_REMAINDER})?`;
 const WEB_URL = String.raw`[Hh][Tt][Tt][Pp][Ss]?:\/\/${TOKEN_REMAINDER}`;
 const FILE_SCHEME = "[Ff][Ii][Ll][Ee]:";
-const FILE_URL = String.raw`${FILE_SCHEME}${TOKEN_REMAINDER}`;
+const FILE_URL = `${FILE_SCHEME}${TOKEN_REMAINDER}`;
 const LOCALHOST = "[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]";
 // A name starts with a word character and has no template, glob or bracket
 // characters, so `$USER`, `%USERNAME%`, `*`, `<name>` and `{user}` never match.
@@ -41,7 +41,7 @@ const SHAPE_EXPRESSION = new RegExp(
 		// opaquely by FILE_URL below.
 		String.raw`(?<filePath>${TOKEN_START}${FILE_SCHEME}(?:${POSIX_FILE_ROOT}(?:home|Users)\/+(?<fileName>${NAME})${POSIX_DESCENDANT}|${WINDOWS_FILE_ROOT}${WINDOWS_ROOT}(?<fileWindowsName>${NAME})${WINDOWS_DESCENDANT})${TOKEN_END})`,
 		FILE_URL,
-		String.raw`(?<windowsPath>${TOKEN_START}${WINDOWS_ROOT}(?<windowsName>${NAME})${WINDOWS_DESCENDANT}${TOKEN_END})`,
+		`(?<windowsPath>${TOKEN_START}${WINDOWS_ROOT}(?<windowsName>${NAME})${WINDOWS_DESCENDANT}${TOKEN_END})`,
 		String.raw`(?<posixPath>${TOKEN_START}\/(?:home|Users)\/+(?<posixName>${NAME})${POSIX_DESCENDANT}${TOKEN_END})`,
 	].join("|"),
 	"g",

@@ -82,6 +82,20 @@ describe("runRuffFormat", () => {
 		expect(findings[1]).toMatchObject({ filePath: "/tmp/src/utils.py", rule: "python-formatting" });
 	});
 
+	it("strips ANSI escape codes and diff prefixes from ruff --check output", async () => {
+		const esc = String.fromCharCode(0x1b);
+		runSubprocessMock.mockResolvedValue({
+			exitCode: 1,
+			stdout: `--- ${esc}[1ma/src/main.py${esc}[0m\n+++ b/src/main.py\n`,
+			stderr: "",
+		});
+
+		const findings = await runRuffFormat(context);
+
+		expect(findings).toHaveLength(1);
+		expect(findings[0]).toMatchObject({ filePath: "/tmp/src/main.py", rule: "python-formatting" });
+	});
+
 	it("returns [] when ruff invocation fails", async () => {
 		runSubprocessMock.mockRejectedValue(new Error("ruff not present"));
 

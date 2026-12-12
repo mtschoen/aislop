@@ -207,7 +207,9 @@ describe("C# pass execution record", () => {
 
 			const result = await lintEngine.run(context);
 			const lint = jsonLint(result);
-			expect(lint.issues).toBe(label.startsWith("standard .sln") && process.platform !== "win32" ? 1 : 0);
+			expect(lint.issues).toBe(
+				label.startsWith("standard .sln") && process.platform !== "win32" ? 1 : 0,
+			);
 			const jb = toolRecord(result, "jb inspectcode");
 			expect(jb).toEqual(
 				expect.objectContaining({

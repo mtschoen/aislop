@@ -3,14 +3,14 @@ import { performance } from "node:perf_hooks";
 import { resolveAgentProviderSelection } from "../agents/provider-preference.js";
 import { getProviderStatuses, type ProviderStatus, resolveProvider } from "../agents/providers.js";
 import { readAgentRoot } from "../agents/worktree.js";
+import { errorKindFromException } from "../telemetry/index.js";
 import { renderDisplayRows, renderDisplaySection } from "../ui/display.js";
 import { renderHeader } from "../ui/header.js";
 import { log } from "../ui/logger.js";
-import { agentConnectCommand } from "./agent-connect.js";
-import { errorKindFromException } from "../telemetry/index.js";
 import { APP_VERSION } from "../version.js";
 import { launchAgentInBackground, renderBackgroundLaunch } from "./agent-background.js";
-import { runAgentSession, type AgentSessionRunTelemetry } from "./agent-session.js";
+import { agentConnectCommand } from "./agent-connect.js";
+import { type AgentSessionRunTelemetry, runAgentSession } from "./agent-session.js";
 import type { AgentOptions } from "./agent-types.js";
 
 const providerSourceText = (options: AgentOptions): string => {
@@ -48,7 +48,7 @@ const resolveReadyProvider = async (
 	provider: AgentOptions["provider"],
 ): Promise<ProviderStatus | null> => {
 	let selected = resolveProvider(provider);
-	if (!selected || !selected.installed) {
+	if (!selected?.installed) {
 		guideNoProvider(getProviderStatuses());
 		process.exitCode = 1;
 		return null;

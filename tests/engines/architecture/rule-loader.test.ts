@@ -16,7 +16,9 @@ afterEach(() => {
 describe("loadArchitectureRules", () => {
 	it("returns [] when file does not exist", async () => {
 		vi.mocked(fs.existsSync).mockReturnValue(false);
-		const { loadArchitectureRules } = await import("../../../src/engines/architecture/rule-loader.js");
+		const { loadArchitectureRules } = await import(
+			"../../../src/engines/architecture/rule-loader.js"
+		);
 
 		expect(loadArchitectureRules("/repo/missing.yml")).toEqual([]);
 		const fileCalls = vi
@@ -28,13 +30,13 @@ describe("loadArchitectureRules", () => {
 	it("returns [] when file parse is invalid", async () => {
 		vi.mocked(fs.existsSync).mockReturnValue(true);
 		vi.mocked(fs.readFileSync).mockReturnValue("{");
-		const { loadArchitectureRules } = await import("../../../src/engines/architecture/rule-loader.js");
+		const { loadArchitectureRules } = await import(
+			"../../../src/engines/architecture/rule-loader.js"
+		);
 
 		expect(loadArchitectureRules("/repo/bad.yml")).toEqual([]);
 		expect(
-			vi
-				.mocked(fs.readFileSync)
-				.mock.calls.find(([path]) => String(path) === "/repo/bad.yml"),
+			vi.mocked(fs.readFileSync).mock.calls.find(([path]) => String(path) === "/repo/bad.yml"),
 		).toBeDefined();
 	});
 
@@ -49,7 +51,9 @@ rules:
     severity: warning
 `,
 		);
-		const { loadArchitectureRules } = await import("../../../src/engines/architecture/rule-loader.js");
+		const { loadArchitectureRules } = await import(
+			"../../../src/engines/architecture/rule-loader.js"
+		);
 
 		expect(loadArchitectureRules("/repo/arch.yml")).toEqual([
 			{
@@ -60,9 +64,7 @@ rules:
 			},
 		]);
 		expect(
-			vi
-				.mocked(fs.readFileSync)
-				.mock.calls.find(([path]) => String(path) === "/repo/arch.yml"),
+			vi.mocked(fs.readFileSync).mock.calls.find(([path]) => String(path) === "/repo/arch.yml"),
 		).toBeDefined();
 	});
 });

@@ -99,8 +99,7 @@ describe.skipIf(isWindows)("ruff engines use the project's venv ruff", () => {
 		},
 	});
 
-	const invokedBinaries = (): string[] =>
-		fs.readFileSync(logFile, "utf-8").trim().split("\n");
+	const invokedBinaries = (): string[] => fs.readFileSync(logFile, "utf-8").trim().split("\n");
 
 	beforeEach(() => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ruff-venv-engine-"));

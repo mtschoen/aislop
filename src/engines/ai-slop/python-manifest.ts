@@ -7,8 +7,8 @@ import {
 	collectFromRequirementsFiles,
 	hasPythonManifest,
 } from "./python-dependency-parser.js";
-import { expandWorkspaceMemberDirs, isWithinWorkspaceRoot } from "./uv-workspace-patterns.js";
 import { readUvWorkspaceDefinition } from "./uv-workspace-definition.js";
+import { expandWorkspaceMemberDirs, isWithinWorkspaceRoot } from "./uv-workspace-patterns.js";
 
 export interface PythonDependencyScope {
 	directory: string;

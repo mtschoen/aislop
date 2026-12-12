@@ -1,7 +1,6 @@
 import type { ProviderStatus } from "../agents/providers.js";
 import type { PublishAgentDiffResult } from "../agents/publish.js";
 import type { AgentSessionRecorder } from "../agents/session.js";
-import pc from "picocolors";
 import {
 	type AgentSessionStats,
 	type AgentUsageTotals,
@@ -15,6 +14,7 @@ import {
 	renderDisplaySection,
 } from "../ui/display.js";
 import { log } from "../ui/logger.js";
+import { style, theme } from "../ui/theme.js";
 import { displayAgentPath } from "./agent-display-path.js";
 import type { AgentOptions, AgentScanJson } from "./agent-types.js";
 
@@ -30,11 +30,11 @@ const actionableCount = (scan: AgentScanJson): number =>
 	scan.diagnostics.filter((diagnostic) => diagnostic.severity !== "info").length;
 
 const coloredDiffStat = (file: EditedFileActivity): string => {
-	if (file.binary) return pc.dim("binary");
+	if (file.binary) return style(theme, "dim", "binary");
 	if (typeof file.additions === "number" || typeof file.deletions === "number") {
-		return `${pc.green(`+${file.additions ?? 0}`)} ${pc.red(`-${file.deletions ?? 0}`)}`;
+		return `${style(theme, "success", `+${file.additions ?? 0}`)} ${style(theme, "danger", `-${file.deletions ?? 0}`)}`;
 	}
-	return pc.dim("changed");
+	return style(theme, "dim", "changed");
 };
 
 const editedFileLine = (file: EditedFileActivity): string =>

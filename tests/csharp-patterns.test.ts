@@ -211,22 +211,14 @@ describe("csharp-patterns: suppressed-warning", () => {
 
 	it("flags [SuppressMessage] with no Justification", async () => {
 		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
-		write(
-			root,
-			"A.cs",
-			'[SuppressMessage("Usage", "CA2200")]\nclass A { }\n',
-		);
+		write(root, "A.cs", '[SuppressMessage("Usage", "CA2200")]\nclass A { }\n');
 		const diags = await detectCSharpPatterns(ctx(root));
 		expect(diags.some((d) => d.rule === "ai-slop/csharp-suppressed-warning")).toBe(true);
 	});
 
 	it("flags [SuppressMessage] with no Justification wrapped across lines", async () => {
 		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
-		write(
-			root,
-			"A.cs",
-			'[\n  SuppressMessage(\n    "Usage",\n    "CA2200"\n  )\n]\nclass A { }\n',
-		);
+		write(root, "A.cs", '[\n  SuppressMessage(\n    "Usage",\n    "CA2200"\n  )\n]\nclass A { }\n');
 		const diags = await detectCSharpPatterns(ctx(root));
 		expect(diags.some((d) => d.rule === "ai-slop/csharp-suppressed-warning")).toBe(true);
 	});

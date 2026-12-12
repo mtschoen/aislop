@@ -2,10 +2,10 @@ import type { FindingAssessmentSummary } from "../output/finding-assessment.js";
 import { labelForRule } from "../output/rule-labels.js";
 import { highlightAislop } from "./brand.js";
 import { terminalLink } from "./link.js";
+import { siteUrl } from "./site-url.js";
 import { symbols as defaultSymbols, type Symbols } from "./symbols.js";
 import { theme as defaultTheme, style, type Theme, type Token } from "./theme.js";
 import { padEnd } from "./width.js";
-import { siteUrl } from "./site-url.js";
 
 // Named so callers building several NextStep rows repeat a constant rather
 // than the "primary" string literal (ai-slop/repeated-magic-literal).

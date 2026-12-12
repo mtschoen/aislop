@@ -1,8 +1,8 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { spawnSync } from "node:child_process";
 import { createEngineContext } from "../src/commands/fix-context.js";
 import { scopeIncludesManifestWrites } from "../src/commands/fix-scope.js";
 import { collectScanFileScope } from "../src/commands/scan-file-scope.js";

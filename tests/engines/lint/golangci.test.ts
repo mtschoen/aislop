@@ -97,7 +97,7 @@ describe("runGolangciLint", () => {
 		runSubprocessMock.mockResolvedValueOnce({
 			exitCode: 3,
 			stdout: "",
-			stderr: "level=error msg=\"[config_reader] can't read config\"",
+			stderr: 'level=error msg="[config_reader] can\'t read config"',
 		});
 		const warnSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 

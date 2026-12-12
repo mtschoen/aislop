@@ -101,7 +101,7 @@ const isAssertionCall = (node: Node): boolean => {
 	if (callee === null || callee.type !== "member_access_expression") return false;
 	const receiver = callee.childForFieldName("expression");
 	const receiverText = receiver?.text.replace(/\s+/g, "");
-	if (receiverText === ASSERT_RECEIVER || receiverText?.endsWith("." + ASSERT_RECEIVER))
+	if (receiverText === ASSERT_RECEIVER || receiverText?.endsWith(`.${ASSERT_RECEIVER}`))
 		return true;
 	return memberName(callee.childForFieldName("name")) === FLUENT_ASSERTION_MEMBER;
 };

@@ -73,7 +73,10 @@ describe("Biome formatting diagnostics", () => {
 	it("reads a biome.jsonc config", async () => {
 		const sourcePath = path.join(tmpDir, "src", "unformatted.ts");
 		fs.mkdirSync(path.dirname(sourcePath), { recursive: true });
-		fs.writeFileSync(path.join(tmpDir, "biome.jsonc"), '// project config\n{"formatter":{"enabled":true}}\n');
+		fs.writeFileSync(
+			path.join(tmpDir, "biome.jsonc"),
+			'// project config\n{"formatter":{"enabled":true}}\n',
+		);
 		fs.writeFileSync(sourcePath, "export const value={answer:42};\n");
 
 		const diagnostics = await runBiomeFormat(contextFor(sourcePath));

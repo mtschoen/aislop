@@ -3,7 +3,7 @@ import {
 	createAislopCiWorkflow,
 	createAislopPackageScripts,
 } from "./core.js";
-import aislopVite, { type AislopViteOptions, type VitePluginLike, runViteAislop } from "./vite.js";
+import aislopVite, { type AislopViteOptions, runViteAislop, type VitePluginLike } from "./vite.js";
 
 export type AislopSvelteKitOptions = Omit<AislopViteOptions, "framework">;
 

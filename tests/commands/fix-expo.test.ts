@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fixExpoDependencies } from "../../src/commands/fix-expo.js";
 import type { EngineContext } from "../../src/engines/types.js";
 import { runSubprocess } from "../../src/utils/subprocess.js";
-import { fixExpoDependencies } from "../../src/commands/fix-expo.js";
 
 vi.mock("../../src/utils/subprocess.js", () => ({
 	runSubprocess: vi.fn(),
@@ -47,14 +47,24 @@ describe("fixExpoDependencies", () => {
 		await expect(fixExpoDependencies(context, onProgress)).resolves.toBeUndefined();
 
 		expect(runSubprocessMock).toHaveBeenCalledTimes(2);
-		expect(runSubprocessMock).toHaveBeenNthCalledWith(1, "npx", ["--yes", "expo-doctor", "/tmp/repo"], {
-			cwd: "/tmp/repo",
-			timeout: 30 * 60 * 1000,
-		});
-		expect(runSubprocessMock).toHaveBeenNthCalledWith(2, "npx", ["--yes", "expo", "install", "--fix"], {
-			cwd: "/tmp/repo",
-			timeout: 30 * 60 * 1000,
-		});
+		expect(runSubprocessMock).toHaveBeenNthCalledWith(
+			1,
+			"npx",
+			["--yes", "expo-doctor", "/tmp/repo"],
+			{
+				cwd: "/tmp/repo",
+				timeout: 30 * 60 * 1000,
+			},
+		);
+		expect(runSubprocessMock).toHaveBeenNthCalledWith(
+			2,
+			"npx",
+			["--yes", "expo", "install", "--fix"],
+			{
+				cwd: "/tmp/repo",
+				timeout: 30 * 60 * 1000,
+			},
+		);
 		expect(onProgress).toHaveBeenCalledWith(
 			"Expo dependency alignment · running expo install --fix (can take a few minutes)",
 		);
@@ -93,12 +103,21 @@ describe("fixExpoDependencies", () => {
 			cwd: "/tmp/repo",
 			timeout: 30 * 60 * 1000,
 		});
-		expect(runSubprocessMock).toHaveBeenNthCalledWith(3, "npx", ["--yes", "expo", "install", "--fix"], {
-			cwd: "/tmp/repo",
-			timeout: 30 * 60 * 1000,
-		});
-		expect(onProgress).toHaveBeenCalledWith("Expo dependency alignment · uninstalling 1 package(s)");
-		expect(onProgress).toHaveBeenCalledWith("Expo dependency alignment · checking remaining issues");
+		expect(runSubprocessMock).toHaveBeenNthCalledWith(
+			3,
+			"npx",
+			["--yes", "expo", "install", "--fix"],
+			{
+				cwd: "/tmp/repo",
+				timeout: 30 * 60 * 1000,
+			},
+		);
+		expect(onProgress).toHaveBeenCalledWith(
+			"Expo dependency alignment · uninstalling 1 package(s)",
+		);
+		expect(onProgress).toHaveBeenCalledWith(
+			"Expo dependency alignment · checking remaining issues",
+		);
 	});
 
 	it("continues with install --fix when expo-doctor fails", async () => {

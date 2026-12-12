@@ -926,15 +926,9 @@ describe("dead code patterns", () => {
 	it("does not flag a return before #else as unreachable in C++", async () => {
 		const filePath = writeFile(
 			"platform.cpp",
-			[
-				"int f() {",
-				"#ifdef _WIN32",
-				"  return 1;",
-				"#else",
-				"  return 2;",
-				"#endif",
-				"}",
-			].join("\n"),
+			["int f() {", "#ifdef _WIN32", "  return 1;", "#else", "  return 2;", "#endif", "}"].join(
+				"\n",
+			),
 		);
 		const diagnostics = await detectDeadPatterns(makeContext([filePath]));
 		const unreachable = diagnostics.filter((d) => d.rule === "ai-slop/unreachable-code");
@@ -954,14 +948,9 @@ describe("dead code patterns", () => {
 	it("still flags code after an unbraced do-loop return as unreachable (JS)", async () => {
 		const filePath = writeFile(
 			"brace-less-do.js",
-			[
-				"function f(cond) {",
-				"  do",
-				"    return 1;",
-				"  while (cond);",
-				"  return 2;",
-				"}",
-			].join("\n"),
+			["function f(cond) {", "  do", "    return 1;", "  while (cond);", "  return 2;", "}"].join(
+				"\n",
+			),
 		);
 		const diagnostics = await detectDeadPatterns(makeContext([filePath]));
 		const unreachable = diagnostics.filter((d) => d.rule === "ai-slop/unreachable-code");

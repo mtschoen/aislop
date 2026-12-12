@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import { runSubprocess } from "../../utils/subprocess.js";
 import { getPythonTargets, getRuffDiagnosticPath, resolveRuffBinary } from "../python-targets.js";
 import type { Diagnostic, EngineContext } from "../types.js";
@@ -32,7 +33,8 @@ const parseRuffFormatOutput = (output: string, rootDir: string): Diagnostic[] =>
 	const filePattern = /^--- (.+)$/gm;
 
 	for (const match of output.matchAll(filePattern)) {
-		const filePath = getRuffDiagnosticPath(rootDir, match[1]);
+		const rawPath = stripVTControlCharacters(match[1]).replace(/^a\//, "");
+		const filePath = getRuffDiagnosticPath(rootDir, rawPath);
 		diagnostics.push({
 			filePath,
 			engine: "format",

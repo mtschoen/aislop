@@ -24,7 +24,7 @@ ${issues}
 </Report>`;
 
 const issue = (typeId: string, severity?: string): string =>
-	`      <Issue TypeId="${typeId}" File="src\A.cs" Offset="0-1" Line="4" ${
+	`      <Issue TypeId="${typeId}" File="srcA.cs" Offset="0-1" Line="4" ${
 		severity ? `Severity="${severity}" ` : ""
 	}Message="m" />`;
 

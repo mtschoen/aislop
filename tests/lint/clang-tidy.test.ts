@@ -65,19 +65,18 @@ describe("parseClangTidyOutput", () => {
 	});
 });
 
-const makeContext = (rootDirectory: string, files: string[]): EngineContext =>
-	({
-		rootDirectory,
-		files,
-		languages: ["cpp"],
-		frameworks: [],
-		installedTools: { "clang-tidy": true },
-		config: {
-			quality: { maxFunctionLoc: 80, maxFileLoc: 400, maxNesting: 5, maxParams: 6 },
-			security: { audit: false, auditTimeout: 1000 },
-			lint: { typecheck: false, expoDoctor: false },
-		},
-	});
+const makeContext = (rootDirectory: string, files: string[]): EngineContext => ({
+	rootDirectory,
+	files,
+	languages: ["cpp"],
+	frameworks: [],
+	installedTools: { "clang-tidy": true },
+	config: {
+		quality: { maxFunctionLoc: 80, maxFileLoc: 400, maxNesting: 5, maxParams: 6 },
+		security: { audit: false, auditTimeout: 1000 },
+		lint: { typecheck: false, expoDoctor: false },
+	},
+});
 
 describe("runClangTidy - chunked invocation", () => {
 	let dir: string;

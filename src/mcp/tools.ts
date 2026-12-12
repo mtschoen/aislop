@@ -8,9 +8,9 @@ import type { Diagnostic, EngineContext, EngineName } from "../engines/types.js"
 import { readBaseline } from "../hooks/quality-gate/baseline.js";
 import { assessDiagnostic, summarizeFindingAssessments } from "../output/finding-assessment.js";
 import { calculateScore } from "../scoring/index.js";
+import { siteUrl } from "../ui/site-url.js";
 import { detectManifestLanguages, discoverProject } from "../utils/discover.js";
 import { toPosix } from "../utils/paths.js";
-import { siteUrl } from "../ui/site-url.js";
 
 const MAX_FINDINGS = 25;
 

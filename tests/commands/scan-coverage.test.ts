@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderCoverageNotice } from "../../src/commands/scan-coverage.js";
+import { renderHeader } from "../../src/ui/header.js";
 import { createSymbols } from "../../src/ui/symbols.js";
 import { createTheme } from "../../src/ui/theme.js";
-import { renderHeader } from "../../src/ui/header.js";
-import { renderCoverageNotice } from "../../src/commands/scan-coverage.js";
 
 const renderHeaderMock = vi.mocked(renderHeader);
 const createSymbolsMock = vi.mocked(createSymbols);

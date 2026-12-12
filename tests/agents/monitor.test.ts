@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+	type GitChangeSnapshot,
 	parseGitStatusPaths,
 	shouldMonitorRepair,
 	updateMonitorDebounceState,
-	type GitChangeSnapshot,
 } from "../../src/commands/agent-monitor.js";
 
 describe("agent monitor", () => {
 	it("parses porcelain git status paths for changed and renamed files", () => {
 		expect(
-			parseGitStatusPaths(["M README.md", " M src/a.ts", "?? src/new.ts", "R  old.ts -> src/renamed.ts"].join("\n")),
+			parseGitStatusPaths(
+				["M README.md", " M src/a.ts", "?? src/new.ts", "R  old.ts -> src/renamed.ts"].join("\n"),
+			),
 		).toEqual(["README.md", "src/a.ts", "src/new.ts", "src/renamed.ts"]);
 	});
 

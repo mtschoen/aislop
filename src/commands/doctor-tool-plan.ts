@@ -1,6 +1,6 @@
 import { resolveTrustedTscPath } from "../engines/lint/typecheck.js";
 import type { Language } from "../utils/discover.js";
-import { STATUS_OK, type PlanContext, type ToolDecision } from "./doctor-plan.js";
+import { type PlanContext, STATUS_OK, type ToolDecision } from "./doctor-plan.js";
 import { projectEvaluationGate } from "./doctor-trust-plan.js";
 
 interface SystemToolSpec {

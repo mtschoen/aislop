@@ -138,18 +138,15 @@ describe("applySuppressions", () => {
 			"run(); aislop-ignore-file\nconst value = risky(); aislop-ignore-line security/eval\n",
 		);
 		const { results, suppressedCount } = applySuppressions(
-			wrap([
-				diag("a.ts", 1, "ai-slop/other"),
-				diag("a.ts", 2, "security/eval"),
-			]),
+			wrap([diag("a.ts", 1, "ai-slop/other"), diag("a.ts", 2, "security/eval")]),
 			tmpDir,
 		);
 		expect(suppressedCount).toBe(0);
 		expect(results[0].diagnostics).toHaveLength(2);
 		expect(isAislopDirectiveLine("run(); aislop-ignore-file")).toBe(false);
-		expect(
-			isAislopDirectiveLine("const value = risky(); aislop-ignore-line security/eval"),
-		).toBe(false);
+		expect(isAislopDirectiveLine("const value = risky(); aislop-ignore-line security/eval")).toBe(
+			false,
+		);
 	});
 
 	it("does not suppress unrelated lines and counts nothing when absent", () => {
@@ -199,7 +196,10 @@ describe("applySuppressions", () => {
 	});
 
 	it("suppresses all rules on next line when directive has a reason clause without rule", () => {
-		write("a.ts", "// aislop-ignore-next-line -- reason explaining why all rules are ignored\nconst x = 1;\n");
+		write(
+			"a.ts",
+			"// aislop-ignore-next-line -- reason explaining why all rules are ignored\nconst x = 1;\n",
+		);
 		const { results, suppressedCount } = applySuppressions(
 			wrap([diag("a.ts", 2, "ai-slop/empty-fallback"), diag("a.ts", 2, "ai-slop/other")]),
 			tmpDir,
@@ -222,7 +222,10 @@ describe("applySuppressions", () => {
 	});
 
 	it("suppresses all findings in file for aislop-ignore-file with reason clause but no rule", () => {
-		write("a.ts", "// aislop-ignore-file -- entire legacy fixture is uninspected\nconst a = 1;\nconst b = 2;\n");
+		write(
+			"a.ts",
+			"// aislop-ignore-file -- entire legacy fixture is uninspected\nconst a = 1;\nconst b = 2;\n",
+		);
 		const { results, suppressedCount } = applySuppressions(
 			wrap([
 				diag("a.ts", 2, "ai-slop/empty-fallback"),
@@ -289,10 +292,7 @@ describe("applySuppressions", () => {
 	it("treats prose without -- as rule tokens so it does not match unmentioned rules", () => {
 		// If reason text is provided without '--', words are parsed as rule names.
 		// It will not match rules not named in the text, but adding '--' makes it match all rules.
-		write(
-			"a.ts",
-			"// aislop-ignore-next-line intentional bypass for migration\nconst x = 1;\n",
-		);
+		write("a.ts", "// aislop-ignore-next-line intentional bypass for migration\nconst x = 1;\n");
 		const { results, suppressedCount } = applySuppressions(
 			wrap([diag("a.ts", 2, "ai-slop/empty-fallback")]),
 			tmpDir,

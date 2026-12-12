@@ -7,7 +7,6 @@ import { doctorCommand } from "../../src/commands/doctor.js";
 import * as tooling from "../../src/utils/tooling.js";
 import { stripAnsi } from "../helpers/ansi.js";
 
-
 let projectDir: string;
 
 const writeProjectFile = (relativePath: string, content: string): void => {
@@ -164,4 +163,3 @@ describe("doctor language detection", () => {
 		}
 	});
 });
-

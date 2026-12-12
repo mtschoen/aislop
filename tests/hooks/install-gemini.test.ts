@@ -7,7 +7,6 @@ import {
 	resolveGeminiPaths,
 	uninstallGemini,
 } from "../../src/hooks/install/gemini.js";
-import { parseJsonc } from "../../src/utils/read-jsonc.js";
 
 let home: string;
 let cwd: string;

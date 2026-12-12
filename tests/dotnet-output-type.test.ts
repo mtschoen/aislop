@@ -19,7 +19,10 @@ describe("buildOutputTypeResolver", () => {
 
 	it("treats a project with no OutputType as a library", () => {
 		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ot-"));
-		fs.writeFileSync(path.join(root, "Lib.csproj"), "<Project><PropertyGroup></PropertyGroup></Project>");
+		fs.writeFileSync(
+			path.join(root, "Lib.csproj"),
+			"<Project><PropertyGroup></PropertyGroup></Project>",
+		);
 		const cs = path.join(root, "Class1.cs");
 		fs.writeFileSync(cs, "");
 		const resolver = buildOutputTypeResolver(root);

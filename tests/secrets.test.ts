@@ -143,7 +143,10 @@ describe("scanSecrets", () => {
 	});
 
 	it("still flags production database URLs with credentials", async () => {
-		writeFile("src/config.ts", `export const dsn = "postgres://app:supersecret123@db.internal/app"\n`);
+		writeFile(
+			"src/config.ts",
+			`export const dsn = "postgres://app:supersecret123@db.internal/app"\n`,
+		);
 
 		const diagnostics = await scanSecrets(buildContext());
 

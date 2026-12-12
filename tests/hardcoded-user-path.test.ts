@@ -236,8 +236,8 @@ describe("hardcoded user paths", () => {
 
 		it.each([
 			["a host named home", "file://home/zed/project"],
-			["a remote host", "file://server" + posixHome("home", "zed", "x")],
-			["a remote host with a drive root", "file://server/" + windowsHome("C", "zed", "/", "x")],
+			["a remote host", `file://server${posixHome("home", "zed", "x")}`],
+			["a remote host with a drive root", `file://server/${windowsHome("C", "zed", "/", "x")}`],
 			[
 				"a remote share with an embedded =/home suffix (issue-101)",
 				`file://server/share/name=${posixHome("home", "zed", "x")}`,
@@ -1153,7 +1153,7 @@ describe("dropContainedSpans overlap resolution scales linearly", () => {
 					.spyOn(homePathConstSpans, "collectAllowedHomePathConstSpans")
 					.mockImplementation((filePath, content) => {
 						Map.prototype.forEach = function (callback, thisArg) {
-							return originalMapForEach.call(this, function (value, key, map) {
+							return originalMapForEach.call(this, (value, key, map) => {
 								symbolTableOperations++;
 								return callback.call(thisArg, value, key, map);
 							});

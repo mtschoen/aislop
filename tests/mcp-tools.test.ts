@@ -2,14 +2,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as subprocess from "../src/utils/subprocess.js";
-import * as tooling from "../src/utils/tooling.js";
 import {
 	handleAislopBaseline,
 	handleAislopFix,
 	handleAislopScan,
 	handleAislopWhy,
 } from "../src/mcp/tools.js";
+import * as subprocess from "../src/utils/subprocess.js";
+import * as tooling from "../src/utils/tooling.js";
 
 let tmpDir: string;
 

@@ -5,12 +5,12 @@ import { agentPlanCommand } from "../commands/agent-plan.js";
 import { agentProvidersCommand } from "../commands/agent-providers.js";
 import { agentUseCommand } from "../commands/agent-use.js";
 import {
-	addAgentOptions,
-	agentOptionsFromFlags,
-	agentTelemetryProperties,
 	type AgentConnectFlags,
 	type AgentFlags,
 	type AgentUseFlags,
+	addAgentOptions,
+	agentOptionsFromFlags,
+	agentTelemetryProperties,
 	telemetryProvider,
 	withAgentLifecycle,
 } from "./agent-command-options.js";

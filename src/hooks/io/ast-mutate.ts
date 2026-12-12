@@ -119,7 +119,7 @@ export const deepEqual = (a: unknown, b: unknown): boolean => {
 	const bKeys = Object.keys(bObj);
 	if (aKeys.length !== bKeys.length) return false;
 	for (const key of aKeys) {
-		if (!Object.prototype.hasOwnProperty.call(bObj, key)) return false;
+		if (!Object.hasOwn(bObj, key)) return false;
 		if (!deepEqual(aObj[key], bObj[key])) return false;
 	}
 	return true;

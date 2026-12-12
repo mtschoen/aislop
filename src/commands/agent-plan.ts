@@ -60,7 +60,7 @@ export const buildAgentPlanBlockers = (input: {
 	options: AgentOptions;
 }): string[] => {
 	const blockers: string[] = [];
-	if (!input.provider || !input.provider.installed) {
+	if (!input.provider?.installed) {
 		blockers.push(
 			`No usable provider found. Installed providers: ${
 				getProviderStatuses()

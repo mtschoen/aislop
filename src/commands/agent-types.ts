@@ -1,6 +1,6 @@
-import type { Diagnostic } from "../engines/types.js";
 import type { AgentProviderSelectionSource } from "../agents/provider-preference.js";
 import type { AgentProviderId, AgentProviderSelection } from "../agents/providers.js";
+import type { Diagnostic } from "../engines/types.js";
 
 export interface AgentOptions {
 	provider: AgentProviderSelection;

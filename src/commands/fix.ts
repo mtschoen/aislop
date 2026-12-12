@@ -44,8 +44,8 @@ import {
 	runOneFixStep,
 	statusFor,
 } from "./fix-steps.js";
-import { collectScanFileScope, type ScanFileScope } from "./scan-file-scope.js";
 import { buildScanRender } from "./scan.js";
+import { collectScanFileScope, type ScanFileScope } from "./scan-file-scope.js";
 
 export { buildFixRender } from "./fix-render.js";
 

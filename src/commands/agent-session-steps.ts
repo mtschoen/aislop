@@ -8,12 +8,12 @@ import type { AgentSessionRecorder } from "../agents/session.js";
 import {
 	type AgentSessionStats,
 	type AgentUsageTotals,
+	addProviderUsage,
 	type createChangedFileTracker,
 	type EditedFileActivity,
 	formatToolCalls,
 	formatUsageTotals,
 	isProviderToolLine,
-	addProviderUsage,
 	mergeProviderUsage,
 } from "../agents/session-activity.js";
 import { diffNameOnly, readBinaryDiff } from "../agents/worktree.js";

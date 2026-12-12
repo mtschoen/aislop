@@ -366,11 +366,11 @@ export const patchJsonHooks = (raw: string | null, options: PatchHooksOptions): 
 
 	let finalSourceFile = parseSourceFile(source);
 	let rootObject = getRootObject(finalSourceFile);
-	let currentRootValue = (getNodeValue(rootObject) as Record<string, unknown>) || {};
-	let remainingKeys = Object.keys(currentRootValue).filter(
+	const currentRootValue = (getNodeValue(rootObject) as Record<string, unknown>) || {};
+	const remainingKeys = Object.keys(currentRootValue).filter(
 		(key) => key !== "hooks" && !options.ignoredKeysOnEmptyCheck?.includes(key),
 	);
-	let stillHasHooks =
+	const stillHasHooks =
 		currentRootValue.hooks &&
 		typeof currentRootValue.hooks === "object" &&
 		Object.keys(currentRootValue.hooks as object).length > 0;

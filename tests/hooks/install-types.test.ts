@@ -20,7 +20,6 @@ import {
 	applyRemoval,
 	emptyResult,
 	type HookInstallOpts,
-	type HookInstallResult,
 	type HookUninstallResult,
 } from "../../src/hooks/install/types.js";
 

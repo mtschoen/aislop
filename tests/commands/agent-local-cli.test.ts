@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { log } from "../../src/ui/logger.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyDiff, runSafeFix, scanJson } from "../../src/commands/agent-local-cli.js";
-import { spawnSync } from "node:child_process";
+import { log } from "../../src/ui/logger.js";
 
 vi.mock("node:child_process", () => ({
 	spawnSync: vi.fn(),

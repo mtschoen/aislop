@@ -4,9 +4,6 @@ import { resolveToolBinary } from "../utils/tooling.js";
 import type { EngineContext } from "./types.js";
 
 const PYTHON_EXTENSIONS = new Set([".py", ".pyi"]);
-const ANSI_RE = /\u001B\[[0-9;]*m/g;
-
-const stripAnsi = (value: string): string => value.replace(ANSI_RE, "");
 
 const normalizeProjectPath = (filePath: string): string => filePath.split(path.sep).join("/");
 
@@ -32,10 +29,9 @@ export const getPythonLintTargets = (context: EngineContext): string[] =>
 	});
 
 export const getRuffDiagnosticPath = (rootDirectory: string, filePath: string): string => {
-	const normalizedPath = stripAnsi(filePath).replace(/^a\//, "");
-	const relativePath = path.isAbsolute(normalizedPath)
-		? path.relative(rootDirectory, normalizedPath)
-		: normalizedPath;
+	const relativePath = path.isAbsolute(filePath)
+		? path.relative(rootDirectory, filePath)
+		: filePath;
 
 	return normalizeProjectPath(relativePath);
 };

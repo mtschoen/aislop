@@ -46,35 +46,29 @@ describe("detectInstallChannel", () => {
 
 	it("detects homebrew from Cellar paths before npm signals", () => {
 		expect(
-			detectInstallChannel(
-				{ npm_config_user_agent: "npm/10.0.0" },
-				["node", "/opt/homebrew/Cellar/aislop/0.13.0/libexec/node_modules/aislop/dist/cli.js", "scan"],
-			),
+			detectInstallChannel({ npm_config_user_agent: "npm/10.0.0" }, [
+				"node",
+				"/opt/homebrew/Cellar/aislop/0.13.0/libexec/node_modules/aislop/dist/cli.js",
+				"scan",
+			]),
 		).toBe("homebrew");
 	});
 
 	it("detects pipx from script path", () => {
 		expect(
-			detectInstallChannel(
-				{},
-				["node", "/Users/me/.local/pipx/venvs/aislop/bin/aislop", "scan"],
-			),
+			detectInstallChannel({}, ["node", "/Users/me/.local/pipx/venvs/aislop/bin/aislop", "scan"]),
 		).toBe("pipx");
 	});
 
 	it("detects direct global installs without npm wrapper signals", () => {
 		expect(
-			detectInstallChannel(
-				{},
-				["node", "/usr/local/lib/node_modules/aislop/dist/cli.js", "scan"],
-			),
+			detectInstallChannel({}, ["node", "/usr/local/lib/node_modules/aislop/dist/cli.js", "scan"]),
 		).toBe("direct");
 	});
 
 	it("returns unknown when env and argv carry no install signals", () => {
 		expect(detectInstallChannel({}, ["node"])).toBe("unknown");
 	});
-
 });
 
 describe("isCiEnv", () => {

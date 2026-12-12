@@ -64,7 +64,9 @@ describe("architectureEngine", () => {
 			severity: "warning" as const,
 		};
 		loadArchitectureRulesMock.mockReturnValue([rule]);
-		checkRulesMock.mockResolvedValue([{ engine: "architecture", rule: "arch/no-react", filePath: "src/a.ts" }]);
+		checkRulesMock.mockResolvedValue([
+			{ engine: "architecture", rule: "arch/no-react", filePath: "src/a.ts" },
+		]);
 
 		const { architectureEngine } = await import("../../../src/engines/architecture/index.js");
 		const result = await architectureEngine.run({

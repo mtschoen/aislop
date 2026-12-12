@@ -201,9 +201,7 @@ describe("resetGitIgnoreSnapshots invalidates the process-global cache across sc
 
 		// Scan 2, same process, no reset: this is the bug. The new file is absent from
 		// the stale snapshot and reads as ignored even though git does not ignore it.
-		expect(getIgnoredPaths(root, ["existing.ts", "new-file.ts"])).toEqual(
-			new Set(["new-file.ts"]),
-		);
+		expect(getIgnoredPaths(root, ["existing.ts", "new-file.ts"])).toEqual(new Set(["new-file.ts"]));
 
 		// The reset a new scan performs fixes it: a fresh snapshot sees the new file.
 		resetGitIgnoreSnapshots();

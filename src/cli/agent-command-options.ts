@@ -1,8 +1,8 @@
 import type { Command } from "commander";
 import type { AgentProviderSelection } from "../agents/providers.js";
-import { loadConfig } from "../config/index.js";
 import type { AgentMonitorOptions } from "../commands/agent-monitor-types.js";
 import type { AgentOptions } from "../commands/agent-types.js";
+import { loadConfig } from "../config/index.js";
 import { type CommandName, type ErrorKind, withCommandLifecycle } from "../telemetry/index.js";
 
 export const parseInteger = (value: string): number => Number.parseInt(value, 10);
@@ -195,7 +195,7 @@ export const withAgentLifecycle = async (
 	command: CommandName,
 	configDirectory: string,
 	properties: Record<string, unknown>,
-	run: () => Promise<Record<string, unknown> | null | undefined | void>,
+	run: () => Promise<Record<string, unknown> | null | undefined>,
 ): Promise<void> => {
 	await withCommandLifecycle(
 		{

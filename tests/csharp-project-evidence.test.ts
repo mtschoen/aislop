@@ -109,7 +109,10 @@ describe.each(["jb inspectcode", "roslynator"] as const)(
 			async (targeting) => {
 				if (targeting === "multi-target") {
 					fs.renameSync(path.join(root, "Clean"), path.join(root, "Multi"));
-					fs.renameSync(path.join(root, "Multi/Clean.csproj"), path.join(root, "Multi/Multi.csproj"));
+					fs.renameSync(
+						path.join(root, "Multi/Clean.csproj"),
+						path.join(root, "Multi/Multi.csproj"),
+					);
 					projects[1] = "Multi/Multi.csproj";
 					stdout =
 						tool === "roslynator"
@@ -119,7 +122,9 @@ describe.each(["jb inspectcode", "roslynator"] as const)(
 									"Analyze 'Multi(net10.0)' 3/3",
 									evidence("Broken"),
 								].join("\n")
-							: [evidence("Good"), evidence("Multi"), evidence("Multi"), evidence("Broken")].join("\n");
+							: [evidence("Good"), evidence("Multi"), evidence("Multi"), evidence("Broken")].join(
+									"\n",
+								);
 				} else if (targeting === "parenthesized-name") {
 					fs.renameSync(path.join(root, "Clean"), path.join(root, "Foo(Bar)"));
 					fs.renameSync(
@@ -174,17 +179,20 @@ describe.each(["jb inspectcode", "roslynator"] as const)(
 						],
 				"Foo/Foo.csproj",
 			],
-		])("fails when a member is uncredited via %s", async (_label, buildLines, expectedAnalyzed, missingProject) => {
-			stdout = buildLines().join("\n");
-			const result = await run();
-			expect(result.executions?.[0]).toMatchObject({
-				status: "failed",
-				analyzedProjects: expectedAnalyzed,
-			});
-			expect(result.failures).toContainEqual(
-				expect.objectContaining({ tool, reason: expect.stringContaining(missingProject) }),
-			);
-		});
+		])(
+			"fails when a member is uncredited via %s",
+			async (_label, buildLines, expectedAnalyzed, missingProject) => {
+				stdout = buildLines().join("\n");
+				const result = await run();
+				expect(result.executions?.[0]).toMatchObject({
+					status: "failed",
+					analyzedProjects: expectedAnalyzed,
+				});
+				expect(result.failures).toContainEqual(
+					expect.objectContaining({ tool, reason: expect.stringContaining(missingProject) }),
+				);
+			},
+		);
 
 		it("fails naming the tool when no per-project evidence is present", async () => {
 			stdout = "0 diagnostics found";

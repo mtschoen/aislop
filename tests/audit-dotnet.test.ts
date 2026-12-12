@@ -265,9 +265,9 @@ describe("per-project NuGet audits", () => {
 			expect(
 				diagnostics.some((diagnostic) => diagnostic.rule === "security/stale-accepted-advisory"),
 			).toBe(audited.length > 0);
-			expect(
-				runSubprocess.mock.calls.map(([, arguments_]) => arguments_.slice(0, 3)),
-			).toEqual(audited.map((project) => ["list", project, "package"]));
+			expect(runSubprocess.mock.calls.map(([, arguments_]) => arguments_.slice(0, 3))).toEqual(
+				audited.map((project) => ["list", project, "package"]),
+			);
 		},
 	);
 

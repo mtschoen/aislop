@@ -89,8 +89,7 @@ dependencies = ["boto3"]
 		expect(
 			diagnostics.some(
 				(diagnostic) =>
-				diagnostic.filePath === "src/main.py" &&
-					diagnostic.message.includes("boto3"),
+					diagnostic.filePath === "src/main.py" && diagnostic.message.includes("boto3"),
 			),
 		).toBe(true);
 		expect(

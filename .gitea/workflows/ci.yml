@@ -526,6 +526,9 @@ jobs:
           fi
           echo "Resolved golangci-lint version: $golangci_ver"
 
+      - name: Biome check
+        run: pnpm exec biome check src tests
+
       - name: aislop ci
         run: node dist/cli.js ci .
 

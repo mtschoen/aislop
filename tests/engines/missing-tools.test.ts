@@ -8,7 +8,10 @@ import { lintEngine } from "../../src/engines/lint/index.js";
 import type { EngineContext } from "../../src/engines/types.js";
 import type { Language } from "../../src/utils/discover.js";
 
-const ctx = (languages: Language[], installedTools: Record<string, boolean> = {}): EngineContext => ({
+const ctx = (
+	languages: Language[],
+	installedTools: Record<string, boolean> = {},
+): EngineContext => ({
 	rootDirectory: fs.mkdtempSync(path.join(os.tmpdir(), "aislop-missing-tools-")),
 	languages,
 	frameworks: [],

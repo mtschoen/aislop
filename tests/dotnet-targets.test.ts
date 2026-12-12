@@ -242,26 +242,23 @@ describe("findDotnetTargets", () => {
 		{ id: "128-utf-16be", encoding: "utf-16be" as const },
 		{ id: "128-utf-32le", encoding: "utf-32le" as const },
 		{ id: "128-utf-32be", encoding: "utf-32be" as const },
-	])(
-		"does not select a solution that could evaluate an excluded project ($id)",
-		({ encoding }) => {
-			fs.writeFileSync(
-				path.join(tmpDir, "App.sln"),
-				encodeSolution(
-					solutionDeclaring("App.sln", "App\\App.csproj", "external\\Vendor\\Vendor.csproj"),
-					encoding,
-				),
-			);
-			const kept = writeRestoredProject(path.join(tmpDir, "App"), "App.csproj");
-			writeRestoredProject(path.join(tmpDir, "external", "Vendor"), "Vendor.csproj");
-			const excluded = { ...context(tmpDir), excludePatterns: ["external/**"] };
-			const inventory = createCsharpProjectInventory(excluded);
+	])("does not select a solution that could evaluate an excluded project ($id)", ({ encoding }) => {
+		fs.writeFileSync(
+			path.join(tmpDir, "App.sln"),
+			encodeSolution(
+				solutionDeclaring("App.sln", "App\\App.csproj", "external\\Vendor\\Vendor.csproj"),
+				encoding,
+			),
+		);
+		const kept = writeRestoredProject(path.join(tmpDir, "App"), "App.csproj");
+		writeRestoredProject(path.join(tmpDir, "external", "Vendor"), "Vendor.csproj");
+		const excluded = { ...context(tmpDir), excludePatterns: ["external/**"] };
+		const inventory = createCsharpProjectInventory(excluded);
 
-			expect(inventory.excludedProjects).toEqual(["external/Vendor/Vendor.csproj"]);
-			expect(findDotnetTargets(excluded).targets).toEqual([kept]);
-			expect(findDotnetTargets(excluded, inventory).targets).toEqual([kept]);
-		},
-	);
+		expect(inventory.excludedProjects).toEqual(["external/Vendor/Vendor.csproj"]);
+		expect(findDotnetTargets(excluded).targets).toEqual([kept]);
+		expect(findDotnetTargets(excluded, inventory).targets).toEqual([kept]);
+	});
 
 	it("selects a solution that declares none of the excluded projects", () => {
 		const solution = path.join(tmpDir, "App.sln");

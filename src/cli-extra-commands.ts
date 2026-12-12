@@ -1,6 +1,6 @@
 import type { Command } from "commander";
-import { badgeCommand } from "./commands/badge.js";
 import { registerBaselineCommand } from "./cli/baseline-command.js";
+import { badgeCommand } from "./commands/badge.js";
 import { rulesCommand } from "./commands/rules.js";
 import { trendCommand } from "./commands/trend.js";
 import { updateCommand } from "./commands/update.js";

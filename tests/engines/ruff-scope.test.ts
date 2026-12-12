@@ -115,4 +115,18 @@ describe.skipIf(process.platform === "win32")("ruff scope", () => {
 			}),
 		]);
 	});
+
+	it("preserves literal escape sequences in Ruff JSON filenames", async () => {
+		const escName = `module${String.fromCharCode(0x1b)}[0K_bad.py`;
+		const escFile = writeFile(tmpDir, escName, "import definitely_unused\n");
+
+		const diagnostics = await runRuffLint(buildContext(tmpDir, [escFile]), fakeRuffPath);
+
+		expect(diagnostics).toEqual([
+			expect.objectContaining({
+				filePath: escName,
+				rule: "ruff/F401",
+			}),
+		]);
+	});
 });

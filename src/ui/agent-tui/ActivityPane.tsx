@@ -12,10 +12,12 @@ const prefixFor = (kind: ActivityLine["kind"]): string => (kind === "assistant" 
 
 export const ActivityPane = ({ activity, rows }: { activity: ActivityLine[]; rows: number }) => {
 	const visible = activity.slice(-Math.max(1, rows));
+	const firstPosition = activity.length - visible.length;
+	const entries = visible.map((line, offset) => ({ line, position: firstPosition + offset }));
 	return (
 		<Box flexDirection="column" flexGrow={1} paddingX={1}>
-			{visible.map((line, index) => (
-				<Text key={`${line.at}-${index}`} color={colorFor(line.kind)} wrap="truncate-end">
+			{entries.map(({ line, position }) => (
+				<Text key={`${line.at}-${position}`} color={colorFor(line.kind)} wrap="truncate-end">
 					<Text dimColor>{prefixFor(line.kind)}</Text>
 					{line.text}
 				</Text>

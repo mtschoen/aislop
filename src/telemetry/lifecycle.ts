@@ -8,8 +8,8 @@ import {
 	buildCommandStartedProps,
 	type CommandName,
 	type EngineCounts,
-	errorIdentity,
 	type ErrorKind,
+	errorIdentity,
 	errorKindFromException,
 } from "./events.js";
 import { markErrorReported, rememberTelemetryConfig } from "./fatal.js";

@@ -3,9 +3,9 @@ import { highlightAislop } from "./brand.js";
 import { renderHeader } from "./header.js";
 import { terminalLink } from "./link.js";
 import { renderHintLine } from "./logger.js";
+import { siteUrl } from "./site-url.js";
 import { style, theme } from "./theme.js";
 import { padEnd } from "./width.js";
-import { siteUrl } from "./site-url.js";
 
 export { renderCommandReference } from "./command-reference.js";
 

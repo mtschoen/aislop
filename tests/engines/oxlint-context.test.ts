@@ -187,9 +187,9 @@ describe("runOxlint project context", () => {
 		expect(diagnostics.some((d) => d.message.includes("'jQuery' is not defined"))).toBe(false);
 		expect(diagnostics.some((d) => d.message.includes("'$' is not defined"))).toBe(false);
 		expect(diagnostics.some((d) => d.message.includes("'CFG_GLPI' is not defined"))).toBe(false);
-		expect(
-			diagnostics.some((d) => d.message.includes("'serverInjectedName' is not defined")),
-		).toBe(false);
+		expect(diagnostics.some((d) => d.message.includes("'serverInjectedName' is not defined"))).toBe(
+			false,
+		);
 		expect(
 			diagnostics.some((d) => d.message.includes("'missingIgnoredGlobal' is not defined")),
 		).toBe(false);

@@ -45,7 +45,9 @@ const powershellProbe = spawnSync(powershellExecutable, [
 const skipPowerShell = powershellProbe.status !== 0 && process.platform !== "win32";
 const powerShellIt = it.skipIf(skipPowerShell);
 if (skipPowerShell) {
-	console.info("pwsh is unavailable; skipping executable Windows guard cases on this non-Windows host.");
+	console.info(
+		"pwsh is unavailable; skipping executable Windows guard cases on this non-Windows host.",
+	);
 }
 
 const runGuard = (versionOutput: string, versionExitCode = 0) => {
@@ -73,11 +75,11 @@ const runGuard = (versionOutput: string, versionExitCode = 0) => {
 				: [
 						"#!/bin/sh",
 						'if [ "$1" = "--version" ]; then',
-						'printf \'%s\\n\' "$FAKE_NODE_VERSION"',
+						"printf '%s\\n' \"$FAKE_NODE_VERSION\"",
 						'exit "$FAKE_NODE_EXIT"',
 						"fi",
 						'if [ "$1" = "-e" ]; then',
-						'printf \'%s\\n\' "$FAKE_NODE_MAJOR"',
+						"printf '%s\\n' \"$FAKE_NODE_MAJOR\"",
 						"exit 0",
 						"fi",
 						"exit 64",
@@ -294,9 +296,7 @@ describe("Gitea Windows host Node supported-range guard", () => {
 				expect(result.error).toBeUndefined();
 				expect(result.status, result.stdout + result.stderr).toBe(0);
 				for (const entry of cases) {
-					const pattern = new RegExp(
-						`===CASE:${entry.id}:(\\d+)===\\n([\\s\\S]*?)\\n===END===`,
-					);
+					const pattern = new RegExp(`===CASE:${entry.id}:(\\d+)===\\n([\\s\\S]*?)\\n===END===`);
 					const match = pattern.exec(result.stdout);
 					expect(match, `missing case output for ${entry.id}`).not.toBeNull();
 					const [, statusText, output] = match as RegExpExecArray;

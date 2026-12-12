@@ -74,9 +74,10 @@ const isUnboundedTimeoutValue = (value: string): boolean => {
 	const componentRe = /([0-9]+(?:\.[0-9]+)?)\s*([a-zA-Zµ]+)?/g;
 	let lastIndex = 0;
 	let matchCount = 0;
-	let match: RegExpExecArray | null;
 
-	while ((match = componentRe.exec(trimmed)) !== null) {
+	while (true) {
+		const match = componentRe.exec(trimmed);
+		if (match === null) break;
 		const gap = trimmed.slice(lastIndex, match.index).trim();
 		if (gap !== "") return false;
 

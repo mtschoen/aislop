@@ -18,11 +18,15 @@ const colorFor = (status: StepStatus): string => {
 
 export const StepsPanel = ({ steps }: { steps: StepEntry[] }) => {
 	if (steps.length === 0) return null;
+	const firstPosition = steps.length - Math.min(steps.length, 6);
+	const entries = steps
+		.slice(-6)
+		.map((step, offset) => ({ step, position: firstPosition + offset }));
 	return (
 		<Box flexDirection="column" paddingX={1}>
 			<Text dimColor>Steps</Text>
-			{steps.slice(-6).map((step, index) => (
-				<Text key={`${index}-${step.label}`} color={colorFor(step.status)} wrap="truncate-end">
+			{entries.map(({ step, position }) => (
+				<Text key={`${position}-${step.label}`} color={colorFor(step.status)} wrap="truncate-end">
 					{step.status === "running" ? <Spinner color="cyan" /> : glyph(step.status)} {step.label}
 				</Text>
 			))}

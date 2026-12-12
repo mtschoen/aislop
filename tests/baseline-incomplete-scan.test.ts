@@ -43,7 +43,10 @@ const write = async () => {
 	});
 	const out = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 	try {
-		const { exitCode } = await baselineWriteCommand(root, parseConfig({ telemetry: { enabled: false } }));
+		const { exitCode } = await baselineWriteCommand(
+			root,
+			parseConfig({ telemetry: { enabled: false } }),
+		);
 		return { exitCode, errors: errors.join("\n") };
 	} finally {
 		spy.mockRestore();
@@ -88,7 +91,13 @@ describe("baseline write on an incomplete scan", () => {
 	});
 
 	it("writes when engines were skipped only because nothing applied", async () => {
-		results.push(engineResult({ engine: "format", skipped: true, skipReason: "no formatter for the detected languages" }));
+		results.push(
+			engineResult({
+				engine: "format",
+				skipped: true,
+				skipReason: "no formatter for the detected languages",
+			}),
+		);
 
 		expect((await write()).exitCode).toBe(0);
 		expect(fs.existsSync(baselineFile())).toBe(true);
