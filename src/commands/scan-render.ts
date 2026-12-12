@@ -9,6 +9,7 @@ import {
 	NEXT_STEP_EMPHASIS_PRIMARY,
 	type NextStep,
 	renderCleanRun,
+	renderIncompleteRun,
 	renderMissingTools,
 	renderStarCta,
 	renderSummary,
@@ -166,6 +167,21 @@ export const buildScanRender = (input: BuildScanRenderInput): string => {
 		{ tools: collectMissingTools(input.results), invocation },
 		deps,
 	);
+
+	const failedEngines = input.results.filter(
+		(result) => Boolean(result.failed) || (result.failures?.length ?? 0) > 0,
+	).length;
+
+	if (input.diagnostics.length === 0 && input.score.score === 100 && failedEngines > 0) {
+		return `${header}${renderIncompleteRun(
+			{
+				failedEngines,
+				score: input.score.score,
+				elapsedMs: input.elapsedMs,
+			},
+			deps,
+		)}${missingTools}${baselineNotice}${cta}`;
+	}
 
 	if (input.diagnostics.length === 0 && input.score.score === 100) {
 		return `${header}${renderCleanRun(

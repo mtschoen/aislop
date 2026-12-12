@@ -252,3 +252,21 @@ export const renderCleanRun = (
 	parts.push(style(t, "muted", elapsed(input.elapsedMs)));
 	return `\n ${parts.join(`  ${sep}  `)}\n`;
 };
+
+export const renderIncompleteRun = (
+	input: { failedEngines: number; score?: number; elapsedMs: number },
+	deps: SummaryDeps = {},
+): string => {
+	const t = deps.theme ?? defaultTheme;
+	const s = deps.symbols ?? defaultSymbols;
+	const sep = style(t, "accent", "·");
+	const parts = [
+		style(t, "danger", `${s.fail} Incomplete run: ${input.failedEngines} engine(s) failed`),
+	];
+	if (input.score !== undefined) {
+		parts.push(style(t, "muted", `${input.score} / 100 from completed analysis`));
+	}
+	parts.push(style(t, "muted", "no issues in completed analysis"));
+	parts.push(style(t, "muted", elapsed(input.elapsedMs)));
+	return `\n ${parts.join(`  ${sep}  `)}\n`;
+};

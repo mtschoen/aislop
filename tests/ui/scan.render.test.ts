@@ -122,4 +122,54 @@ describe("scan render", () => {
 		expect(out).toMatch(/ruff, golangci-lint not installed/);
 		expect(out).toContain("aislop doctor");
 	});
+
+	it("does not claim a clean run when an engine failed", () => {
+		const out = strip(
+			buildScanRender({
+				projectName: "my-app",
+				language: "csharp",
+				fileCount: 12,
+				results: [
+					engineResult({
+						engine: "lint",
+						failures: [{ tool: "jb", target: "App.sln", reason: "exited 2 without a report" }],
+					}),
+					engineResult({ engine: "format" }),
+				],
+				diagnostics: [],
+				score: { score: 100, label: "Excellent" },
+				elapsedMs: 1400,
+				thresholds: { good: 85, ok: 65 },
+				verbose: false,
+			}),
+		);
+		expect(out).toContain("Incomplete run: 1 engine(s) failed");
+		expect(out).not.toContain("Clean run");
+	});
+
+	it("does not claim a clean run when an engine fails with failed: true and no failures list", () => {
+		const out = strip(
+			buildScanRender({
+				projectName: "my-app",
+				language: "typescript",
+				fileCount: 12,
+				results: [
+					engineResult({
+						engine: "lint",
+						skipped: true,
+						failed: true,
+						skipReason: "engine threw unexpectedly",
+					}),
+					engineResult({ engine: "format" }),
+				],
+				diagnostics: [],
+				score: { score: 100, label: "Excellent" },
+				elapsedMs: 1400,
+				thresholds: { good: 85, ok: 65 },
+				verbose: false,
+			}),
+		);
+		expect(out).toContain("Incomplete run: 1 engine(s) failed");
+		expect(out).not.toContain("Clean run");
+	});
 });
