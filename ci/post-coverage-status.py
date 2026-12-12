@@ -15,7 +15,7 @@ import json
 import os
 import sys
 import urllib.request
-import xml.etree.ElementTree as ElementTree
+from xml.etree import ElementTree
 
 
 def _percent_from_coverage_json(path: str) -> float:
@@ -86,7 +86,7 @@ def main(arguments: list[str]) -> int:
             percent = _percent_from_cobertura(parsed_arguments.cobertura)
         else:
             percent = _percent_from_coverage_json(parsed_arguments.coverage_json)
-    except Exception as error:
+    except (OSError, ValueError, KeyError, TypeError, ElementTree.ParseError) as error:
         print(f"coverage measurement failed: {error}", file=sys.stderr)
         _post("error", "coverage measurement failed")
         return 0

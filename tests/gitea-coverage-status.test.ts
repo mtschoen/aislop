@@ -13,6 +13,7 @@ const executeFile = promisify(execFile);
 
 const captureStatusPost = async (
 	reportPath: string,
+	reportArguments: string[] = ["--cobertura", reportPath],
 ): Promise<{ body: Record<string, string>; stderr: string; stdout: string }> => {
 	let resolveBody: ((body: Record<string, string>) => void) | undefined;
 	const receivedBody = new Promise<Record<string, string>>((resolve) => {
@@ -35,7 +36,7 @@ const captureStatusPost = async (
 	try {
 		const { stderr, stdout } = await executeFile(
 			"python3",
-			["ci/post-coverage-status.py", "--cobertura", reportPath],
+			["ci/post-coverage-status.py", ...reportArguments],
 			{
 				env: {
 					...process.env,
@@ -392,6 +393,86 @@ describe("Gitea coverage status", () => {
 			});
 			expect(stderr).toContain("coverage measurement failed: no Cobertura XML matched");
 			expect(stdout).toBe("");
+		},
+	);
+
+	it.skipIf(process.platform === "win32").each([
+		{
+			name: "malformed Cobertura XML",
+			flag: "--cobertura",
+			content: "<coverage><unclosed>",
+			reason: "no element found",
+		},
+		{
+			name: "Cobertura XML without source lines",
+			flag: "--cobertura",
+			content: "<coverage><packages/></coverage>",
+			reason: "no source lines in Cobertura XML",
+		},
+		{
+			name: "Cobertura line with non-integer hits",
+			flag: "--cobertura",
+			content:
+				'<coverage><class filename="a.ts"><lines><line number="1" hits="many"/></lines></class></coverage>',
+			reason: "invalid literal for int()",
+		},
+		{
+			name: "coverage JSON that is not JSON",
+			flag: "--coverage-json",
+			content: "not json",
+			reason: "Expecting value",
+		},
+		{
+			name: "coverage JSON without totals",
+			flag: "--coverage-json",
+			content: "{}",
+			reason: "'totals'",
+		},
+		{
+			name: "coverage JSON whose totals are not an object",
+			flag: "--coverage-json",
+			content: '{"totals": []}',
+			reason: "list indices must be integers",
+		},
+		{
+			name: "coverage JSON with a non-numeric percentage",
+			flag: "--coverage-json",
+			content: '{"totals": {"percent_covered": "high"}}',
+			reason: "could not convert string to float",
+		},
+	])("posts an error status for $name", async ({ flag, content, reason }) => {
+		const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-coverage-bad-"));
+		try {
+			const reportPath = path.join(temporaryDirectory, "report");
+			fs.writeFileSync(reportPath, content, "utf8");
+
+			const { body, stderr, stdout } = await captureStatusPost(reportPath, [flag, reportPath]);
+
+			expect(body).toMatchObject({
+				context: "pr-crew/coverage",
+				state: "error",
+				description: "coverage measurement failed",
+			});
+			expect(stderr).toContain(`coverage measurement failed: `);
+			expect(stderr).toContain(reason);
+			expect(stdout).toBe("");
+		} finally {
+			fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+		}
+	});
+
+	it.skipIf(process.platform === "win32")(
+		"posts an error status when the coverage JSON file is missing",
+		async () => {
+			const missingReport = path.join(os.tmpdir(), `aislop-missing-json-${process.pid}.json`);
+
+			const { body, stderr } = await captureStatusPost(missingReport, [
+				"--coverage-json",
+				missingReport,
+			]);
+
+			expect(body).toMatchObject({ state: "error", description: "coverage measurement failed" });
+			expect(stderr).toContain("No such file or directory");
 		},
 	);
 
