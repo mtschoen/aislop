@@ -82,6 +82,33 @@ describe("parseRoslynatorXml", () => {
 		expect(diags[0].line).toBe(5);
 	});
 
+	it("keeps compiler errors as error findings and drops other non-allowlisted ids", () => {
+		const block = (id: string, severity: string, line: number) =>
+			[
+				`<Diagnostic Id="${id}">`,
+				`<Severity>${severity}</Severity>`,
+				`<Message>${id} message</Message>`,
+				"<FilePath>/repo/src/Broken.cs</FilePath>",
+				`<Location Line="${line}" Character="3" />`,
+				"</Diagnostic>",
+			].join("");
+		const xml = [
+			"<Roslynator><CodeAnalysis><Diagnostics>",
+			block("CS0103", "Error", 11),
+			block("CS0219", "Warning", 12),
+			block("CS8618", "Warning", 13),
+			block("RCS1163", "Warning", 14),
+			"</Diagnostics></CodeAnalysis></Roslynator>",
+		].join("");
+		const diags = parseRoslynatorXml(xml, "/repo");
+		expect(diags.map((d) => [d.rule, d.severity, d.line])).toEqual([
+			["dotnet/CS0103", "error", 11],
+			["dotnet/CS0219", "warning", 12],
+		]);
+		expect(diags[0].help).toContain("compiler rejected");
+		expect(diags[0].help).toContain("older than the project's language version");
+	});
+
 	it("returns [] on malformed XML", () => {
 		expect(parseRoslynatorXml("<not-xml", "/repo")).toEqual([]);
 	});

@@ -108,8 +108,11 @@ Shells out to the [`roslynator`](https://github.com/dotnet/roslynator) CLI and r
 | `dotnet/MA0040` / `MA0042` / `MA0045` | Meziantou async/`Task` best practices (cancellation tokens, blocking calls) |
 | `dotnet/CS0219` / `CS0162` | Unused variable / unreachable code (compiler diagnostics) |
 | `dotnet/IDISP001` | An `IDisposable` is created but never disposed (resource leak; from IDisposableAnalyzers) |
+| `dotnet/CS<digits>` (severity `error`) | A compiler error in the Roslynator report, such as `CS0103` (name does not exist). Reported at severity `error`, so the project cannot score 100 and `scan` and `ci` exit non-zero. Compiler diagnostics of any other severity are dropped unless listed above. |
 | `dotnet/projects-skipped` | Advisory notice: projects without restore evidence (or beyond the 32-project cap) were not analyzed by the build-backed passes |
 | `jb/vcxproj-skipped` | Report-only notice: jb ran without the named `.vcxproj` projects on a non-Windows host with `lint.cpp.jb` off. The notice does not affect the score. |
+
+A compiler error finding carries a help text saying the analyzer's compiler rejected the code. Roslynator compiles with the Roslyn version it bundles, so a Roslynator older than the project's C# language version can report valid code as an error; update Roslynator before treating such a finding as a defect in the project.
 
 **Install:**
 

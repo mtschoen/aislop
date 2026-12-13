@@ -49,6 +49,7 @@ const RELEVANT_IDS = new Set([
 
 interface ParsedDiagnostic {
 	id: string;
+	severity: string;
 	message: string;
 	filePath: string;
 	line: number;
@@ -65,12 +66,14 @@ const extractDiagnostics = (xml: string): ParsedDiagnostic[] => {
 		const id = block[1];
 		const body = block[0];
 		const message = /<Message>([\s\S]*?)<\/Message>/.exec(body)?.[1] ?? "";
+		const severity = /<Severity>([\s\S]*?)<\/Severity>/.exec(body)?.[1]?.trim() ?? "";
 		const filePath = /<FilePath>([\s\S]*?)<\/FilePath>/.exec(body)?.[1] ?? "";
 		const location = /<Location\b[^>]*\bLine="(\d+)"[^>]*\bCharacter="(\d+)"/.exec(body);
 		block = blockRe.exec(xml);
 		if (!filePath) continue;
 		result.push({
 			id,
+			severity,
 			message: decodeEntities(message.trim()),
 			filePath: decodeEntities(filePath.trim()),
 			line: location ? Number(location[1]) : 1,
@@ -80,6 +83,14 @@ const extractDiagnostics = (xml: string): ParsedDiagnostic[] => {
 	return result;
 };
 
+const COMPILER_ERROR_HELP =
+	"The analyzer's compiler rejected this code. A Roslynator whose bundled compiler is older than the project's language version can report this for valid code.";
+
+// A compiler diagnostic id is "CS" followed by digits; only reported severity Error counts.
+const COMPILER_ID = /^CS\d+$/;
+const isCompilerErrorDiagnostic = (diagnostic: ParsedDiagnostic): boolean =>
+	COMPILER_ID.test(diagnostic.id) && diagnostic.severity === "Error";
+
 export const parseRoslynatorXml = (xml: string, rootDirectory: string): Diagnostic[] => {
 	let parsed: ParsedDiagnostic[];
 	try {
@@ -87,20 +98,24 @@ export const parseRoslynatorXml = (xml: string, rootDirectory: string): Diagnost
 	} catch {
 		return [];
 	}
-	return parsed
-		.filter((d) => RELEVANT_IDS.has(d.id))
-		.map((d) => ({
-			filePath: projectRelativePosix(rootDirectory, d.filePath),
-			engine: "lint" as const,
-			rule: `dotnet/${d.id}`,
-			severity: "warning" as const,
-			message: d.message,
-			help: "",
-			line: d.line,
-			column: d.column,
-			category: "C# Lint",
-			fixable: false,
-		}));
+	const kept: Array<{ diagnostic: ParsedDiagnostic; isCompilerError: boolean }> = [];
+	for (const diagnostic of parsed) {
+		const isCompilerError = isCompilerErrorDiagnostic(diagnostic);
+		if (isCompilerError || RELEVANT_IDS.has(diagnostic.id))
+			kept.push({ diagnostic, isCompilerError });
+	}
+	return kept.map(({ diagnostic: d, isCompilerError }) => ({
+		filePath: projectRelativePosix(rootDirectory, d.filePath),
+		engine: "lint" as const,
+		rule: `dotnet/${d.id}`,
+		severity: isCompilerError ? ("error" as const) : ("warning" as const),
+		message: d.message,
+		help: isCompilerError ? COMPILER_ERROR_HELP : "",
+		line: d.line,
+		column: d.column,
+		category: "C# Lint",
+		fixable: false,
+	}));
 };
 
 const ANALYZE_TIMEOUT_MS = 180000;
