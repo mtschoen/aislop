@@ -84,15 +84,25 @@ const emptySelection = (): DotnetTargetSelection => ({
 // default (obj/ beside the .csproj) and the arcade-style central layout
 // (dotnet/runtime, roslyn, aspnetcore), where Directory.Build.props redirects
 // intermediates to <root>/artifacts/obj/<ProjectName>/.
-export const hasRestoreEvidence = (csprojPath: string, rootDirectory: string): boolean => {
-	if (fs.existsSync(path.join(path.dirname(csprojPath), "obj", "project.assets.json"))) {
-		return true;
-	}
+export const findRestoreEvidencePath = (
+	csprojPath: string,
+	rootDirectory: string,
+): string | undefined => {
+	const localAssets = path.join(path.dirname(csprojPath), "obj", "project.assets.json");
+	if (fs.existsSync(localAssets)) return localAssets;
 	const projectName = path.basename(csprojPath, ".csproj");
-	return fs.existsSync(
-		path.join(rootDirectory, "artifacts", "obj", projectName, "project.assets.json"),
+	const centralAssets = path.join(
+		rootDirectory,
+		"artifacts",
+		"obj",
+		projectName,
+		"project.assets.json",
 	);
+	return fs.existsSync(centralAssets) ? centralAssets : undefined;
 };
+
+export const hasRestoreEvidence = (csprojPath: string, rootDirectory: string): boolean =>
+	findRestoreEvidencePath(csprojPath, rootDirectory) !== undefined;
 
 const selectRestoredProjects = (
 	csprojFiles: string[],

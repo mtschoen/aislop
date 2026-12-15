@@ -1,3 +1,4 @@
+import { formatDotnetAuditCacheAge } from "../engines/security/audit-dotnet-cache.js";
 import type { EngineResult } from "../engines/types.js";
 
 /** A run that skipped engines on request is deliberately partial; say so on every output mode. */
@@ -6,6 +7,18 @@ export const printSkippedByRequest = (skipped: readonly string[]): void => {
 	process.stderr.write(
 		`aislop: Scan partial by request; skipped ${skipped.join(", ")} (--skip-engine). The score and gate reflect the engines that ran.\n`,
 	);
+};
+
+/** Say when a .NET dependency audit reused cached results so it is never mistaken for a live run. */
+export const printDotnetAuditCacheHits = (results: EngineResult[]): void => {
+	const hits = results.flatMap((result) =>
+		(result.dotnetAudit ?? []).filter((entry) => entry.cacheHit),
+	);
+	if (hits.length === 0) return;
+	const summary = hits
+		.map((entry) => `${entry.project} (${formatDotnetAuditCacheAge(entry.ageMs ?? 0)} old)`)
+		.join(", ");
+	process.stderr.write(`aislop: .NET dependency audit used cached result(s): ${summary}\n`);
 };
 
 export const engineResultFailed = (result: EngineResult): boolean =>

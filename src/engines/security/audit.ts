@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isDependencyAuditInputFile } from "../../utils/source-file-selection.js";
 import { runSubprocess, SubprocessTimeoutError } from "../../utils/subprocess.js";
-import type { Diagnostic, EngineContext } from "../types.js";
+import type { Diagnostic, DotnetAuditRecord, EngineContext } from "../types.js";
 import { applyAcceptedAdvisories, dateStamp } from "./accepted-advisories.js";
 import {
 	inspectCargoAudit,
@@ -77,10 +77,13 @@ const CARGO_DISCOVERY_SKIPPED = skippedAuditDiagnostic(
 	"Cargo subcommand discovery failed, timed out or printed no listing, so Rust vulnerabilities may be missing. Re-run `cargo --color never --list` and check its output.",
 );
 
-export const runDependencyAudit = async (context: EngineContext): Promise<Diagnostic[]> => {
-	if (!shouldRunDependencyAudit(context)) return [];
+export const inspectDependencyAudit = async (
+	context: EngineContext,
+): Promise<{ diagnostics: Diagnostic[]; dotnetAudit?: DotnetAuditRecord[] }> => {
+	if (!shouldRunDependencyAudit(context)) return { diagnostics: [] };
 
 	const diagnostics: Diagnostic[] = [];
+	const dotnetAudit: DotnetAuditRecord[] = [];
 	const timeout = context.config.security.auditTimeout;
 	const auditLanguages = context.dependencyAuditLanguages ?? context.languages;
 
@@ -146,6 +149,9 @@ export const runDependencyAudit = async (context: EngineContext): Promise<Diagno
 	for (const result of results) {
 		if (result.status === "fulfilled") {
 			diagnostics.push(...result.value.diagnostics);
+			if (result.value.dotnetAudit?.length) {
+				dotnetAudit.push(...result.value.dotnetAudit);
+			}
 		}
 	}
 
@@ -160,11 +166,22 @@ export const runDependencyAudit = async (context: EngineContext): Promise<Diagno
 		auditedEcosystems === countRelevantEcosystems(auditLanguages) &&
 		auditedEcosystems > 0 &&
 		results.every((result) => result.status === "fulfilled" && result.value.completed);
-	return applyAcceptedAdvisories(diagnostics, context.config.security.acceptedAdvisories ?? [], {
-		today: dateStamp(new Date()),
-		auditCompleted,
-	});
+	const evaluated = applyAcceptedAdvisories(
+		diagnostics,
+		context.config.security.acceptedAdvisories ?? [],
+		{
+			today: dateStamp(new Date()),
+			auditCompleted,
+		},
+	);
+	return {
+		diagnostics: evaluated,
+		...(dotnetAudit.length > 0 ? { dotnetAudit } : {}),
+	};
 };
+
+export const runDependencyAudit = async (context: EngineContext): Promise<Diagnostic[]> =>
+	(await inspectDependencyAudit(context)).diagnostics;
 
 const AUDIT_SKIPPED_RULE = "security/dependency-audit-skipped";
 

@@ -205,6 +205,29 @@ Safety rules:
 - **Escape hatch.** Delete the directory, or change `AISLOP_JB_CACHE_EPOCH`.
 - **Concurrent scans.** A `<key>.lock` file (exclusive create, holds the owner's pid) sits beside the keyed directory. Any existing lock (from a live concurrent run or left behind by a crashed run) is treated as contention: the run scans with private temporary caches and prints a notice rather than unlinking the lock automatically. To clear an abandoned lock, delete the lock file (and keyed cache directory) or change `AISLOP_JB_CACHE_EPOCH`. The report file is always written to a private temporary directory, never into the shared cache.
 
+## Cached .NET dependency audit (opt-in)
+
+By default the .NET dependency audit runs `dotnet list <project.csproj> package --no-restore --vulnerable --include-transitive --format json` on every run. NuGet's own HTTP cache expires after 30 minutes, so CI jobs that run further apart re-query the NuGet service every time. Two environment variables enable a shared per-project result cache:
+
+| Variable | Effect |
+| --- | --- |
+| `AISLOP_AUDIT_CACHE_HOME` | Directory that holds cached per-project NuGet audit JSON reports (`<sha256>.json`). Unset or empty (the default) keeps live per-run execution with no extra subprocesses, disk I/O, or `dotnetAudit` metadata. |
+| `AISLOP_AUDIT_CACHE_TTL_HOURS` | Maximum entry age in hours (default `24`). Must be a positive finite number; an invalid value warns on stderr and falls back to live uncached execution for that run. |
+
+Behavior and safety rules:
+
+- **Cache key.** Each entry is keyed by the SHA-256 of the cache schema version (`"1"`), the `dotnet --version` output in the scan root, the repository-relative POSIX `.csproj` path, and the raw bytes of that project's `project.assets.json` (`<projectDir>/obj/project.assets.json` or `<root>/artifacts/obj/<ProjectName>/project.assets.json`). Any SDK upgrade or resolved package change misses automatically. If `dotnet --version` cannot be determined, aislop warns on stderr and runs live without caching.
+- **Expiry and fail-closed lookup.** A cached report is reused only when its age is strictly less than the TTL (`0 <= ageMs < ttlMs`) and its payload passes report validation. On a hit, aislop skips `dotnet list package` and the MSBuild queue wait, parses the stored report, and still evaluates `security.acceptedAdvisories` fresh against the current config and date. An expired, future-dated, or malformed entry is a miss: aislop runs `dotnet list package` live, and if that live run fails, times out, or prints an invalid report, aislop emits `security/dependency-audit-skipped` and never serves the expired entry as fresh. Failed, timed-out, or incomplete runs are never written to the cache.
+- **Atomic writes.** Completed live runs write to a unique temporary file in `AISLOP_AUDIT_CACHE_HOME` and rename it into `<key>.json`, so concurrent CI jobs sharing the directory do not corrupt entries. Cache write failures warn on stderr without failing the audit.
+- **Visibility.** Every run with caching enabled records per-project status in JSON (`engines.security.dotnetAudit`) and prints a stderr notice naming each cached project and its age whenever a cache hit occurs, so a cached audit is never mistaken for a live one.
+- **Escape hatch.** Delete the files in `AISLOP_AUDIT_CACHE_HOME` (or unset the variable) to force fresh live lookups.
+
+Residual limitations:
+
+- Projects with a custom `BaseIntermediateOutputPath` whose `project.assets.json` is neither at `<projectDir>/obj/project.assets.json` nor at `<root>/artifacts/obj/<ProjectName>/project.assets.json` bypass the cache and run live.
+- Because the key hashes the raw bytes of `project.assets.json` (which embed NuGet restore paths), cache reuse applies when `project.assets.json` bytes match (such as CI jobs sharing the same runner workspace path); runs from a different checkout path miss and run live.
+- Cache files are not pruned automatically; clearing or rotating `AISLOP_AUDIT_CACHE_HOME` is the escape hatch.
+
 ## JSON output
 
 Both `aislop ci` and `aislop scan --json` emit structured JSON for parsing in CI. Example shape (values illustrative):
@@ -243,6 +266,8 @@ Each engine's `timing` object contains `lockWait` (the sum of its passes' queue
 times, which can overlap) and `msbuildPasses`. Each pass has a `label`, `lockWait`,
 and `elapsed`. Both pass durations are in milliseconds; pass `elapsed` starts
 when the lock is acquired and includes any timeout cleanup before release.
+
+When `AISLOP_AUDIT_CACHE_HOME` is enabled and C# projects are audited, `engines.security.dotnetAudit` lists one record per audited `.csproj`: `{ "project": "src/App/App.csproj", "cacheHit": true, "ageMs": 120000 }` for a cache hit (`ageMs` is the entry age in milliseconds), or `{ "project": "src/App/App.csproj", "cacheHit": false }` for a live run. When any project hits the cache, stderr also prints an `aislop: .NET dependency audit used cached result(s): ...` notice with each project's age. The field is omitted when caching is off.
 
 ### C# pass execution record
 

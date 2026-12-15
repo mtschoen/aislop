@@ -75,6 +75,12 @@ export interface AnalyzerRunResult {
 	executions?: AnalyzerExecution[];
 }
 
+export interface DotnetAuditRecord {
+	project: string;
+	cacheHit: boolean;
+	ageMs?: number;
+}
+
 export interface EngineResult {
 	engine: EngineName;
 	diagnostics: Diagnostic[];
@@ -86,6 +92,7 @@ export interface EngineResult {
 	failed?: boolean;
 	failures?: EngineFailure[];
 	executions?: AnalyzerExecution[];
+	dotnetAudit?: DotnetAuditRecord[];
 }
 
 export interface EngineContext {

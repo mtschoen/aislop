@@ -8,7 +8,11 @@ import {
 } from "../engines/lint/skippable-engines.js";
 import { collectMissingTools } from "../engines/missing-tools.js";
 import type { EngineResult } from "../engines/types.js";
-import { printEngineFailures, printSkippedByRequest } from "../output/engine-failures.js";
+import {
+	printDotnetAuditCacheHits,
+	printEngineFailures,
+	printSkippedByRequest,
+} from "../output/engine-failures.js";
 import { calculateScore } from "../scoring/index.js";
 import { type EngineCounts, withCommandLifecycle } from "../telemetry/index.js";
 import { renderDisplayRows } from "../ui/display.js";
@@ -189,6 +193,7 @@ const runScanBody = async (
 	const elapsedMs = performance.now() - startTime;
 	const hasEngineFailures = printEngineFailures(results);
 	printSkippedByRequest(skippedEngines);
+	printDotnetAuditCacheHits(results);
 
 	const scoreResult = calculateScore(
 		allDiagnostics,

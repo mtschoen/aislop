@@ -1,5 +1,10 @@
 import type { ScanBaselineSummary } from "../commands/scan-baseline.js";
-import type { AnalyzerExecution, EngineFailure, EngineResult } from "../engines/types.js";
+import type {
+	AnalyzerExecution,
+	DotnetAuditRecord,
+	EngineFailure,
+	EngineResult,
+} from "../engines/types.js";
 import type { ScoreResult } from "../scoring/index.js";
 import type { Coverage } from "../utils/discover.js";
 import { APP_VERSION } from "../version.js";
@@ -29,6 +34,7 @@ interface JsonOutput {
 			failed?: true;
 			failures?: EngineFailure[];
 			executions?: AnalyzerExecution[];
+			dotnetAudit?: DotnetAuditRecord[];
 			skipReason?: string;
 			missingTools?: string[];
 		}
@@ -70,6 +76,7 @@ export const buildJsonOutput = (
 			...(result.failed ? { failed: true as const } : {}),
 			...(result.failures?.length ? { failures: result.failures } : {}),
 			...(result.executions?.length ? { executions: result.executions } : {}),
+			...(result.dotnetAudit?.length ? { dotnetAudit: result.dotnetAudit } : {}),
 			...(result.skipped && result.skipReason ? { skipReason: result.skipReason } : {}),
 			...(result.missingTools?.length ? { missingTools: result.missingTools } : {}),
 		};

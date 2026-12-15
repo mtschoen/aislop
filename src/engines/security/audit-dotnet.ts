@@ -9,6 +9,11 @@ import { runSubprocess, SubprocessTimeoutError } from "../../utils/subprocess.js
 import { runEngineMsbuildPass } from "../msbuild-serial.js";
 import type { Diagnostic, EngineContext } from "../types.js";
 import {
+	type DotnetAuditOptions,
+	resolveDotnetAuditCacheConfig,
+	runCachedDotnetAudit,
+} from "./audit-dotnet-cache.js";
+import {
 	type AuditOutcome,
 	advisoryIdFromUrl,
 	SEVERITY_RANK,
@@ -234,9 +239,10 @@ const auditDotnet = async (
 	rootDirectory: string,
 	project: string,
 	timeout: number,
-): Promise<AuditOutcome> => {
+	run: typeof runSubprocess = runSubprocess,
+): Promise<AuditOutcome & { stdout?: string }> => {
 	try {
-		const result = await runSubprocess(
+		const result = await run(
 			"dotnet",
 			[
 				"list",
@@ -250,9 +256,11 @@ const auditDotnet = async (
 			],
 			{ cwd: rootDirectory, timeout },
 		);
+		const completed = result.exitCode === 0 && isDotnetReport(result.stdout);
 		return {
 			diagnostics: parseDotnetAudit(result.stdout, rootDirectory),
-			completed: result.exitCode === 0 && isDotnetReport(result.stdout),
+			completed,
+			...(completed ? { stdout: result.stdout } : {}),
 		};
 	} catch (error) {
 		// Findings printed before a timeout are kept beside the warning.
@@ -365,6 +373,7 @@ const selectDotnetProjects = (context: DotnetAuditContext): string[] => {
 export const inspectDotnetAudit = async (
 	context: DotnetAuditContext,
 	timeout: number,
+	options?: DotnetAuditOptions,
 ): Promise<AuditOutcome> => {
 	// Use the discovered manifest scope, resolving central package and lockfile inputs
 	// to their affected eligible projects. No audit means no substantiated completion.
@@ -374,10 +383,26 @@ export const inspectDotnetAudit = async (
 	// contending with them for the machine while they build. An empty scope has
 	// nothing to evaluate, so it must not queue behind a pass it cannot contend with.
 	if (projects.length === 0) return { diagnostics: [], completed: false };
+	const run = options?.run ?? runSubprocess;
+	const cacheConfiguration = resolveDotnetAuditCacheConfig(options?.env);
+	if (cacheConfiguration) {
+		const cached = await runCachedDotnetAudit({
+			cacheConfiguration,
+			context,
+			projects,
+			timeout,
+			options,
+			runProject: (project) => auditDotnet(context.rootDirectory, project, timeout, run),
+			isValidReport: isDotnetReport,
+			parseReport: parseDotnetAudit,
+			skippedDiagnostic: dotnetAuditSkipped,
+		});
+		if (cached) return cached;
+	}
 	const outcomes = await runEngineMsbuildPass(context, "dotnet list package", undefined, () =>
 		mapWithConcurrencyLimit(projects, 4, async (project) =>
 			warnWhenIncomplete(
-				await auditDotnet(context.rootDirectory, project, timeout),
+				await auditDotnet(context.rootDirectory, project, timeout, run),
 				dotnetAuditSkipped(project),
 			),
 		),

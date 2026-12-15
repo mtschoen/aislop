@@ -217,7 +217,9 @@ The NuGet audit runs per `.csproj` in scan scope, honoring include and exclude
 patterns. A solution member the dotnet CLI cannot evaluate (such as a `.vcxproj`)
 does not fail the whole audit. A `.csproj` whose assets are not restored is
 reported as `security/dependency-audit-skipped` by its project path; findings
-from the other projects are still kept.
+from the other projects are still kept. To reuse per-project NuGet audit results
+across CI jobs (default 24 hours), set `AISLOP_AUDIT_CACHE_HOME` (and optionally
+`AISLOP_AUDIT_CACHE_TTL_HOURS`); see [Cached .NET dependency audit](ci.md#cached-net-dependency-audit-opt-in).
 
 An advisory the audit source reports without any identifier is listed as
 `unidentified` and can never be accepted. Go (`govulncheck`) reports only

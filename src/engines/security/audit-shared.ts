@@ -1,4 +1,4 @@
-import type { DependencyAdvisory, Diagnostic } from "../types.js";
+import type { DependencyAdvisory, Diagnostic, DotnetAuditRecord } from "../types.js";
 
 // `completed` is false when the audit tool could not be started, failed, or printed
 // something other than its report. Its findings are then not the whole picture, so
@@ -6,6 +6,7 @@ import type { DependencyAdvisory, Diagnostic } from "../types.js";
 export interface AuditOutcome {
 	diagnostics: Diagnostic[];
 	completed: boolean;
+	dotnetAudit?: DotnetAuditRecord[];
 }
 
 export const incompleteAudit = (): AuditOutcome => ({ diagnostics: [], completed: false });
