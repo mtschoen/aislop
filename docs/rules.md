@@ -958,13 +958,36 @@ already carries error findings; its warnings alone do not prove a policy denial.
 
 ## Architecture (opt-in)
 
-Custom import and path rules defined in `.aislop/rules.yml`. Enable with `engines.architecture: true` in your config.
+Custom import and text-pattern boundary rules defined in `.aislop/rules.yml`. Enable with `engines.architecture: true` in `.aislop/config.yml`. Each custom rule emits diagnostics under `arch/<name>`.
 
-| Rule type | Example |
+| Rule | Meaning |
 |---|---|
-| `forbid_import` | Ban `axios` project-wide |
-| `forbid_import_from_path` | Controllers cannot import database modules |
-| `require_pattern` | Require error handling in API routes |
+| `architecture/invalid-rules` | `.aislop/rules.yml` has invalid YAML syntax, an unknown rule `type` or key, or missing/invalid fields; reported at `error` severity so typos do not silently pass |
+
+### Rule types
+
+Every rule entry requires `name` (non-empty string), `type`, and `severity` (`error`, `warning`, or `info`). Optional fields supported on all rule types: `except` (glob or list of globs to skip), `message` (custom diagnostic message), and `includeTests` (boolean, default `false`).
+
+| Rule type | Required fields | Behavior |
+|---|---|---|
+| `forbid_import` | `match` (string) | Flags TS/JS, Python, and Go files importing a module path containing `match` |
+| `forbid_import_from_path` | `from` (glob), `forbid` (glob or substring) | Flags TS/JS, Python, and Go files matching `from` that import a module matching `forbid` |
+| `require_pattern` | `where` (glob or list of globs), `pattern` (literal string) | Flags matching files that do not contain literal `pattern` |
+| `forbid_pattern` | `where` (glob or list of globs), `pattern` (literal string or list of literal strings) | Flags each line in matching files that contains any literal in `pattern` (one finding per line, with 1-based line number) |
+
+### File selection and suppressions
+
+- Rules match any project file named by `where` (including `.cs`, `.csproj`, `.props`, `.axaml`, and other non-source files), while still honoring `exclude`, `.aislopignore`, `.gitignore`, scoped scans (`--staged`, `--changes`, hooks), and generated-file skipping.
+- Test files and built-in excluded directories are skipped by default. Set `includeTests: true` on a rule to include test directories and test-named files (`tests/`, `*Tests.cs`, `*.test.ts`, etc.); vendor and build output directories (`node_modules`, `dist`, `build`, `vendor`, `generated`, `fixtures`, `examples`, etc.) remain excluded.
+- Suppress an intentional occurrence inline with `// aislop-ignore-next-line arch/<name> -- reason` in code files or `<!-- aislop-ignore-next-line arch/<name> -- reason -->` in XML/`.csproj`/`.axaml` files.
+
+### Deliberate non-detections
+
+- `forbid_pattern` and `require_pattern` perform literal substring matching only (no regular expressions).
+- `forbid_pattern` matches line-by-line only; a pattern split across multiple lines is not detected.
+- Pattern rules scan plain text without AST parsing or stripping comments/string literals; use `except` or an inline `aislop-ignore-next-line` comment for intentional occurrences.
+- `forbid_import` and `forbid_import_from_path` extract imports from TS/JS, Python, and Go files only (no C# `using` parsing). Use `forbid_pattern` for C# and project-file boundaries.
+- Default test-file skipping uses the built-in test path patterns (`tests/` directories, `*Tests.cs`/`*Test.cs`, etc.); a test `.csproj` outside a test directory should be excluded with `except` or a narrower `where` glob.
 
 See [examples/architecture-rules.yml](../examples/architecture-rules.yml) for a sample rules file.
 

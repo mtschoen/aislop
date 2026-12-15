@@ -8,6 +8,15 @@ describe("rules render", () => {
 		expect(toRuleEntry("security", "security/dependency-audit-skipped").severity).toBe("warning");
 	});
 
+	it("catalogs architecture/invalid-rules as a non-fixable error", () => {
+		expect(toRuleEntry("architecture", "architecture/invalid-rules")).toEqual({
+			id: "architecture/invalid-rules",
+			engine: "architecture",
+			severity: "error",
+			fixable: false,
+		});
+	});
+
 	it("groups rules by engine, sorted by id", () => {
 		const out = strip(
 			buildRulesRender({

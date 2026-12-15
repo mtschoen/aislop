@@ -131,7 +131,14 @@ const planArchitecture = (ctx: PlanContext): ToolDecision => {
 	if (!fs.existsSync(rulesPath)) {
 		return { tool: "opt-in", status: "skipped", skipReason: "no rules file" };
 	}
-	const rules = loadArchitectureRules(rulesPath);
+	const { rules, errors } = loadArchitectureRules(rulesPath);
+	if (errors.length > 0) {
+		return {
+			tool: `invalid rules (${errors.length} error${errors.length === 1 ? "" : "s"})`,
+			status: "missing",
+			remediation: errors[0].message,
+		};
+	}
 	if (rules.length === 0) {
 		return { tool: "opt-in", status: "skipped", skipReason: "rules file empty" };
 	}

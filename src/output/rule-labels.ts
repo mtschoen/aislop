@@ -98,6 +98,7 @@ const RULE_LABELS: Record<string, string> = {
 	"security/shell-injection": "Possible shell injection",
 	"security/unsafe-deserialization": "Unsafe deserialization",
 	"security/unsafe-c-call": "Memory-unsafe C call",
+	"architecture/invalid-rules": "Invalid architecture rules file",
 	"dotnet/projects-skipped": "C# projects skipped by build-backed lint",
 	"jb/vcxproj-skipped": "C++ projects skipped by jb inspectcode",
 	"cppcheck/chunks-skipped": "C/C++ files skipped by cppcheck",
@@ -215,6 +216,8 @@ const RULE_DESCRIPTIONS: Record<string, string> = {
 	"security/shell-injection": "Shell command is built from unsanitized input.",
 	"security/unsafe-deserialization": "Legacy .NET formatter can deserialize arbitrary types (RCE).",
 	"security/unsafe-c-call": "Unbounded C string/exec function with buffer-overflow or shell risk.",
+	"architecture/invalid-rules":
+		"Architecture rules file has invalid YAML syntax, an unknown rule type or key, or missing required fields.",
 	"dotnet/projects-skipped":
 		"Build-backed C# lint only ran on restored projects; the rest were skipped.",
 	"jb/vcxproj-skipped":

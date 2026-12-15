@@ -46,5 +46,8 @@ export const toRuleEntry = (engine: string, ruleId: string): RuleEntry => {
 			fixable: AI_SLOP_FIXABLE.has(ruleId),
 		};
 	}
+	if (engine === "architecture" && ruleId === "architecture/invalid-rules") {
+		return { id: ruleId, engine, severity: "error", fixable: false };
+	}
 	return { id: ruleId, engine, severity: "warning", fixable: false };
 };

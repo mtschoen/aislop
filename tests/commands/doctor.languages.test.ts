@@ -162,4 +162,19 @@ describe("doctor language detection", () => {
 			spy.mockRestore();
 		}
 	});
+
+	it("reports invalid architecture rules as missing with remediation instead of skipped", async () => {
+		writeCsharpProject();
+		writeProjectFile(".aislop/config.yml", "engines:\n  architecture: true\n");
+		writeProjectFile(
+			".aislop/rules.yml",
+			"rules:\n  - name: broken\n    type: unknown_type\n    severity: error\n",
+		);
+
+		const out = await runDoctor();
+
+		expect(out).toContain("✗ Architecture");
+		expect(out).toContain("invalid rules (1 error)");
+		expect(out).toContain("unknown or missing rule type");
+	});
 });

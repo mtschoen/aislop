@@ -1,14 +1,17 @@
-import type { Engine, EngineContext, EngineResult } from "../types.js";
+import { relativePosix } from "../../utils/paths.js";
+import type { Diagnostic, Engine, EngineContext, EngineResult } from "../types.js";
 import { checkRules } from "./matchers.js";
 import { loadArchitectureRules } from "./rule-loader.js";
 
+const ENGINE_NAME = "architecture" as const;
+
 export const architectureEngine: Engine = {
-	name: "architecture",
+	name: ENGINE_NAME,
 
 	async run(context: EngineContext): Promise<EngineResult> {
 		if (!context.config.architectureRulesPath) {
 			return {
-				engine: "architecture",
+				engine: ENGINE_NAME,
 				diagnostics: [],
 				elapsed: 0,
 				skipped: true,
@@ -16,10 +19,10 @@ export const architectureEngine: Engine = {
 			};
 		}
 
-		const rules = loadArchitectureRules(context.config.architectureRulesPath);
-		if (rules.length === 0) {
+		const { rules, errors } = loadArchitectureRules(context.config.architectureRulesPath);
+		if (errors.length === 0 && rules.length === 0) {
 			return {
-				engine: "architecture",
+				engine: ENGINE_NAME,
 				diagnostics: [],
 				elapsed: 0,
 				skipped: true,
@@ -27,11 +30,28 @@ export const architectureEngine: Engine = {
 			};
 		}
 
-		const diagnostics = await checkRules(context, rules);
+		const rulesFilePath = relativePosix(
+			context.rootDirectory,
+			context.config.architectureRulesPath,
+		);
+		const invalidRuleDiagnostics: Diagnostic[] = errors.map((error) => ({
+			filePath: rulesFilePath,
+			engine: ENGINE_NAME,
+			rule: "architecture/invalid-rules",
+			severity: "error",
+			message: error.message,
+			help: "Fix the architecture rules file schema or YAML syntax; see docs/rules.md",
+			line: error.line ?? 0,
+			column: 0,
+			category: "Architecture",
+			fixable: false,
+		}));
+
+		const ruleDiagnostics = rules.length > 0 ? await checkRules(context, rules) : [];
 
 		return {
-			engine: "architecture",
-			diagnostics,
+			engine: ENGINE_NAME,
+			diagnostics: [...invalidRuleDiagnostics, ...ruleDiagnostics],
 			elapsed: 0,
 			skipped: false,
 		};

@@ -42,8 +42,8 @@ describe("architectureEngine", () => {
 		expect(checkRulesMock).not.toHaveBeenCalled();
 	});
 
-	it("skips when configured rule file contains no entries", async () => {
-		loadArchitectureRulesMock.mockReturnValue([]);
+	it("skips when configured rule file contains no entries and no errors", async () => {
+		loadArchitectureRulesMock.mockReturnValue({ rules: [], errors: [] });
 		const { architectureEngine } = await import("../../../src/engines/architecture/index.js");
 
 		const result = await architectureEngine.run({
@@ -56,6 +56,35 @@ describe("architectureEngine", () => {
 		expect(loadArchitectureRulesMock).toHaveBeenCalledWith("/repo/.aislop-architecture.yml");
 	});
 
+	it("reports architecture/invalid-rules error diagnostics when the rules file is malformed", async () => {
+		loadArchitectureRulesMock.mockReturnValue({
+			rules: [],
+			errors: [{ message: "Invalid YAML in architecture rules file: unexpected end", line: 3 }],
+		});
+		const { architectureEngine } = await import("../../../src/engines/architecture/index.js");
+
+		const result = await architectureEngine.run({
+			...context,
+			config: { ...context.config, architectureRulesPath: "/repo/.aislop/rules.yml" },
+		});
+
+		expect(result.skipped).toBe(false);
+		expect(checkRulesMock).not.toHaveBeenCalled();
+		expect(result.diagnostics).toEqual([
+			expect.objectContaining({
+				filePath: ".aislop/rules.yml",
+				engine: "architecture",
+				rule: "architecture/invalid-rules",
+				severity: "error",
+				line: 3,
+				column: 0,
+				category: "Architecture",
+				fixable: false,
+				message: "Invalid YAML in architecture rules file: unexpected end",
+			}),
+		]);
+	});
+
 	it("passes loaded rules to the matcher and returns findings", async () => {
 		const rule = {
 			name: "no-react",
@@ -63,7 +92,7 @@ describe("architectureEngine", () => {
 			match: "react",
 			severity: "warning" as const,
 		};
-		loadArchitectureRulesMock.mockReturnValue([rule]);
+		loadArchitectureRulesMock.mockReturnValue({ rules: [rule], errors: [] });
 		checkRulesMock.mockResolvedValue([
 			{ engine: "architecture", rule: "arch/no-react", filePath: "src/a.ts" },
 		]);

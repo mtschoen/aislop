@@ -160,12 +160,16 @@ const BUILTIN_RULES: { engine: string; rules: string[] }[] = [
 			"security/stale-accepted-advisory",
 		],
 	},
+	{
+		engine: "architecture",
+		rules: ["architecture/invalid-rules"],
+	},
 ];
 
 // The native rule IDs the catalog advertises (excludes lint/format wildcards).
 export const catalogRuleIds = (): string[] =>
 	BUILTIN_RULES.flatMap((b) => b.rules).filter((id) =>
-		/^(?:ai-slop|complexity|security|code-quality|knip|jb)\/[a-zA-Z0-9-]+$/.test(id),
+		/^(?:ai-slop|architecture|complexity|security|code-quality|knip|jb)\/[a-zA-Z0-9-]+$/.test(id),
 	);
 
 interface RulesOptions {
@@ -186,7 +190,7 @@ const collectRuleEntries = (directory: string): RuleEntry[] => {
 	const configDir = findConfigDir(resolvedDir);
 	if (configDir) {
 		const rulesPath = path.join(configDir, RULES_FILE);
-		const archRules = loadArchitectureRules(rulesPath);
+		const { rules: archRules } = loadArchitectureRules(rulesPath);
 		for (const rule of archRules) {
 			entries.push({
 				id: `arch/${rule.name}`,

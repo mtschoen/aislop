@@ -80,6 +80,9 @@ export const CORE_RULE_SCORE_IMPACTS: Record<string, RuleScoreImpact> = {
 	"security/stale-accepted-advisory": reportOnly(
 		"A dead acceptance entry is configuration cleanup, not evidence of a vulnerability.",
 	),
+	"architecture/invalid-rules": strict(
+		"A malformed architecture rules file silently disables configured boundary checks.",
+	),
 	"dotnet/projects-skipped": advisory(
 		"Skipping unrestored C# projects is visibility loss, not evidence of a defect.",
 	),
