@@ -281,9 +281,19 @@ describe("runDotnetLint - solution-level analyze failure (regression for #dotnet
 		);
 	});
 
+	it("gives roslynator analyze a ten minute deadline", async () => {
+		writeRestoredProject(root, "Proj");
+		runSubprocess.mockResolvedValue({ stdout: "0 diagnostics found", stderr: "", exitCode: 0 });
+
+		await runDotnetLint(csharpContext(root));
+
+		const analyzeCall = runSubprocess.mock.calls.find((call) => call[0] === "roslynator");
+		expect(analyzeCall?.[2]).toEqual(expect.objectContaining({ timeout: 600000 }));
+	});
+
 	it("skips per-project fallback when solution-level analyze times out", async () => {
 		writeRestoredProject(root, "Proj");
-		runSubprocess.mockRejectedValueOnce(new Error("Command timed out after 180000ms: roslynator"));
+		runSubprocess.mockRejectedValueOnce(new Error("Command timed out after 600000ms: roslynator"));
 		const warnSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
 		const { diagnostics, failures } = await runDotnetLint(csharpContext(root));

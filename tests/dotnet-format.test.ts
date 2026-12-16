@@ -119,6 +119,35 @@ describe("runDotnetFormat restore-evidence gating", () => {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	});
 
+	const warnedWorkspace =
+		(diagnosticOutput: string, reportContents = "[]") =>
+		async (command: string, args: string[]) => {
+			const diagnostic = args.includes("diagnostic");
+			return reportWriter(reportContents, {
+				exitCode: 0,
+				stdout: diagnostic
+					? diagnosticOutput
+					: "Warnings were encountered while loading the workspace. Set the verbosity option to the 'diagnostic' level to log warnings.",
+			})(command, args);
+		};
+
+	it("gives the check pass and its diagnostic re-run a ten minute deadline", async () => {
+		const warmDir = path.join(tmpDir, "Warm");
+		fs.mkdirSync(path.join(warmDir, "obj"), { recursive: true });
+		fs.writeFileSync(path.join(warmDir, "Warm.csproj"), "");
+		fs.writeFileSync(path.join(warmDir, "obj", "project.assets.json"), "{}");
+		runSubprocessMock.mockImplementation(
+			warnedWorkspace("Cannot open project 'Native.vcxproj'.\nFormatted 0 of 1122 files."),
+		);
+
+		await runDotnetFormat(formatContext(tmpDir));
+
+		expect(runSubprocessMock).toHaveBeenCalledTimes(2);
+		for (const call of runSubprocessMock.mock.calls) {
+			expect(call[2]).toEqual(expect.objectContaining({ timeout: 600000 }));
+		}
+	});
+
 	it("leaves a user file named like the report alone", async () => {
 		// The report used to be written into the project root and deleted on every path,
 		// so a file a user happened to own at that name was destroyed by a scan.
@@ -168,18 +197,6 @@ describe("runDotnetFormat restore-evidence gating", () => {
 			/Required references did not load/,
 		);
 	});
-
-	const warnedWorkspace =
-		(diagnosticOutput: string, reportContents = "[]") =>
-		async (command: string, args: string[]) => {
-			const diagnostic = args.includes("diagnostic");
-			return reportWriter(reportContents, {
-				exitCode: 0,
-				stdout: diagnostic
-					? diagnosticOutput
-					: "Warnings were encountered while loading the workspace. Set the verbosity option to the 'diagnostic' level to log warnings.",
-			})(command, args);
-		};
 
 	it.each([
 		["no files checked", "Formatted 0 of 0 files.", /checked no files/],
@@ -408,6 +425,16 @@ describe("dotnet format exclude scoping", () => {
 		expect(excludeArgumentsOf(0)).toEqual(["external/VendorLib", "external/VendorLib/**"]);
 		// The report option has to survive the inserted excludes.
 		expect(runSubprocessMock.mock.calls[0][1]).toContain("--verify-no-changes");
+	});
+
+	it("gives the rewrite a ten minute deadline", async () => {
+		writeWarmProject(tmpDir, "App");
+
+		await fixDotnetFormat(scopedContext(tmpDir));
+
+		expect(runSubprocessMock.mock.calls[0][2]).toEqual(
+			expect.objectContaining({ timeout: 600000 }),
+		);
 	});
 
 	it("passes no exclude option when nothing is excluded", async () => {

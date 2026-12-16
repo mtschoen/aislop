@@ -103,7 +103,9 @@ export const parseRoslynatorXml = (xml: string, rootDirectory: string): Diagnost
 		}));
 };
 
-const ANALYZE_TIMEOUT_MS = 180000;
+// Ten minutes: a solution-wide roslynator pass on a slow shared runner has taken 177 s of
+// the former 180 s limit.
+const ANALYZE_TIMEOUT_MS = 600000;
 
 // The summary roslynator prints on stdout after analysis ("{count} diagnostics found").
 const ZERO_DIAGNOSTICS_SUMMARY = /^\s*0 diagnostics found\s*$/m;

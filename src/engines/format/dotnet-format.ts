@@ -30,6 +30,10 @@ import {
 // several times what `whitespace` does. A repository whose .editorconfig is tuned
 // opts in to `style` and `analyzers` with `format.csharp.subcommands`.
 
+// Ten minutes: `dotnet format` loads a full MSBuild workspace per target, which has taken
+// 102 s on a slow shared runner and has exceeded the former 180 s limit.
+const DOTNET_FORMAT_TIMEOUT_MS = 600000;
+
 const changeSchema = z.object({
 	LineNumber: z.number().int().optional(),
 	CharNumber: z.number().int().optional(),
@@ -237,7 +241,7 @@ const assertFilesWereChecked = async (
 					"--verbosity",
 					"diagnostic",
 				],
-				{ cwd: context.rootDirectory, timeout: 180000 },
+				{ cwd: context.rootDirectory, timeout: DOTNET_FORMAT_TIMEOUT_MS },
 			),
 	);
 	const rerunOutput = [rerun.stdout, rerun.stderr].join("\n");
@@ -275,7 +279,7 @@ const checkTarget = async (
 		const result = await runEngineMsbuildPass(context, `dotnet format ${pass}`, target, () =>
 			runSubprocess("dotnet", buildDotnetFormatArguments(pass, target, scope, reportPath), {
 				cwd: context.rootDirectory,
-				timeout: 180000,
+				timeout: DOTNET_FORMAT_TIMEOUT_MS,
 			}),
 		);
 		const output = `${result.stdout}
@@ -379,7 +383,7 @@ export const fixDotnetFormat = async (
 			const result = await runEngineMsbuildPass(context, `dotnet format ${pass} fix`, target, () =>
 				runSubprocess("dotnet", buildDotnetFormatArguments(pass, target, scope), {
 					cwd: rootDirectory,
-					timeout: 180000,
+					timeout: DOTNET_FORMAT_TIMEOUT_MS,
 				}),
 			);
 			if (result.exitCode !== 0) {
