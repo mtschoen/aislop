@@ -16,6 +16,27 @@ process.on = (event, listener) => {
 };
 `;
 
+// Stands a never-finishing process in for the first scanner the CLI starts,
+// fails the CLI while it runs, and reports at exit whether it had exited.
+const failWhileScannerRunsSource = `
+import childProcess from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
+
+const originalSpawn = childProcess.spawn;
+let scanner;
+childProcess.spawn = (command, args, options) => {
+	if (scanner) return originalSpawn(command, args, options);
+	scanner = originalSpawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], options);
+	process.nextTick(() => { throw new Error("fatal-during-scan-marker"); });
+	return scanner;
+};
+syncBuiltinESMExports();
+process.on("exit", () => {
+	const exited = scanner && (scanner.exitCode !== null || scanner.signalCode !== null);
+	process.stderr.write("scanner-exited=" + Boolean(exited) + "\\n");
+});
+`;
+
 describe("CLI fatal error output", () => {
 	let dir: string;
 
@@ -29,6 +50,7 @@ describe("CLI fatal error output", () => {
 			path.join(dir, "reject.mjs"),
 			preloadSource('Promise.reject(new Error("fatal-rejection-marker"));'),
 		);
+		writeFileSync(path.join(dir, "during-scan.mjs"), failWhileScannerRunsSource);
 	});
 
 	afterAll(() => {
@@ -59,5 +81,14 @@ describe("CLI fatal error output", () => {
 		const result = runWithPreload(preload);
 		expect(result.status).toBe(1);
 		expect(result.stderr).toContain(marker);
+	});
+
+	// A scanner left running keeps its working directory (the scan target) busy
+	// after the CLI has exited, which Windows reports as EBUSY on removal.
+	it("waits for running scanners to exit before exiting on a fatal error", () => {
+		const result = runWithPreload("during-scan.mjs");
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain("fatal-during-scan-marker");
+		expect(result.stderr).toContain("scanner-exited=true");
 	});
 });

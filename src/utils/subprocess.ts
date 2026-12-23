@@ -1,9 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import childProcess, { type ChildProcess } from "node:child_process";
-import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { closeSync, readFileSync, rmSync } from "node:fs";
 import { findExecutableOnPath } from "./executable-on-path.js";
+import { createOutputCapture, type OutputCapture } from "./output-capture.js";
 import { hasChildExited } from "./process-state.js";
 
 export { hasChildExited, hasProcessExited } from "./process-state.js";
@@ -203,44 +202,19 @@ export const killActiveChildren = (): void => {
 	activeChildren.clear();
 };
 
-interface OutputCapture {
-	tempDir: string;
-	stdoutPath: string;
-	stderrPath: string;
-	outFd: number;
-	errFd: number;
-}
+let exiting = false;
 
-// Output goes through temp files instead of pipes: the OS pipe buffer is
-// 64KB, and on Windows a child-side pipe write() is synchronous, blocking
-// once that buffer fills until the parent drains it. A parent stuck in a
-// long synchronous pass (e.g. aislop's per-file engine work) never drains,
-// so the child would stall at zero CPU; a file write needs no parent at all.
-const createOutputCapture = (): OutputCapture => {
-	const tempDir = mkdtempSync(path.join(tmpdir(), "aislop-"));
-	const stdoutPath = path.join(tempDir, "stdout.log");
-	const stderrPath = path.join(tempDir, "stderr.log");
-	let outFd: number | undefined;
-	try {
-		outFd = openSync(stdoutPath, "w");
-		const errFd = openSync(stderrPath, "w");
-		return { tempDir, stdoutPath, stderrPath, outFd, errFd };
-	} catch (error) {
-		if (outFd !== undefined) {
-			try {
-				closeSync(outFd);
-			} catch {
-				// stdout fd may already be unusable if the failure came from
-				// opening stderr; nothing more to release for it either way.
-			}
-		}
-		try {
-			rmSync(tempDir, { recursive: true, force: true });
-		} catch {
-			// Best-effort: leaking an occasional temp dir is acceptable.
-		}
-		throw error;
+// For a fatal exit: kill the in-flight children and resolve once they have
+// exited. Exiting first leaves Windows ending them after the CLI is gone, so
+// their working directory stays busy. From here on no run settles or spawns, so
+// the failing command cannot go on to print results or start another tool.
+export const terminateActiveChildren = async (): Promise<void> => {
+	exiting = true;
+	const terminations: Promise<void>[] = [];
+	for (const child of activeChildren) {
+		killProcessTree(child, terminations);
 	}
+	await Promise.all(terminations);
 };
 
 // True when a runSubprocess rejection means the tool binary itself could not be
@@ -314,6 +288,7 @@ export const runSubprocess = (
 	} = {},
 ): Promise<SubprocessResult> => {
 	return new Promise((resolve, reject) => {
+		if (exiting) return;
 		let capture: OutputCapture;
 		try {
 			capture = createOutputCapture();
@@ -366,7 +341,7 @@ export const runSubprocess = (
 		let timer: NodeJS.Timeout | undefined;
 
 		const finalize = (callback: () => void) => {
-			if (settled) return;
+			if (settled || exiting) return;
 			settled = true;
 			if (timer) clearTimeout(timer);
 			callback();

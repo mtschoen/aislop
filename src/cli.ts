@@ -35,7 +35,7 @@ import { renderRootHelp } from "./ui/home.js";
 import { log } from "./ui/logger.js";
 import { suggestClosest } from "./ui/suggest.js";
 import { maybeNotifyUpdate } from "./update-notifier.js";
-import { killActiveChildren } from "./utils/subprocess.js";
+import { killActiveChildren, terminateActiveChildren } from "./utils/subprocess.js";
 import { APP_VERSION } from "./version.js";
 
 const DEFAULT_DIRECTORY = ".";
@@ -60,7 +60,10 @@ const safeTelemetryConfig = () => {
 
 const exitOnFatal = (error: unknown, stage: FailedStage): void => {
 	console.error(error);
-	void reportFatalError(error, stage, safeTelemetryConfig()).finally(() => process.exit(1));
+	void Promise.allSettled([
+		terminateActiveChildren(),
+		reportFatalError(error, stage, safeTelemetryConfig()),
+	]).then(() => process.exit(1));
 };
 
 process.on("uncaughtException", (error) => exitOnFatal(error, "uncaught_exception"));

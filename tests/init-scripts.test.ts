@@ -303,7 +303,9 @@ echo %*>>"%FAKE_LOG%"
 exit /b 23`,
 		);
 
-		const result = spawnSync("cmd.exe", ["/d", "/c", "init.bat", "-Build"], {
+		// Name the current directory explicitly: cmd does not search it for a bare
+		// name when the inherited environment sets NoDefaultCurrentDirectoryInExePath.
+		const result = spawnSync("cmd.exe", ["/d", "/c", ".\\init.bat", "-Build"], {
 			cwd: temporaryRoot,
 			encoding: "utf8",
 			env: {
