@@ -1,6 +1,7 @@
 import type { AislopConfig } from "../config/index.js";
 import { renderError } from "../ui/error.js";
 import { scanCommand } from "./scan.js";
+import type { ScanCommandResult } from "./scan-result.js";
 
 interface CiOptions {
 	human?: boolean;
@@ -15,7 +16,7 @@ export const ciCommand = async (
 	directory: string,
 	config: AislopConfig,
 	options: CiOptions = {},
-): Promise<{ exitCode: number }> => {
+): Promise<ScanCommandResult> => {
 	try {
 		return await scanCommand(directory, config, {
 			changes: Boolean(options.changes),

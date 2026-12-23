@@ -28,6 +28,7 @@ import { deriveScanCoverage } from "./scan-file-scope.js";
 import { isMachineOutput, resolveScanScopeMode, type ScanOptions } from "./scan-options.js";
 import { writeHumanOutput, writeMachineOutput } from "./scan-output.js";
 import { type PreparedScan, prepareScan, runScanEngines } from "./scan-pipeline.js";
+import type { ScanCommandResult } from "./scan-result.js";
 import { scanTargetError } from "./scan-validation.js";
 
 export { buildScanRender } from "./scan-render.js";
@@ -39,7 +40,7 @@ export const scanCommand = async (
 	directory: string,
 	requestedConfig: AislopConfig,
 	options: ScanOptions,
-): Promise<{ exitCode: number }> => {
+): Promise<ScanCommandResult> => {
 	// Per-run only: the switches live on an in-memory copy, never in .aislop/config.yml.
 	const skippedEngines = normalizeSkippedEngines(options.skipEngines);
 	const config = applySkippedEngines(requestedConfig, skippedEngines);
@@ -88,7 +89,7 @@ const buildCompletion = (results: EngineResult[], exitCode: number, score: numbe
 		engineIssues,
 		engineTimings,
 		...(enginesFailed.length > 0 ? { properties: { engines_failed: enginesFailed } } : {}),
-	};
+	} satisfies ScanCommandResult;
 };
 
 const annotateResults = (
