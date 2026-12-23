@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 
@@ -57,8 +58,8 @@ fs.writeFileSync(
 	].join("\n"),
 );
 
-afterAll(() => {
-	fs.rmSync(rootDirectory, { recursive: true, force: true });
+afterAll(async () => {
+	await removeFixtureDirectory(rootDirectory);
 });
 
 const contextFor = (files: string[]): EngineContext => ({
@@ -473,7 +474,7 @@ describe("NuGet audit scheduling against the other MSBuild-loading C# passes", (
 		} finally {
 			gate.resolve();
 			await holding;
-			fs.rmSync(otherRoot, { recursive: true, force: true });
+			await removeFixtureDirectory(otherRoot);
 		}
 	});
 

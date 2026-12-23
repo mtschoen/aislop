@@ -20,6 +20,7 @@ import {
 	resolveManagedInstalledScope,
 } from "../../src/hooks/install/registry.js";
 import { sentinelHash } from "../../src/hooks/io/sentinel.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let home: string;
 let cwd: string;
@@ -31,10 +32,10 @@ beforeEach(() => {
 	vi.stubEnv("KIMI_CODE_HOME", "");
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.unstubAllEnvs();
-	fs.rmSync(home, { recursive: true, force: true });
-	fs.rmSync(cwd, { recursive: true, force: true });
+	await removeFixtureDirectory(home);
+	await removeFixtureDirectory(cwd);
 });
 
 describe("agent registry", () => {

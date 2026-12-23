@@ -8,6 +8,7 @@ import type { AislopConfig } from "../src/config/index.js";
 import { runEngines } from "../src/engines/orchestrator.js";
 import type { Diagnostic, EngineContext } from "../src/engines/types.js";
 import { runScopedScan } from "../src/hooks/io/scoped-scan.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const NARRATIVE = "ai-slop/narrative-comment";
 const META = "ai-slop/meta-comment";
@@ -73,9 +74,9 @@ const configFor = (withOverrides: boolean): AislopConfig => ({
 const rulesOf = (diagnostics: Diagnostic[]): string[] =>
 	diagnostics.map((diagnostic) => diagnostic.rule);
 
-afterEach(() => {
+afterEach(async () => {
 	fakeDiagnostics.length = 0;
-	for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+	for (const dir of tempDirs.splice(0)) await removeFixtureDirectory(dir);
 });
 
 describe("rule severities apply before the comment dedupe", () => {

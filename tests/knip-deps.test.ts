@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 // We test the fix logic directly since runKnip requires the full knip binary.
 // The detection integration is covered by the self-scan (aislop scans itself).
@@ -12,8 +13,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-knip-deps-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("fixUnusedDependencies", () => {

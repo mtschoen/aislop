@@ -6,6 +6,7 @@ import { detectDeadPatterns } from "../src/engines/ai-slop/dead-patterns.js";
 import { detectHardcodedConfigLiterals } from "../src/engines/ai-slop/hardcoded-config.js";
 import { detectUnusedImports } from "../src/engines/ai-slop/unused-imports.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -39,8 +40,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-dead-patterns-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 // ─── Unused Imports ──────────────────────────────────────────────────────────

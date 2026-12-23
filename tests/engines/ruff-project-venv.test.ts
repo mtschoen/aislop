@@ -8,6 +8,7 @@ import { fixRuffFormat, runRuffFormat } from "../../src/engines/format/ruff-form
 import { fixRuffLint, fixRuffLintForce, runRuffLint } from "../../src/engines/lint/ruff.js";
 import type { EngineContext } from "../../src/engines/types.js";
 import { isToolAvailable, resolveToolBinary } from "../../src/utils/tooling.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const isWindows = process.platform === "win32";
 
@@ -44,9 +45,9 @@ describe("resolveToolBinary with a project root", () => {
 		originalPath = process.env.PATH;
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		process.env.PATH = originalPath;
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("prefers the project's .venv ruff over one on PATH", () => {
@@ -114,9 +115,9 @@ describe.skipIf(isWindows)("ruff engines use the project's venv ruff", () => {
 		process.env.PATH = `${pathDir}${path.delimiter}${originalPath ?? ""}`;
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		process.env.PATH = originalPath;
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("runs the venv ruff for format and lint, in scan and fix", async () => {
@@ -151,8 +152,8 @@ describe("project venv lookup is limited to ruff", () => {
 		initGitRepo(tmpDir);
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("does not resolve or detect golangci-lint from the project venv", async () => {
@@ -179,8 +180,8 @@ describe.skipIf(isWindows)("untrusted project venv ruff", () => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-venv-untrusted-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("does not run a venv ruff outside a git work tree", () => {

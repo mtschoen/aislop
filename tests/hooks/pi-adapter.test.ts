@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatPiMessage, parsePiStdin, runPiHook } from "../../src/hooks/adapters/pi.js";
 import type { AislopFeedback } from "../../src/hooks/feedback.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { spawnSync } = vi.hoisted(() => ({ spawnSync: vi.fn() }));
 
@@ -95,9 +96,9 @@ describe("runPiHook (integration)", () => {
 		fs.mkdirSync(path.join(cwd, ".git"));
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		spawnSync.mockClear();
-		fs.rmSync(cwd, { recursive: true, force: true });
+		await removeFixtureDirectory(cwd);
 	});
 
 	it("emits a v2 envelope and does not block on a clean file", async () => {

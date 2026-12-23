@@ -7,6 +7,7 @@ import {
 	prefixUnusedVars,
 	type UnusedVarTarget,
 } from "../../src/engines/code-quality/unused-var-rename.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -16,8 +17,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-unused-rename-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 const writeFixture = (relativePath: string, content: string): string => {

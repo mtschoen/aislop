@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfigChain } from "../src/config/extends.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmp: string;
 
@@ -10,8 +11,8 @@ beforeEach(() => {
 	tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-extends-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmp, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmp);
 });
 
 const write = (rel: string, body: string): string => {

@@ -12,6 +12,7 @@ import {
 } from "../src/engines/ai-slop/committed-artifacts.js";
 import { aiSlopEngine } from "../src/engines/ai-slop/index.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const isGitAvailable = (): boolean => {
@@ -30,8 +31,8 @@ const KIBIBYTE = 1024;
 
 const tempDirs: string[] = [];
 
-afterEach(() => {
-	for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+afterEach(async () => {
+	for (const dir of tempDirs.splice(0)) await removeFixtureDirectory(dir);
 });
 
 const makeDirectory = (): string => {

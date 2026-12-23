@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 
@@ -262,7 +263,7 @@ describe("govulncheck output that cannot be fully parsed fails closed", () => {
 			});
 			expect(rulesOf(diagnostics)).not.toContain("security/stale-accepted-advisory");
 		} finally {
-			fs.rmSync(directory, { recursive: true, force: true });
+			await removeFixtureDirectory(directory);
 		}
 	});
 
@@ -498,7 +499,7 @@ describe("one advisory in several modules", () => {
 					["security/vulnerable-dependency", "github.com/golang-jwt/jwt/v5"],
 				]);
 			} finally {
-				fs.rmSync(directory, { recursive: true, force: true });
+				await removeFixtureDirectory(directory);
 			}
 		},
 	);
@@ -512,8 +513,8 @@ describe("accepted advisories on a Go finding", () => {
 		directory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-govulncheck-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(directory, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(directory);
 	});
 
 	const contextAccepting = (id: string, packageName?: string): EngineContext => ({

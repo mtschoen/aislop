@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const SCRIPT_PATH = path.join(PROJECT_ROOT, "scripts", "gen-config-schema.mjs");
@@ -14,8 +15,8 @@ beforeEach(() => {
 	outputDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-gen-schema-"));
 });
 
-afterEach(() => {
-	fs.rmSync(outputDirectory, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(outputDirectory);
 });
 
 describe("gen:schema script", () => {

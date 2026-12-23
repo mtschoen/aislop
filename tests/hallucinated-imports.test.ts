@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { detectHallucinatedImports } from "../src/engines/ai-slop/hallucinated-imports.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -44,8 +45,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-hallucinated-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("detectHallucinatedImports — JS/TS", () => {
@@ -1424,7 +1425,7 @@ dependencies = ["boto3>=1.0"]
 			expect(diagnostics).toHaveLength(1);
 			expect(diagnostics[0].message).toContain("outside_only");
 		} finally {
-			fs.rmSync(externalDir, { recursive: true, force: true });
+			await removeFixtureDirectory(externalDir);
 		}
 	});
 
@@ -1454,7 +1455,7 @@ dependencies = ["boto3>=1.0"]
 				true,
 			);
 		} finally {
-			fs.rmSync(externalDir, { recursive: true, force: true });
+			await removeFixtureDirectory(externalDir);
 		}
 	});
 
@@ -1797,8 +1798,8 @@ describe("ai-slop/unused-import — Python re-export convention", () => {
 		};
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("does not flag PEP 484 `from X import Y as Y` re-export pattern in __init__.py", async () => {

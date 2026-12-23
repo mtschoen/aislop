@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../../src/config/defaults.js";
 import type { EngineContext } from "../../src/engines/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 
@@ -25,8 +26,8 @@ describe("runDotnetLint report cleanup", () => {
 		fs.writeFileSync(path.join(rootDirectory, "obj", "project.assets.json"), "{}");
 	});
 
-	afterEach(() => {
-		fs.rmSync(rootDirectory, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(rootDirectory);
 	});
 
 	it.each(["clean", "cleanup-error"])(

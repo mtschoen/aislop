@@ -7,6 +7,7 @@ import { collectScanFileScope } from "../src/commands/scan-file-scope.js";
 import { resolveScanScopeMode } from "../src/commands/scan-options.js";
 import { shouldRunDependencyAudit } from "../src/engines/security/audit.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const context = (
 	files?: string[],
@@ -54,7 +55,7 @@ describe("dependency audit scope", () => {
 		expect(shouldRunDependencyAudit(context(["src/index.ts"], "full"))).toBe(true);
 	});
 
-	it("marks unscoped CI as a full-project dependency audit", () => {
+	it("marks unscoped CI as a full-project dependency audit", async () => {
 		const rootDirectory = createGitFixture();
 		try {
 			const scanScope = collectScanFileScope({
@@ -71,14 +72,14 @@ describe("dependency audit scope", () => {
 			});
 			expect(scanScope.dependencyAuditScope).toBe("full");
 		} finally {
-			fs.rmSync(rootDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(rootDirectory);
 		}
 	});
 
 	it.each([
 		{ changes: true, label: "--changes", staged: false },
 		{ changes: false, label: "--staged", staged: true },
-	])("runs a scoped audit when a manifest is changed with $label", ({ changes, staged }) => {
+	])("runs a scoped audit when a manifest is changed with $label", async ({ changes, staged }) => {
 		const rootDirectory = createGitFixture();
 		try {
 			fs.writeFileSync(path.join(rootDirectory, "package.json"), '{"name":"changed"}\n');
@@ -101,7 +102,7 @@ describe("dependency audit scope", () => {
 				),
 			).toBe(true);
 		} finally {
-			fs.rmSync(rootDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(rootDirectory);
 		}
 	});
 

@@ -12,6 +12,7 @@ import {
 } from "../../src/hooks/install/copilot.js";
 import { installKilocode, uninstallKilocode } from "../../src/hooks/install/kilocode.js";
 import { installWindsurf, uninstallWindsurf } from "../../src/hooks/install/windsurf.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let home: string;
 let cwd: string;
@@ -22,10 +23,10 @@ beforeEach(() => {
 	vi.stubEnv("CODEX_HOME", "");
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.unstubAllEnvs();
-	fs.rmSync(home, { recursive: true, force: true });
-	fs.rmSync(cwd, { recursive: true, force: true });
+	await removeFixtureDirectory(home);
+	await removeFixtureDirectory(cwd);
 });
 
 describe("installCodex", () => {

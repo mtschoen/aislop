@@ -13,6 +13,7 @@ import {
 } from "../src/engines/format/dotnet-format.js";
 import { orderedDotnetFormatSubcommands } from "../src/engines/format/dotnet-format-subcommands.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runSubprocessMock } = vi.hoisted(() => ({ runSubprocessMock: vi.fn() }));
 vi.mock("../src/utils/subprocess.js", async (importOriginal) => {
@@ -234,8 +235,8 @@ describe("dotnet format subcommand selection", () => {
 		fs.writeFileSync(path.join(tmpDir, "obj", "project.assets.json"), "{}");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("runs only whitespace when the option is absent", async () => {

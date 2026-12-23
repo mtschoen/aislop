@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { collectBlocks, getCommentSyntax } from "../src/engines/ai-slop/comment-blocks.js";
 import type { Diagnostic, EngineResult } from "../src/engines/types.js";
 import { applySuppressions, isAislopDirectiveLine } from "../src/utils/suppress.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -12,8 +13,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-suppress-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 const write = (relativePath: string, content: string) => {

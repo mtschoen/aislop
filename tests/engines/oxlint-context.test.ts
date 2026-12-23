@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runOxlint } from "../../src/engines/lint/oxlint.js";
 import type { EngineContext } from "../../src/engines/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -45,8 +46,8 @@ describe("runOxlint project context", () => {
 		);
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("uses filtered source files and generated ambient globals", async () => {

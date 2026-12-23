@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 
@@ -24,8 +25,8 @@ const inspectDotnetAudit = (rootDirectory: string, timeout: number) =>
 
 const projectDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-other-auditors-"));
 fs.writeFileSync(path.join(projectDirectory, "requirements.txt"), "requests==2.0.0\n");
-afterAll(() => {
-	fs.rmSync(projectDirectory, { recursive: true, force: true });
+afterAll(async () => {
+	await removeFixtureDirectory(projectDirectory);
 });
 
 const SKIPPED_RULE = "security/dependency-audit-skipped";
@@ -410,8 +411,8 @@ describe("runDependencyAudit: an audit tool that does not apply is not a failed 
 		dir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-other-auditors-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(dir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(dir);
 	});
 
 	const contextFor = (

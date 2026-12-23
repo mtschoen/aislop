@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import {
 	runSubprocess,
 	SubprocessTimeoutError,
 } from "../src/utils/subprocess.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const runTimeoutOutputCase = async (
 	expectedReadyFileName = "ready",
@@ -55,7 +56,7 @@ const runTimeoutOutputCase = async (
 		killActiveChildren();
 		await promise?.catch(() => {});
 		vi.useRealTimers();
-		rmSync(directory, { recursive: true, force: true });
+		await removeFixtureDirectory(directory);
 	}
 };
 

@@ -9,6 +9,7 @@ import type { EngineContext } from "../src/engines/types.js";
 import { descriptionForRule, labelForRule } from "../src/output/rule-labels.js";
 import { RULE_SCORE_IMPACTS } from "../src/scoring/rule-impact.js";
 import { applySuppressions } from "../src/utils/suppress.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const RULE_ID = "ai-slop/systemd-timeout";
 
@@ -74,8 +75,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-systemd-test-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("systemd timeout rule metadata", () => {

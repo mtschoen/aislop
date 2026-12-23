@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appendHistory, readHistory } from "../../src/utils/history.js";
 import { APP_VERSION } from "../../src/version.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 let historyPath: string;
@@ -15,9 +16,9 @@ beforeEach(() => {
 	vi.setSystemTime(new Date("2026-06-07T10:00:00.000Z"));
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.useRealTimers();
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("appendHistory", () => {

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { doctorCommand } from "../../src/commands/doctor.js";
 import * as tooling from "../../src/utils/tooling.js";
 import { stripAnsi } from "../helpers/ansi.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let projectDir: string;
 
@@ -47,9 +48,9 @@ beforeEach(() => {
 	vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
-	fs.rmSync(projectDir, { recursive: true, force: true });
+	await removeFixtureDirectory(projectDir);
 });
 
 describe("doctor language detection", () => {

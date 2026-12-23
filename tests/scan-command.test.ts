@@ -7,6 +7,7 @@ import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/schema.js";
 import type { Diagnostic, EngineResult } from "../src/engines/types.js";
 import type { Coverage, ProjectInfo } from "../src/utils/discover.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const {
 	appendHistoryMock,
@@ -280,8 +281,8 @@ describe("scanCommand", () => {
 		renderHeaderMock.mockReturnValue("scan header\n");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 		vi.restoreAllMocks();
 	});
 

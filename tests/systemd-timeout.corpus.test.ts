@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { detectSystemdTimeouts } from "../src/engines/ai-slop/systemd-timeout.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 // Adversarial corpus for `ai-slop/systemd-timeout`.
 //
@@ -873,8 +874,8 @@ describe("systemd-timeout adversarial corpus", () => {
 		}
 	});
 
-	afterAll(() => {
-		fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+	afterAll(async () => {
+		await removeFixtureDirectory(temporaryDirectory);
 	});
 
 	it.each(CORPUS.map((testCase) => [testCase.name, testCase.expectedLines] as const))(

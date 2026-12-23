@@ -9,6 +9,7 @@ import {
 	withSharedProjectFileListing,
 } from "../src/utils/project-file-list.js";
 import { WALK_PRUNE_DIRECTORIES } from "../src/utils/source-file-policy.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { spawnSyncCalls } = vi.hoisted(() => ({ spawnSyncCalls: [] as string[][] }));
 
@@ -39,8 +40,8 @@ beforeEach(() => {
 	spawnSyncCalls.length = 0;
 });
 
-afterEach(() => {
-	fs.rmSync(rootDirectory, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(rootDirectory);
 });
 
 describe("shared project listing", () => {

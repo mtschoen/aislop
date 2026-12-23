@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,6 +15,7 @@ import {
 	renderAgentSessionShow,
 } from "../../src/commands/agent-sessions.js";
 import { stripAnsi as strip } from "../helpers/ansi.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let tempDirs: string[] = [];
 
@@ -45,8 +46,8 @@ const writeSession = (
 };
 
 describe("agent session store", () => {
-	afterEach(() => {
-		for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+	afterEach(async () => {
+		for (const dir of tempDirs) await removeFixtureDirectory(dir);
 		tempDirs = [];
 	});
 

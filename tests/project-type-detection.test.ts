@@ -7,6 +7,7 @@ import { planFormatForTest, planLintForTest, planSecurityForTest } from "../src/
 import { languageLabelFor } from "../src/commands/doctor-plan.js";
 import { detectLanguages, detectSourceLanguages, discoverProject } from "../src/utils/discover.js";
 import { stripAnsi } from "./helpers/ansi.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runEnginesWithProgress } = vi.hoisted(() => ({
 	runEnginesWithProgress: vi.fn(),
@@ -48,9 +49,9 @@ beforeEach(() => {
 	runEnginesWithProgress.mockResolvedValue([]);
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
-	fs.rmSync(projectDir, { recursive: true, force: true });
+	await removeFixtureDirectory(projectDir);
 });
 
 describe("detectSourceLanguages frequency ordering", () => {

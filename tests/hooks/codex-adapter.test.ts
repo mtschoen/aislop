@@ -9,6 +9,7 @@ import {
 	runCodexStopHook,
 } from "../../src/hooks/adapters/codex.js";
 import { hasAislopConfig } from "../../src/hooks/adapters/runtime.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "../helpers/standalone-temp.js";
 
 describe("Codex adapter", () => {
@@ -88,8 +89,8 @@ describe("Codex project opt-in guard", () => {
 		fs.writeFileSync(path.join(project, "src", "a.ts"), "export const value = 1;\n");
 	});
 
-	afterEach(() => {
-		fs.rmSync(project, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(project);
 	});
 
 	const patchStdin = (cwd: string) =>

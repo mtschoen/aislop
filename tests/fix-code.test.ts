@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { launchAgent, printPrompt } from "../src/commands/fix-code.js";
 import type { Diagnostic } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -13,8 +14,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-fix-code-test-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 const makeDiagnostic = (overrides: Partial<Diagnostic> = {}): Diagnostic => ({

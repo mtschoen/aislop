@@ -11,6 +11,7 @@ import {
 	getChangedLineMap,
 	getStagedFiles,
 } from "../src/utils/git.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const git = (cwd: string, args: string[]) => {
 	execFileSync("git", args, { cwd, stdio: "ignore" });
@@ -36,8 +37,8 @@ describe("getChangedFiles", () => {
 		git(tmpDir, ["commit", "-m", "init", "--no-verify"]);
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("includes staged new files", () => {
@@ -83,12 +84,12 @@ describe("getChangedFiles", () => {
 		expect(matches).toHaveLength(1);
 	});
 
-	it("returns [] outside a git repository", () => {
+	it("returns [] outside a git repository", async () => {
 		const nonRepo = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-git-nonrepo-"));
 		try {
 			expect(getChangedFiles(nonRepo)).toEqual([]);
 		} finally {
-			fs.rmSync(nonRepo, { recursive: true, force: true });
+			await removeFixtureDirectory(nonRepo);
 		}
 	});
 });
@@ -107,8 +108,8 @@ describe("baseRefExists", () => {
 		git(tmpDir, ["commit", "-m", "init", "--no-verify"]);
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("returns true for an existing git reference", () => {
@@ -134,8 +135,8 @@ describe("getStagedFiles", () => {
 		git(tmpDir, ["commit", "-m", "init", "--no-verify"]);
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("returns only staged files (not unstaged mods or untracked)", () => {
@@ -221,7 +222,7 @@ describe("changed-line hunk classification", () => {
 		expect(map.get("src/real.ts")?.kind).toBe("hunks");
 	});
 
-	it("parses hunks when the user has git colour forced on", () => {
+	it("parses hunks when the user has git colour forced on", async () => {
 		// color.ui=always puts ANSI escapes ahead of the +++ and @@ markers, which hides
 		// every file and range from the hunk parser.
 		const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-git-color-"));
@@ -241,11 +242,11 @@ describe("changed-line hunk classification", () => {
 
 			expect(map.get("app.ts")?.kind).toBe("hunks");
 		} finally {
-			fs.rmSync(tmpDir, { recursive: true, force: true });
+			await removeFixtureDirectory(tmpDir);
 		}
 	});
 
-	it("maps renamed files to the new path and treats untracked files as whole-file changes", () => {
+	it("maps renamed files to the new path and treats untracked files as whole-file changes", async () => {
 		const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-git-hunks-"));
 		try {
 			git(tmpDir, ["init"]);
@@ -267,7 +268,7 @@ describe("changed-line hunk classification", () => {
 				classifyChangeContext(sampleDiagnostic({ filePath: "fresh.ts", line: 1 }), map, tmpDir),
 			).toBe("changed-line");
 		} finally {
-			fs.rmSync(tmpDir, { recursive: true, force: true });
+			await removeFixtureDirectory(tmpDir);
 		}
 	});
 });

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prepareScan } from "../src/commands/scan-pipeline.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { isToolAvailable, runSubprocess, getChangedFiles } = vi.hoisted(() => ({
 	isToolAvailable: vi.fn(),
@@ -16,7 +17,10 @@ vi.mock("../src/utils/git.js", async (importOriginal) => ({
 	getChangedFiles,
 }));
 vi.mock("../src/utils/tooling.js", () => ({ isToolAvailable }));
-vi.mock("../src/utils/subprocess.js", () => ({ runSubprocess }));
+vi.mock("../src/utils/subprocess.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../src/utils/subprocess.js")>()),
+	runSubprocess,
+}));
 const { checkInstalledTools } = await import("../src/utils/discovery-tools.js");
 const { runDependencyAudit } = await import("../src/engines/security/audit.js");
 
@@ -38,9 +42,9 @@ describe("Cargo audit subcommand discovery", () => {
 		runSubprocess.mockReset();
 		isToolAvailable.mockImplementation(async (tool: string) => tool === "cargo");
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		vi.unstubAllEnvs();
-		fs.rmSync(directory, { recursive: true, force: true });
+		await removeFixtureDirectory(directory);
 	});
 	it.each([
 		{

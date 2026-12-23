@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { detectHallucinatedImports } from "../src/engines/ai-slop/hallucinated-imports.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -29,8 +30,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-uv-workspace-symlink-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 const writeWorkspace = (): void => {
@@ -59,7 +60,7 @@ describe("detectHallucinatedImports: uv workspace symlinks", () => {
 			expect(diagnostics).toHaveLength(1);
 			expect(diagnostics[0].message).toContain("fastapi");
 		} finally {
-			fs.rmSync(externalDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(externalDirectory);
 		}
 	});
 
@@ -77,7 +78,7 @@ describe("detectHallucinatedImports: uv workspace symlinks", () => {
 
 			expect(diagnostics).toEqual([]);
 		} finally {
-			fs.rmSync(externalDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(externalDirectory);
 		}
 	});
 
@@ -100,7 +101,7 @@ describe("detectHallucinatedImports: uv workspace symlinks", () => {
 
 			expect(diagnostics).toEqual([]);
 		} finally {
-			fs.rmSync(externalDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(externalDirectory);
 		}
 	});
 
@@ -122,7 +123,7 @@ describe("detectHallucinatedImports: uv workspace symlinks", () => {
 
 			expect(diagnostics).toEqual([]);
 		} finally {
-			fs.rmSync(externalDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(externalDirectory);
 		}
 	});
 

@@ -10,6 +10,7 @@ import {
 	readSessionFiles,
 	writeBaseline,
 } from "../../src/hooks/quality-gate/baseline.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let cwd: string;
 let stateRoot: string;
@@ -20,11 +21,11 @@ beforeEach(() => {
 	process.env.AISLOP_HOOK_STATE_DIR = stateRoot;
 });
 
-afterEach(() => {
+afterEach(async () => {
 	delete process.env.AISLOP_HOOK_STATE_DIR;
 	vi.restoreAllMocks();
-	fs.rmSync(cwd, { recursive: true, force: true });
-	fs.rmSync(stateRoot, { recursive: true, force: true });
+	await removeFixtureDirectory(cwd);
+	await removeFixtureDirectory(stateRoot);
 });
 
 describe("baseline read/write", () => {

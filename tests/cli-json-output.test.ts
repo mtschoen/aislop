@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 describe("cli json output", () => {
 	let tmpDir: string;
@@ -11,8 +12,8 @@ describe("cli json output", () => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-cli-json-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it(

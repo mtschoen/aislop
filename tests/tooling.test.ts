@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveToolBinary } from "../src/utils/tooling.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const exeName = (tool: string): string => (process.platform === "win32" ? `${tool}.exe` : tool);
 
@@ -14,9 +15,9 @@ describe("resolveToolBinary", () => {
 		tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-tooling-"));
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		process.env.PATH = originalPath;
-		fs.rmSync(tempDir, { recursive: true, force: true });
+		await removeFixtureDirectory(tempDir);
 	});
 
 	it("prefers a system-installed bundled tool (ruff) on PATH over the vendored copy", () => {

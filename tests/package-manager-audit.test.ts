@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import { runDependencyAudit } from "../src/engines/security/audit.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const AUDIT_OUTPUT = JSON.stringify({
 	vulnerabilities: {
@@ -51,11 +52,11 @@ describe("package-manager dependency audit integration", () => {
 		fs.writeFileSync(path.join(rootDirectory, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		process.env.PATH = originalPath;
 		process.env.PATHEXT = originalPathExtensions;
-		fs.rmSync(rootDirectory, { recursive: true, force: true });
-		fs.rmSync(binaryBaseDirectory, { recursive: true, force: true });
+		await removeFixtureDirectory(rootDirectory);
+		await removeFixtureDirectory(binaryBaseDirectory);
 	});
 
 	it("executes the platform pnpm shim and parses its vulnerability result", async () => {

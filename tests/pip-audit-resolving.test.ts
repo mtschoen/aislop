@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { EngineContext } from "../src/engines/types.js";
 import { SubprocessTimeoutError } from "../src/utils/subprocess.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 vi.mock("../src/utils/subprocess.js", async (importOriginal) => ({
@@ -35,7 +36,7 @@ describe("issue 127: opt-in resolving Python audit", () => {
 		runSubprocess.mockReset();
 		runSubprocess.mockResolvedValue({ stdout: report, stderr: "", exitCode: 1 });
 	});
-	afterEach(() => fs.rmSync(directory, { recursive: true, force: true }));
+	afterEach(() => removeFixtureDirectory(directory));
 
 	it.each([
 		["flag off under ci", false, "ci", "Pin every requirement"],

@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 
@@ -32,8 +33,8 @@ beforeEach(() => {
 	outputDir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "aislop-build-")));
 });
 
-afterEach(() => {
-	fs.rmSync(outputDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(outputDir);
 });
 
 describe("build script", () => {

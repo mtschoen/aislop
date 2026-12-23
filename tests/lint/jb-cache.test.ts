@@ -10,6 +10,7 @@ import {
 	resolveJbIdentity,
 } from "../../src/engines/lint/jb-cache.js";
 import type { EngineContext } from "../../src/engines/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { runSubprocessMock } = vi.hoisted(() => ({ runSubprocessMock: vi.fn() }));
 vi.mock("../../src/utils/subprocess.js", async (importOriginal) => {
@@ -39,7 +40,7 @@ describe("computeJbCacheKey", () => {
 		fs.mkdirSync(path.join(root, "src"));
 		fs.writeFileSync(path.join(root, "src", ".editorconfig"), "[*.cs]\n");
 	});
-	afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+	afterEach(() => removeFixtureDirectory(root));
 
 	it("is stable for identical inputs", () => {
 		expect(computeJbCacheKey(baseInputs(root), "")).toBe(computeJbCacheKey(baseInputs(root), ""));
@@ -110,7 +111,7 @@ describe("openJbCacheSession", () => {
 		root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-jbsession-"));
 		cachesRoot = path.join(root, "caches");
 	});
-	afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+	afterEach(() => removeFixtureDirectory(root));
 
 	it("uses a removed-on-close temporary directory when the variable is unset", () => {
 		const session = openJbCacheSession(baseInputs(root), {});
@@ -268,10 +269,10 @@ describe("runJbLint with a persistent cache", () => {
 		vi.stubEnv("AISLOP_JB_CACHES_HOME", cachesRoot);
 		vi.spyOn(console, "error").mockImplementation(() => {});
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	const succeedWithReport = async (_command: string, args: string[]) => {
@@ -325,7 +326,7 @@ describe("runJbLint with a persistent cache", () => {
 		const [args] = inspections();
 		expect(path.dirname(cachesArgument(args))).not.toBe(path.resolve(externalCachesRoot));
 		expect(fs.existsSync(`${keyedDirectory}.lock`)).toBe(false);
-		fs.rmSync(externalCachesRoot, { recursive: true, force: true });
+		await removeFixtureDirectory(externalCachesRoot);
 	});
 
 	it("does not use the persistent cache for a C++-only inspection", async () => {

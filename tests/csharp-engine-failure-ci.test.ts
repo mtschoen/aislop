@@ -10,6 +10,7 @@ import { lintEngine } from "../src/engines/lint/index.js";
 import { printEngineStatus } from "../src/output/terminal.js";
 import { LiveGrid } from "../src/ui/live-grid.js";
 import { log } from "../src/ui/logger.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const { subprocess, tools } = vi.hoisted(() => ({ subprocess: vi.fn(), tools: vi.fn() }));
@@ -90,9 +91,9 @@ describe("C# analyzer execution at the CI boundary", () => {
 		});
 		vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	it.each(["json", "sarif"] as const)(

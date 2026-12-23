@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const runCli = (args: string[], cwd: string) =>
@@ -26,7 +27,7 @@ describe("--skip-engine command line", () => {
 			"export const sum = (a: number, b: number): number => a + b;\n",
 		);
 	});
-	afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+	afterEach(() => removeFixtureDirectory(root));
 
 	it.each([["ci"], ["scan"]])("%s rejects an unknown engine as a usage error", (command) => {
 		const result = runCli([command, ".", "--skip-engine", "lint.csharp.nope"], root);

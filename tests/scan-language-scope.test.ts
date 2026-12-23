@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runEnginesWithProgress } = vi.hoisted(() => ({
 	runEnginesWithProgress: vi.fn(),
@@ -30,9 +31,9 @@ describe("scan language scope", () => {
 		vi.spyOn(console, "log").mockImplementation(() => undefined);
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
-		fs.rmSync(rootDirectory, { recursive: true, force: true });
+		await removeFixtureDirectory(rootDirectory);
 	});
 
 	it("does not enable languages found only outside the selected files", async () => {

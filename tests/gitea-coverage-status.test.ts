@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import vitestConfiguration from "../vitest.config.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const executeFile = promisify(execFile);
 
@@ -260,7 +261,7 @@ describe("Gitea coverage status", () => {
 		),
 	)(
 		"provisions only successful pinned tools: $source / $name",
-		({ source, tool, suffix, exitCode, accepted }) => {
+		async ({ source, tool, suffix, exitCode, accepted }) => {
 			const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8"));
 			const step = workflow.jobs["quality-gate"].steps.find(
 				(entry: { name?: string }) => entry.name === "Provision lint tools from runner tool store",
@@ -317,7 +318,7 @@ describe("Gitea coverage status", () => {
 					expect(fs.existsSync(path.join(directory, "tools/bin", tool))).toBe(accepted);
 				}
 			} finally {
-				fs.rmSync(directory, { recursive: true, force: true });
+				await removeFixtureDirectory(directory);
 			}
 		},
 	);
@@ -371,7 +372,7 @@ describe("Gitea coverage status", () => {
 				});
 				expect(stdout).toContain("posted pr-crew/coverage success: 75.0% line coverage");
 			} finally {
-				fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+				await removeFixtureDirectory(temporaryDirectory);
 			}
 		},
 	);
@@ -457,7 +458,7 @@ describe("Gitea coverage status", () => {
 			expect(stderr).toContain(reason);
 			expect(stdout).toBe("");
 		} finally {
-			fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(temporaryDirectory);
 		}
 	});
 
@@ -538,7 +539,7 @@ describe("Gitea coverage status", () => {
 		},
 	])(
 		"probes baked toolchain: $name",
-		({
+		async ({
 			version,
 			banner,
 			exitCode,
@@ -599,7 +600,7 @@ describe("Gitea coverage status", () => {
 					}
 				}
 			} finally {
-				fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+				await removeFixtureDirectory(temporaryDirectory);
 			}
 		},
 	);

@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { getStagedFiles } = vi.hoisted(() => ({ getStagedFiles: vi.fn() }));
 vi.mock("../src/utils/git.js", async (importOriginal) => ({
@@ -40,8 +41,8 @@ describe("languages of a staged C# project-file change", () => {
 		write("Directory.Build.props", "<Project />");
 		write("tool.ts", "export const tool = true;\n");
 	});
-	afterEach(() => {
-		fs.rmSync(root, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(root);
 	});
 
 	it.each(["src/App/App.csproj", "Directory.Build.props", "src/App/View.razor"])(

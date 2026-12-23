@@ -11,6 +11,7 @@ import {
 	runClangFormat,
 } from "../../src/engines/format/clang-format.js";
 import type { EngineContext } from "../../src/engines/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 
@@ -27,8 +28,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-clang-format-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 const makeContext = (
@@ -199,8 +200,8 @@ describe("runClangFormat - pooled chunk execution", () => {
 		writeSources(pooledSourceDir);
 	}, 120_000);
 
-	afterAll(() => {
-		fs.rmSync(pooledSourceDir, { recursive: true, force: true });
+	afterAll(async () => {
+		await removeFixtureDirectory(pooledSourceDir);
 	});
 
 	beforeEach(() => {
@@ -261,8 +262,8 @@ describe("fixClangFormat - pooled chunk execution", () => {
 		writeSources(pooledSourceDir, LONG_SOURCE_SUBDIRECTORY);
 	}, 120_000);
 
-	afterAll(() => {
-		fs.rmSync(pooledSourceDir, { recursive: true, force: true });
+	afterAll(async () => {
+		await removeFixtureDirectory(pooledSourceDir);
 	});
 
 	beforeEach(() => {

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scanCommand } from "../src/commands/scan.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -66,9 +67,9 @@ beforeEach(() => {
 	vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("test scan scope", () => {

@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { detectUnusedCss } from "../src/engines/ai-slop/unused-css.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -35,8 +36,8 @@ beforeEach(() => {
 	spawnSync("git", ["init", "-q"], { cwd: tmpDir });
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 const unused = (diags: Awaited<ReturnType<typeof detectUnusedCss>>) =>

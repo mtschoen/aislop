@@ -10,6 +10,7 @@ import {
 	SKIPPABLE_ENGINES,
 } from "../src/engines/lint/skippable-engines.js";
 import type { EngineTiming } from "../src/engines/timing.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const { subprocess, tools } = vi.hoisted(() => ({ subprocess: vi.fn(), tools: vi.fn() }));
@@ -185,9 +186,9 @@ describe("--skip-engine at the CI boundary", () => {
 		});
 		vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	it("differs from a full run only by the skipped engine's findings and its skipped marker", async () => {

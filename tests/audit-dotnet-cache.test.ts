@@ -7,6 +7,7 @@ import type { EngineContext, EngineResult } from "../src/engines/types.js";
 import { printDotnetAuditCacheHits } from "../src/output/engine-failures.js";
 import { buildJsonOutput } from "../src/output/json.js";
 import { SubprocessTimeoutError } from "../src/utils/subprocess.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { mockedRunSubprocess } = vi.hoisted(() => ({ mockedRunSubprocess: vi.fn() }));
 
@@ -37,11 +38,11 @@ const makeTempDir = (prefix: string): string => {
 	return dir;
 };
 
-afterEach(() => {
+afterEach(async () => {
 	mockedRunSubprocess.mockReset();
 	vi.restoreAllMocks();
 	for (const dir of createdDirs.splice(0)) {
-		fs.rmSync(dir, { recursive: true, force: true });
+		await removeFixtureDirectory(dir);
 	}
 });
 

@@ -11,6 +11,7 @@ import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
 import type { Diagnostic } from "../src/engines/types.js";
 import type { ProjectInfo } from "../src/utils/discover.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const makeProjectInfo = (overrides: Partial<ProjectInfo> = {}): ProjectInfo => ({
 	name: "test-project",
@@ -332,9 +333,9 @@ describe("runOneFixStep dry-run", () => {
 describe("fix --dry-run", () => {
 	const repos: string[] = [];
 
-	afterEach(() => {
+	afterEach(async () => {
 		for (const root of repos.splice(0)) {
-			fs.rmSync(root, { recursive: true, force: true });
+			await removeFixtureDirectory(root);
 		}
 	});
 

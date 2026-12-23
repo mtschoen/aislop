@@ -13,6 +13,7 @@ import {
 } from "../src/engines/dotnet-targets.js";
 import { createCsharpProjectInventory } from "../src/engines/lint/csharp-execution.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const context = (rootDirectory: string): EngineContext => ({
@@ -149,8 +150,8 @@ describe("hasRestoreEvidence", () => {
 		tmpDir = makeStandaloneTempDir("aislop-restore-");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("is true when obj/project.assets.json exists beside the project", () => {
@@ -188,8 +189,8 @@ describe("findDotnetTargets", () => {
 		tmpDir = makeStandaloneTempDir("aislop-targets-");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("returns an empty selection when the directory cannot be read", () => {
@@ -348,8 +349,8 @@ describe("findJbTargets", () => {
 		tmpDir = makeStandaloneTempDir("aislop-jb-targets-");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("returns an empty selection when the directory cannot be read", () => {
@@ -444,8 +445,8 @@ describe("dotnet target discovery honors .gitignore", () => {
 		fs.writeFileSync(path.join(tmpDir, ".gitignore"), "ignored/\n");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("skips a .csproj under a gitignored directory", () => {

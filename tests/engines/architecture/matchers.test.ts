@@ -7,6 +7,7 @@ import { architectureEngine } from "../../../src/engines/architecture/index.js";
 import { checkRules } from "../../../src/engines/architecture/matchers.js";
 import type { ArchitectureRule } from "../../../src/engines/architecture/rule-loader.js";
 import type { EngineContext } from "../../../src/engines/types.js";
+import { removeFixtureDirectory } from "../../helpers/remove-fixture-directory.js";
 
 let temporaryDirectory: string;
 
@@ -40,9 +41,9 @@ beforeEach(() => {
 	temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-architecture-matchers-"));
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
-	fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+	await removeFixtureDirectory(temporaryDirectory);
 });
 
 describe("architecture rule matchers", () => {

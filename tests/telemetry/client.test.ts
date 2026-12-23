@@ -9,6 +9,7 @@ import {
 	track,
 } from "../../src/telemetry/client.js";
 import { ensureInstallId, resolveInstallIdPath } from "../../src/telemetry/identity.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 describe("isTelemetryDisabled — opt-out precedence", () => {
 	const originalEnv = { ...process.env };
@@ -71,11 +72,11 @@ describe("track — distinct_id stitching", () => {
 		vi.stubGlobal("fetch", fetchMock);
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		vi.unstubAllGlobals();
 		resetTelemetryForTests();
 		process.env = { ...originalEnv };
-		fs.rmSync(tmpHome, { recursive: true, force: true });
+		await removeFixtureDirectory(tmpHome);
 	});
 
 	const bodyOf = (call: number): Record<string, unknown> =>
@@ -120,12 +121,12 @@ describe("flushTelemetry — bounded flush (per-edit hook path)", () => {
 		resetTelemetryForTests();
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		vi.useRealTimers();
 		vi.unstubAllGlobals();
 		resetTelemetryForTests();
 		process.env = { ...originalEnv };
-		fs.rmSync(tmpHome, { recursive: true, force: true });
+		await removeFixtureDirectory(tmpHome);
 	});
 
 	it("returns within the cap when the request hangs, so the hook never stalls", async () => {

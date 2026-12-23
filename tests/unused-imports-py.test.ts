@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fixUnusedImports } from "../src/engines/ai-slop/unused-imports-fix.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -29,8 +30,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-unused-py-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("fixUnusedImports — Python comma imports", () => {
@@ -65,7 +66,7 @@ describe("fixUnusedImports — Python comma imports", () => {
 
 		expect(fs.readFileSync(outsideFile, "utf-8")).toBe(outsideContent);
 
-		fs.rmSync(outsideDir, { recursive: true, force: true });
+		await removeFixtureDirectory(outsideDir);
 	});
 
 	it("respects an alias as the bound name", async () => {

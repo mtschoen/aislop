@@ -6,6 +6,7 @@ import {
 	filterEnumeratedProjectFiles,
 	filterProjectDeclarationFiles,
 } from "../src/utils/source-files.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 describe("exclude pattern normalization", () => {
 	let tmpDir: string;
@@ -14,8 +15,8 @@ describe("exclude pattern normalization", () => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-source-excludes-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	const createFile = (relativePath: string): void => {

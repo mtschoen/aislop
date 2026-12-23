@@ -6,6 +6,7 @@ import { DEFAULT_CONFIG } from "../../src/config/defaults.js";
 import { lintEngine } from "../../src/engines/lint/index.js";
 import type { EngineContext, EngineResult } from "../../src/engines/types.js";
 import { projectEvidenceOutput } from "../helpers/dotnet-solution-list.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { subprocess } = vi.hoisted(() => ({ subprocess: vi.fn() }));
 vi.mock("../../src/utils/subprocess.js", async (importOriginal) => ({
@@ -109,9 +110,9 @@ describe("C# lint passes under a scoped scan", () => {
 		fakeAnalyzers();
 		vi.spyOn(console, "error").mockImplementation(() => {});
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	it("starts neither pass when the scope holds no C# or project file", async () => {

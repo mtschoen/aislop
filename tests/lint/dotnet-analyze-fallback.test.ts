@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAXIMUM_BUILD_FAILURE_DETAIL_LENGTH } from "../../src/engines/lint/build-failure-detail.js";
 import type { EngineContext } from "../../src/engines/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 
@@ -76,8 +77,8 @@ describe("runDotnetLint - solution-level analyze failure (regression for #dotnet
 		fs.writeFileSync(path.join(root, "App.sln"), "");
 	});
 
-	afterEach(() => {
-		fs.rmSync(root, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(root);
 	});
 
 	it.each(["cold", "capped"])("retains solution failure when fallback is %s", async (mode) => {

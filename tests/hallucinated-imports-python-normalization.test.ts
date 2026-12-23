@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { detectHallucinatedImports } from "../src/engines/ai-slop/hallucinated-imports.js";
 import { addPyDep } from "../src/engines/ai-slop/python-dependency-parser.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 describe("Python distribution normalization", () => {
 	it.each(["Foo.Bar", "FOO_BAR", "foo-bar", "Foo..__--Bar"])(
@@ -25,8 +26,8 @@ describe("Python hallucinated-import normalization", () => {
 		directory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-python-normalization-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(directory, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(directory);
 	});
 
 	const context = (): EngineContext => ({

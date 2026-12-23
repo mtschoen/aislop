@@ -1,8 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const CLI = path.resolve("dist/cli.js");
@@ -158,8 +159,8 @@ const makeGitProjectWithChanges = (): { root: string; changedFileCount: number }
 };
 
 describe("cli ergonomics", () => {
-	afterEach(() => {
-		for (const root of fixtureRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+	afterEach(async () => {
+		for (const root of fixtureRoots.splice(0)) await removeFixtureDirectory(root);
 	});
 
 	it("uses the installed command in top-level help and keeps npx for one-off latest runs", () => {
@@ -197,7 +198,7 @@ describe("cli ergonomics", () => {
 		expect(result.stderr).not.toContain("unknown option");
 	});
 
-	it("returns non-zero for a missing fix target", () => {
+	it("returns non-zero for a missing fix target", async () => {
 		const tempRoot = mkdtempSync(path.join(tmpdir(), "aislop-fix-target-"));
 		const missingPath = path.join(tempRoot, "missing");
 
@@ -206,11 +207,11 @@ describe("cli ergonomics", () => {
 			expect(missing.status).toBe(1);
 			expect(`${missing.stdout}${missing.stderr}`).toContain(`Path does not exist: ${missingPath}`);
 		} finally {
-			rmSync(tempRoot, { recursive: true, force: true });
+			await removeFixtureDirectory(tempRoot);
 		}
 	}, 60_000);
 
-	it("returns non-zero for a non-directory fix target", () => {
+	it("returns non-zero for a non-directory fix target", async () => {
 		const tempRoot = mkdtempSync(path.join(tmpdir(), "aislop-fix-target-"));
 		const filePath = path.join(tempRoot, "not-a-directory");
 
@@ -220,11 +221,11 @@ describe("cli ergonomics", () => {
 			expect(file.status).toBe(1);
 			expect(`${file.stdout}${file.stderr}`).toContain(`Not a directory: ${filePath}`);
 		} finally {
-			rmSync(tempRoot, { recursive: true, force: true });
+			await removeFixtureDirectory(tempRoot);
 		}
 	}, 60_000);
 
-	it("keeps a zero exit code for valid fix targets", () => {
+	it("keeps a zero exit code for valid fix targets", async () => {
 		const projectDir = mkdtempSync(path.join(tmpdir(), "aislop-fix-project-"));
 
 		try {
@@ -233,7 +234,7 @@ describe("cli ergonomics", () => {
 			expect(`${result.stdout}${result.stderr}`).not.toContain("Path does not exist");
 			expect(`${result.stdout}${result.stderr}`).not.toContain("Not a directory");
 		} finally {
-			rmSync(projectDir, { recursive: true, force: true });
+			await removeFixtureDirectory(projectDir);
 		}
 	}, 60_000);
 

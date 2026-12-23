@@ -5,7 +5,6 @@ import {
 	mkdtempSync,
 	readFileSync,
 	realpathSync,
-	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +18,7 @@ import {
 	readBinaryDiff,
 	removeAgentWorktree,
 } from "../../src/agents/worktree.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let tempDirs: string[] = [];
 
@@ -53,9 +53,9 @@ const createRepo = (): string => {
 };
 
 describe("agent worktrees", () => {
-	afterEach(() => {
+	afterEach(async () => {
 		for (const dir of tempDirs) {
-			rmSync(dir, { recursive: true, force: true });
+			await removeFixtureDirectory(dir);
 		}
 		tempDirs = [];
 	});

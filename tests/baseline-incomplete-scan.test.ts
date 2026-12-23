@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineResult } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const results: EngineResult[] = [];
 
@@ -24,8 +25,8 @@ beforeEach(() => {
 	results.length = 0;
 });
 
-afterEach(() => {
-	fs.rmSync(root, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(root);
 });
 
 const engineResult = (overrides: Partial<EngineResult>): EngineResult => ({

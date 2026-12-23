@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveHookFiles, runScopedScan } from "../../src/hooks/io/scoped-scan.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "../helpers/standalone-temp.js";
 
 const { spawnSync } = vi.hoisted(() => ({ spawnSync: vi.fn() }));
@@ -36,10 +37,10 @@ const makeTempProject = (): string => {
 	return dir;
 };
 
-afterEach(() => {
+afterEach(async () => {
 	spawnSync.mockClear();
 	for (const dir of tempDirs.splice(0)) {
-		fs.rmSync(dir, { recursive: true, force: true });
+		await removeFixtureDirectory(dir);
 	}
 });
 

@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { detectHallucinatedImports } from "../src/engines/ai-slop/hallucinated-imports.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -35,8 +36,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-py-sources-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("Python dependency sources", () => {
@@ -75,7 +76,7 @@ describe("Python dependency sources", () => {
 
 			expect(await flaggedImports()).toEqual(["ghostlib"]);
 		} finally {
-			fs.rmSync(outside, { recursive: true, force: true });
+			await removeFixtureDirectory(outside);
 		}
 	});
 
@@ -175,7 +176,7 @@ describe("Python dependency sources", () => {
 
 				expect(await flaggedImports()).toEqual(["ghostlib"]);
 			} finally {
-				fs.rmSync(outside, { recursive: true, force: true });
+				await removeFixtureDirectory(outside);
 			}
 		},
 	);

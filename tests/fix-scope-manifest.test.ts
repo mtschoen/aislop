@@ -8,6 +8,7 @@ import { scopeIncludesManifestWrites } from "../src/commands/fix-scope.js";
 import { collectScanFileScope } from "../src/commands/scan-file-scope.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -32,8 +33,8 @@ beforeEach(() => {
 	write("package.json");
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("scopeIncludesManifestWrites", () => {

@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 
@@ -53,8 +54,8 @@ describe("runDependencyAudit: Python dependency-manifest gate", () => {
 		dir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-audit-gate-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(dir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(dir);
 	});
 
 	it("does not run pip-audit on a source-only Python tree (no dependency manifest)", async () => {
@@ -138,11 +139,11 @@ describe("runDependencyAudit: JavaScript package-manager launch", () => {
 		fs.writeFileSync(path.join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
-		fs.rmSync(dir, { recursive: true, force: true });
-		fs.rmSync(binaryDirectory, { recursive: true, force: true });
+		await removeFixtureDirectory(dir);
+		await removeFixtureDirectory(binaryDirectory);
 	});
 
 	it("resolves a Windows command shim from PATH without considering the repository", async () => {
@@ -244,8 +245,8 @@ describe("runDependencyAudit: JavaScript package-manager launch", () => {
 describe("external ecosystem audit payloads", () => {
 	const requirementsDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-pip-"));
 	fs.writeFileSync(path.join(requirementsDirectory, "requirements.txt"), "requests==2.0.0\n");
-	afterAll(() => {
-		fs.rmSync(requirementsDirectory, { recursive: true, force: true });
+	afterAll(async () => {
+		await removeFixtureDirectory(requirementsDirectory);
 	});
 
 	beforeEach(() => {

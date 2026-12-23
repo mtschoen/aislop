@@ -8,6 +8,7 @@ import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import * as orchestrator from "../src/engines/orchestrator.js";
 import * as subprocess from "../src/utils/subprocess.js";
 import * as tooling from "../src/utils/tooling.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 describe("buildPostFixVerificationEngines", () => {
 	afterEach(() => {
@@ -67,7 +68,7 @@ describe("buildPostFixVerificationEngines", () => {
 				expect(verification.mock.calls[0][0].config.security.audit).toBe(audit && !safe);
 				expect(run.mock.calls.length > 0).toBe(available);
 			} finally {
-				fs.rmSync(directory, { recursive: true, force: true });
+				await removeFixtureDirectory(directory);
 			}
 		},
 	);

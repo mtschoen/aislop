@@ -7,6 +7,7 @@ import { aiSlopEngine } from "../src/engines/ai-slop/index.js";
 import type { EngineContext } from "../src/engines/types.js";
 import { descriptionForRule, labelForRule } from "../src/output/rule-labels.js";
 import { RULE_SCORE_IMPACTS } from "../src/scoring/rule-impact.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const SLEEP_RULE = "ai-slop/test-sleep";
 const CLOCK_RULE = "ai-slop/test-wall-clock-assertion";
@@ -45,8 +46,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-test-timing-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("fixed sleeps in tests", () => {

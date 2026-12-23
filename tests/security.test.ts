@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { detectRiskyConstructs } from "../src/engines/security/risky.js";
 import { scanSecrets } from "../src/engines/security/secrets.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -38,8 +39,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-security-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 // ─── scanSecrets ──────────────────────────────────────────────────────────────

@@ -17,6 +17,7 @@ import {
 import { NO_CHANGES_APPLIED } from "../src/commands/fix-render.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 describe("patchedRangeToVersion", () => {
 	it("handles a simple >=", () => {
@@ -192,8 +193,8 @@ describe("readInstalledVersions", () => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-installed-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("reads a hoisted package from root node_modules", () => {
@@ -264,8 +265,8 @@ const captureStdout = async (run: () => Promise<unknown>): Promise<string> => {
 describe("fix --dry-run --force", () => {
 	let root = "";
 
-	afterEach(() => {
-		if (root) fs.rmSync(root, { recursive: true, force: true });
+	afterEach(async () => {
+		if (root) await removeFixtureDirectory(root);
 	});
 
 	it("reports aggressive steps without mutating manifests, lockfiles, or dependencies", async () => {

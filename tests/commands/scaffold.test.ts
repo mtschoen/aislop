@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { scaffoldComponentCommand } from "../../src/commands/scaffold.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let temporaryDirectory: string;
 
@@ -10,8 +11,8 @@ beforeEach(() => {
 	temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-scaffold-"));
 });
 
-afterEach(() => {
-	fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(temporaryDirectory);
 });
 
 const write = (name: string, contents: string): void => {

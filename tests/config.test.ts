@@ -12,6 +12,7 @@ import {
 } from "../src/config/index.js";
 import { recoverFromIssues } from "../src/config/recovery.js";
 import { parseConfig } from "../src/config/schema.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const withStderr = (run: () => void): string => {
@@ -577,8 +578,8 @@ describe("findConfigDir", () => {
 		tmpDir = makeStandaloneTempDir("aislop-test-");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("returns null when no .aislop directory exists", () => {
@@ -617,8 +618,8 @@ describe("loadConfig", () => {
 		tmpDir = makeStandaloneTempDir("aislop-config-test-");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("returns DEFAULT_CONFIG when no .aislop directory exists", () => {

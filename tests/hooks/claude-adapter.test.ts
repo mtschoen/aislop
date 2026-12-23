@@ -6,6 +6,7 @@ import {
 	renderClaudeOutput,
 	runClaudeFileChangedHook,
 } from "../../src/hooks/adapters/claude.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "../helpers/standalone-temp.js";
 
 const { spawnSync } = vi.hoisted(() => ({ spawnSync: vi.fn() }));
@@ -86,10 +87,10 @@ describe("runClaudeFileChangedHook", () => {
 		spawnSync.mockClear();
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		if (previousStateDir === undefined) delete process.env.AISLOP_HOOK_STATE_DIR;
 		else process.env.AISLOP_HOOK_STATE_DIR = previousStateDir;
-		for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+		for (const dir of tempDirs.splice(0)) await removeFixtureDirectory(dir);
 	});
 
 	it("does nothing when the hook cwd is in no project", async () => {

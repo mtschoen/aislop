@@ -1,15 +1,16 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildAgentSessionId, createAgentSessionRecorder } from "../../src/agents/session.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let tempDirs: string[] = [];
 
 describe("agent sessions", () => {
-	afterEach(() => {
+	afterEach(async () => {
 		for (const dir of tempDirs) {
-			rmSync(dir, { recursive: true, force: true });
+			await removeFixtureDirectory(dir);
 		}
 		tempDirs = [];
 	});

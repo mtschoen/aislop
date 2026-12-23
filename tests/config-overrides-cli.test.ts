@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import YAML from "yaml";
 import { z } from "zod/v4";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const cli = path.resolve("dist/cli.js");
 let root: string;
@@ -32,7 +33,7 @@ beforeEach(() => {
 		);
 	}
 });
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+afterEach(() => removeFixtureDirectory(root));
 
 const writeConfig = (overrides: unknown[] = []) =>
 	fs.writeFileSync(

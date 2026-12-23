@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 interface WorkflowStep {
 	name?: string;
@@ -50,7 +51,7 @@ if (skipPowerShell) {
 	);
 }
 
-const runGuard = (versionOutput: string, versionExitCode = 0) => {
+const runGuard = async (versionOutput: string, versionExitCode = 0) => {
 	const directory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-windows-node-"));
 	try {
 		const binaryDirectory = path.join(directory, "bin");
@@ -101,7 +102,7 @@ const runGuard = (versionOutput: string, versionExitCode = 0) => {
 			},
 		);
 	} finally {
-		fs.rmSync(directory, { recursive: true, force: true });
+		await removeFixtureDirectory(directory);
 	}
 };
 
@@ -174,26 +175,29 @@ describe("Gitea Windows host Node supported-range guard", () => {
 		{ version: "24.11.1", expectedStatus: 0 },
 		{ version: "25.0.0", expectedStatus: 0 },
 		{ version: "24.11.0+build.1", expectedStatus: 0 },
-	])("enforces engines.node boundaries (issue 181): $version", ({ version, expectedStatus }) => {
-		const result = runGuard(`v${version}`);
-		const output = result.stdout + result.stderr;
+	])(
+		"enforces engines.node boundaries (issue 181): $version",
+		async ({ version, expectedStatus }) => {
+			const result = await runGuard(`v${version}`);
+			const output = result.stdout + result.stderr;
 
-		expect(result.error).toBeUndefined();
-		expect(result.status, output).toBe(expectedStatus);
-		if (expectedStatus === 0) {
-			expect(result.stdout).toContain(`v${version}`);
-		} else {
-			expect(output).toContain(`v${version}`);
-			expect(output).toContain(packageManifest.engines.node);
-			expect(output).not.toContain("< 20");
-		}
-	});
+			expect(result.error).toBeUndefined();
+			expect(result.status, output).toBe(expectedStatus);
+			if (expectedStatus === 0) {
+				expect(result.stdout).toContain(`v${version}`);
+			} else {
+				expect(output).toContain(`v${version}`);
+				expect(output).toContain(packageManifest.engines.node);
+				expect(output).not.toContain("< 20");
+			}
+		},
+	);
 
 	powerShellIt.each([
 		{ name: "native version command failure", output: "v22.18.0", exitCode: 1 },
 		{ name: "malformed version output", output: "not-a-version", exitCode: 0 },
-	])("rejects a $name", ({ output, exitCode }) => {
-		const result = runGuard(output, exitCode);
+	])("rejects a $name", async ({ output, exitCode }) => {
+		const result = await runGuard(output, exitCode);
 
 		expect(result.error).toBeUndefined();
 		expect(result.status, result.stdout + result.stderr).not.toBe(0);
@@ -201,7 +205,7 @@ describe("Gitea Windows host Node supported-range guard", () => {
 
 	it.skipIf(process.platform === "win32")(
 		"wires WINDOWS_CI and enforces the aggregate Build & test gate policy while preserving original leg results",
-		() => {
+		async () => {
 			expect(windowsJob.if).toBe("vars.WINDOWS_CI != 'off'");
 			expect(checkJob.needs).toEqual(["test-ubuntu", "test-windows"]);
 			expect(checkJob.if).toBe("${{ always() }}");
@@ -311,7 +315,7 @@ describe("Gitea Windows host Node supported-range guard", () => {
 					}
 				}
 			} finally {
-				fs.rmSync(directory, { recursive: true, force: true });
+				await removeFixtureDirectory(directory);
 			}
 		},
 	);

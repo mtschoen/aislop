@@ -9,6 +9,7 @@ import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
 import type { EngineContext } from "../src/engines/types.js";
 import { disableAutoMaintenance } from "./helpers/disable-auto-maintenance.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const git = (cwd: string, args: string[]) => execFileSync("git", args, { cwd, stdio: "ignore" });
 const gitOutput = (cwd: string, args: string[]): string =>
@@ -59,7 +60,7 @@ describe("ci --changes --base", () => {
 	let tmpDir = "";
 	let baseSha = "";
 
-	beforeAll(() => {
+	beforeAll(async () => {
 		seedDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ci-base-seed-"));
 		try {
 			git(seedDirectory, ["init"]);
@@ -76,15 +77,15 @@ describe("ci --changes --base", () => {
 			git(seedDirectory, ["add", "."]);
 			git(seedDirectory, ["commit", "-m", "feat", "--no-verify"]);
 		} catch (error) {
-			fs.rmSync(seedDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(seedDirectory);
 			seedDirectory = "";
 			throw error;
 		}
 	}, SEED_SETUP_TIMEOUT_MS);
 
-	afterAll(() => {
+	afterAll(async () => {
 		if (seedDirectory) {
-			fs.rmSync(seedDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(seedDirectory);
 			seedDirectory = "";
 		}
 	});
@@ -94,9 +95,9 @@ describe("ci --changes --base", () => {
 		fs.cpSync(seedDirectory, tmpDir, { recursive: true });
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		if (tmpDir) {
-			fs.rmSync(tmpDir, { recursive: true, force: true });
+			await removeFixtureDirectory(tmpDir);
 			tmpDir = "";
 		}
 	});
@@ -146,7 +147,7 @@ describe("ci --changes --base", () => {
 		expect(stagedDiag?.changeContext).toBeUndefined();
 	});
 
-	it("gives each copy independent working tree and Git index state from the seed", () => {
+	it("gives each copy independent working tree and Git index state from the seed", async () => {
 		write(tmpDir, "tainted.ts", `${SECRET}export const mutated = 1;\n`);
 		write(tmpDir, "untracked.ts", "export const stray = 2;\n");
 		git(tmpDir, ["add", "tainted.ts"]);
@@ -164,7 +165,7 @@ describe("ci --changes --base", () => {
 			expect(gitOutput(tmpDir, ["status", "--porcelain"])).toContain("M  tainted.ts");
 			expect(gitOutput(tmpDir, ["status", "--porcelain"])).toContain("?? untracked.ts");
 		} finally {
-			fs.rmSync(secondCopyDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(secondCopyDirectory);
 		}
 	});
 });
@@ -212,7 +213,7 @@ describe("fix --changes --base", () => {
 
 	// Seed the immutable two-commit history once and copy it per case: the cases
 	// rewrite the working tree and add untracked files, so each needs a private copy.
-	beforeAll(() => {
+	beforeAll(async () => {
 		seedDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-fix-scope-seed-"));
 		try {
 			git(seedDirectory, ["init"]);
@@ -229,15 +230,15 @@ describe("fix --changes --base", () => {
 			git(seedDirectory, ["add", "."]);
 			git(seedDirectory, ["commit", "-m", "feat", "--no-verify"]);
 		} catch (error) {
-			fs.rmSync(seedDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(seedDirectory);
 			seedDirectory = "";
 			throw error;
 		}
 	}, SEED_SETUP_TIMEOUT_MS);
 
-	afterAll(() => {
+	afterAll(async () => {
 		if (seedDirectory) {
-			fs.rmSync(seedDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(seedDirectory);
 			seedDirectory = "";
 		}
 	});
@@ -247,8 +248,8 @@ describe("fix --changes --base", () => {
 		fs.cpSync(seedDirectory, tmpDir, { recursive: true });
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("does not rewrite files outside the selected change set", async () => {
@@ -318,8 +319,8 @@ describe("fix --staged", () => {
 		git(tmpDir, ["commit", "-m", "init", "--no-verify"]);
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("rewrites staged files only and leaves unstaged and untracked files alone", async () => {
@@ -341,7 +342,7 @@ describe("fix --staged", () => {
 });
 
 describe("fix scope path normalization", () => {
-	it("treats OS-native and POSIX-relative paths as the same file", () => {
+	it("treats OS-native and POSIX-relative paths as the same file", async () => {
 		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-fix-scope-paths-"));
 		try {
 			const nativeFile = path.join(root, "src", "app.ts");
@@ -361,7 +362,7 @@ describe("fix scope path normalization", () => {
 			expect(isPathInFixScope(context, "src/app.ts")).toBe(true);
 			expect(isPathInFixScope(context, path.join(root, "src", "other.ts"))).toBe(false);
 		} finally {
-			fs.rmSync(root, { recursive: true, force: true });
+			await removeFixtureDirectory(root);
 		}
 	});
 });

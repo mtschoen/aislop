@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseRoslynatorXml } from "../../src/engines/lint/dotnet.js";
 import { lintEngine } from "../../src/engines/lint/index.js";
 import type { EngineContext } from "../../src/engines/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const csharpContext = (
 	rootDirectory: string,
@@ -108,8 +109,8 @@ describe("lintEngine restore-evidence gating", () => {
 		fs.writeFileSync(path.join(tmpDir, "src", "Cold.csproj"), "");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("emits one info notice instead of analyzing a cold project", async () => {

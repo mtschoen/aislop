@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UnusedDeclaration } from "../../src/engines/code-quality/unused-removal-types.js";
 import type { UnusedVarTarget } from "../../src/engines/code-quality/unused-var-rename.js";
 import type { Diagnostic, EngineContext } from "../../src/engines/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { runKnipMock, runOxlintMock } = vi.hoisted(() => ({
 	runKnipMock: vi.fn(),
@@ -56,8 +57,8 @@ beforeEach(() => {
 	temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-unused-removal-detect-"));
 });
 
-afterEach(() => {
-	fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(temporaryDirectory);
 });
 
 describe("detectUnusedDeclarations", () => {

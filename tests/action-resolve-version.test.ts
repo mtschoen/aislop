@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const SCRIPT = path.resolve("action/resolve-version.sh");
 const SHA = "fbec7d7bc41ee93f61a9b42c7651a2309adbb0ea";
@@ -29,8 +30,8 @@ beforeEach(() => {
 	actionsRoot = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-action-ref-"));
 });
 
-afterEach(() => {
-	fs.rmSync(actionsRoot, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(actionsRoot);
 });
 
 describe.skipIf(process.platform === "win32")("action CLI version resolution", () => {

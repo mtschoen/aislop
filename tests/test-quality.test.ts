@@ -6,6 +6,7 @@ import { aiSlopEngine } from "../src/engines/ai-slop/index.js";
 import { detectTautologicalTests } from "../src/engines/ai-slop/test-quality.js";
 import type { EngineContext } from "../src/engines/types.js";
 import { applySuppressions } from "../src/utils/suppress.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -31,8 +32,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-test-quality-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("tautological test assertions", () => {

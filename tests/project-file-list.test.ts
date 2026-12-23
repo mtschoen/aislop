@@ -9,6 +9,7 @@ import {
 } from "../src/utils/project-file-list.js";
 import { WALK_PRUNE_DIRECTORIES } from "../src/utils/source-file-policy.js";
 import { listProjectFiles } from "../src/utils/source-file-selection.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const writeFile = (rootDirectory: string, relativePath: string): void => {
 	const filePath = path.join(rootDirectory, relativePath);
@@ -40,8 +41,8 @@ describe("project file enumeration", () => {
 		rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-project-files-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(rootDirectory, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(rootDirectory);
 	});
 
 	it("prunes tracked and untracked directories from git enumeration", () => {
@@ -97,7 +98,7 @@ describe("project file enumeration", () => {
 		]);
 	});
 
-	it("does not follow directory symlinks or junctions during disk enumeration", () => {
+	it("does not follow directory symlinks or junctions during disk enumeration", async () => {
 		const outsideDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-project-outside-"));
 		try {
 			writeFile(rootDirectory, "src/app.ts");
@@ -110,7 +111,7 @@ describe("project file enumeration", () => {
 
 			expect(enumerateProjectFilesFromDisk(rootDirectory, new Set())).toEqual(["src/app.ts"]);
 		} finally {
-			fs.rmSync(outsideDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(outsideDirectory);
 		}
 	});
 

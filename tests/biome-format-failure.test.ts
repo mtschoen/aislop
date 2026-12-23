@@ -8,6 +8,7 @@ import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import { runBiomeFormat } from "../src/engines/format/biome.js";
 import { formatEngine } from "../src/engines/format/index.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const subprocess = vi.hoisted(() => ({
 	runSubprocess: vi.fn(),
@@ -39,9 +40,9 @@ beforeEach(() => {
 	fs.writeFileSync(path.join(tmpDir, "source.ts"), "export const value = 1;\n");
 });
 
-afterEach(() => {
+afterEach(async () => {
 	subprocess.runSubprocess.mockReset();
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("biome format failures are not laundered into zero findings", () => {

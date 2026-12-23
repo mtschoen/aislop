@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { detectHallucinatedImports } from "../src/engines/ai-slop/hallucinated-imports.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -29,8 +30,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-hi-regression-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("hallucinated-import regressions — still catches real slop after FP fixes", () => {
@@ -195,7 +196,7 @@ describe("hallucinated-import regressions — still catches real slop after FP f
 			expect(diags).toHaveLength(1);
 			expect(diags[0].message).toContain("$outside");
 		} finally {
-			fs.rmSync(outsideDir, { recursive: true, force: true });
+			await removeFixtureDirectory(outsideDir);
 		}
 	});
 
@@ -212,7 +213,7 @@ describe("hallucinated-import regressions — still catches real slop after FP f
 			expect(diags).toHaveLength(1);
 			expect(diags[0].message).toContain("secretmod");
 		} finally {
-			fs.rmSync(outsideDir, { recursive: true, force: true });
+			await removeFixtureDirectory(outsideDir);
 		}
 	});
 
@@ -266,7 +267,7 @@ describe("hallucinated-import regressions — still catches real slop after FP f
 			expect(diags).toHaveLength(1);
 			expect(diags[0].message).toContain("ghost");
 		} finally {
-			fs.rmSync(outsideDir, { recursive: true, force: true });
+			await removeFixtureDirectory(outsideDir);
 		}
 	});
 
@@ -308,7 +309,7 @@ describe("hallucinated-import regressions — still catches real slop after FP f
 				expect(diags).toHaveLength(1);
 				expect(diags[0].message).toContain("ghost-package");
 			} finally {
-				fs.rmSync(outsideDir, { recursive: true, force: true });
+				await removeFixtureDirectory(outsideDir);
 			}
 		},
 	);
@@ -380,7 +381,7 @@ describe("hallucinated-import regressions — still catches real slop after FP f
 			expect(diags).toHaveLength(1);
 			expect(diags[0].message).toContain("totally-fake-package");
 		} finally {
-			fs.rmSync(outsideDir, { recursive: true, force: true });
+			await removeFixtureDirectory(outsideDir);
 		}
 	});
 
@@ -440,7 +441,7 @@ describe("hallucinated-import regressions — still catches real slop after FP f
 				expect(diags).toHaveLength(1);
 				expect(diags[0].message).toContain("helper");
 			} finally {
-				fs.rmSync(outsideDir, { recursive: true, force: true });
+				await removeFixtureDirectory(outsideDir);
 			}
 		},
 	);

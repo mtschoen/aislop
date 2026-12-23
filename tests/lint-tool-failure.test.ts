@@ -9,6 +9,7 @@ import { lintEngine } from "../src/engines/lint/index.js";
 import { runOxlint } from "../src/engines/lint/oxlint.js";
 import { runTypecheck } from "../src/engines/lint/typecheck.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const subprocess = vi.hoisted(() => ({
 	runSubprocess: vi.fn(),
@@ -40,9 +41,9 @@ beforeEach(() => {
 	fs.writeFileSync(path.join(temporaryDirectory, "tsconfig.json"), "{}\n");
 });
 
-afterEach(() => {
+afterEach(async () => {
 	subprocess.runSubprocess.mockReset();
-	fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+	await removeFixtureDirectory(temporaryDirectory);
 });
 
 describe("lint tool failures are not clean zero findings", () => {

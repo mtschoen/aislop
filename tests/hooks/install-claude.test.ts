@@ -8,6 +8,7 @@ import {
 	uninstallClaude,
 } from "../../src/hooks/install/claude.js";
 import { parseJsonc } from "../../src/utils/read-jsonc.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let home: string;
 let cwd: string;
@@ -17,9 +18,9 @@ beforeEach(() => {
 	cwd = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-cwd-"));
 });
 
-afterEach(() => {
-	fs.rmSync(home, { recursive: true, force: true });
-	fs.rmSync(cwd, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(home);
+	await removeFixtureDirectory(cwd);
 });
 
 const globalOpts = () => ({ home, cwd, scope: "global" as const });

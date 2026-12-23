@@ -9,6 +9,7 @@ import {
 	resetGitIgnoreCacheForTests,
 	resetGitIgnoreSnapshots,
 } from "../src/utils/git-ignore.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const write = (root: string, relativePath: string, body: string): string => {
 	const absolutePath = path.join(root, relativePath);
@@ -50,9 +51,9 @@ describe("getIgnoredPaths against a real repository", () => {
 		resetGitIgnoreCacheForTests();
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		resetGitIgnoreCacheForTests();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	it("classifies the same paths on a cached second pass", () => {
@@ -106,7 +107,7 @@ describe("getIgnoredPaths against a real repository", () => {
 		expect(getIgnoredPaths(root, files)).toEqual(checkIgnore(root, files));
 	});
 
-	it("keeps every path outside a git repository", () => {
+	it("keeps every path outside a git repository", async () => {
 		const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "aislop-no-repo-")));
 		try {
 			expect(getIgnoredPaths(outside, ["build/output.ts"])).toEqual(new Set<string>());
@@ -114,7 +115,7 @@ describe("getIgnoredPaths against a real repository", () => {
 				path.join(outside, "build", "output.ts"),
 			]);
 		} finally {
-			fs.rmSync(outside, { recursive: true, force: true });
+			await removeFixtureDirectory(outside);
 		}
 	});
 });
@@ -128,9 +129,9 @@ describe("getIgnoredPaths honors core.ignorecase", () => {
 		resetGitIgnoreCacheForTests();
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		resetGitIgnoreCacheForTests();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	// Windows and macOS default core.ignorecase to true because their filesystems are
@@ -183,9 +184,9 @@ describe("resetGitIgnoreSnapshots invalidates the process-global cache across sc
 		resetGitIgnoreCacheForTests();
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		resetGitIgnoreCacheForTests();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	// The snapshot is a process-global cache with no expiry of its own; a long-lived
@@ -228,10 +229,10 @@ describe("getIgnoredPaths across an embedded repository boundary", () => {
 		resetGitIgnoreCacheForTests();
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		resetGitIgnoreCacheForTests();
-		fs.rmSync(root, { recursive: true, force: true });
-		if (submoduleSource) fs.rmSync(submoduleSource, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
+		if (submoduleSource) await removeFixtureDirectory(submoduleSource);
 		submoduleSource = undefined;
 	});
 

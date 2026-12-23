@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { detectSourceLanguages, discoverProject } from "../src/utils/discover.js";
 import * as subprocess from "../src/utils/subprocess.js";
 import * as tooling from "../src/utils/tooling.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 // Helpers to create fake project directories
 const createFile = (dir: string, filename: string, content = "") => {
@@ -25,10 +26,10 @@ describe("discoverProject", () => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-discover-"));
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
 		vi.unstubAllEnvs();
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	// ─── rootDirectory & projectName ────────────────────────────────────────────

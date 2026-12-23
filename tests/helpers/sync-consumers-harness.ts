@@ -5,6 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, it as baseIt, vi } from "vitest";
 import { disableAutoMaintenance } from "./disable-auto-maintenance.js";
+import { removeFixtureDirectory } from "./remove-fixture-directory.js";
 import {
 	FAKE_CURL_FUNCTION,
 	fakeGitFunction,
@@ -241,7 +242,7 @@ const seedRepositoriesInto = (
 	git(targetWorkDir, "push", "-q", "origin", "main");
 };
 
-const ensureSeedFixture = (): SeedFixture => {
+const ensureSeedFixture = async (): Promise<SeedFixture> => {
 	if (seedFixture) return seedFixture;
 	const seedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-sync-consumers-seed-"));
 	const seedBareDir = path.join(seedRoot, "remote", "consumer.git");
@@ -253,7 +254,7 @@ const ensureSeedFixture = (): SeedFixture => {
 	try {
 		seedRepositoriesInto(seedRoot, seedBareDir, seedWorkDir);
 	} catch (error) {
-		fs.rmSync(seedRoot, { recursive: true, force: true });
+		await removeFixtureDirectory(seedRoot);
 		throw error;
 	} finally {
 		emptyConfigurationPath = previousEmptyConfigurationPath;
@@ -267,8 +268,11 @@ const ensureSeedFixture = (): SeedFixture => {
 	return seedFixture;
 };
 
-const copySeededRepositories = (targetBareDir: string, targetWorkDir: string): void => {
-	const seed = ensureSeedFixture();
+const copySeededRepositories = async (
+	targetBareDir: string,
+	targetWorkDir: string,
+): Promise<void> => {
+	const seed = await ensureSeedFixture();
 	fs.mkdirSync(path.dirname(targetBareDir), { recursive: true });
 	fs.cpSync(seed.bareDir, targetBareDir, { recursive: true });
 	fs.cpSync(seed.workDir, targetWorkDir, { recursive: true });
@@ -287,7 +291,7 @@ export const pushBranch = (): void => {
 
 // Call once at the top level of each suite file.
 export const registerSyncConsumersFixture = (): void => {
-	it.beforeEach(({ inheritedGitOverrides, seedRepositories }) => {
+	it.beforeEach(async ({ inheritedGitOverrides, seedRepositories }) => {
 		root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-sync-consumers-"));
 		bareDir = path.join(root, "remote", "consumer.git");
 		workDir = path.join(root, "work");
@@ -303,18 +307,18 @@ export const registerSyncConsumersFixture = (): void => {
 		if (Object.keys(overrides).length > 0) {
 			seedRepositoriesInto(root, bareDir, workDir, trapDir);
 		} else {
-			copySeededRepositories(bareDir, workDir);
+			await copySeededRepositories(bareDir, workDir);
 		}
 	});
 
-	it.afterEach(() => {
+	it.afterEach(async () => {
 		vi.unstubAllEnvs();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
-	afterAll(() => {
+	afterAll(async () => {
 		if (!seedFixture) return;
-		fs.rmSync(seedFixture.root, { recursive: true, force: true });
+		await removeFixtureDirectory(seedFixture.root);
 		seedFixture = undefined;
 	});
 };

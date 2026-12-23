@@ -9,6 +9,7 @@ import { scanCommand } from "../src/commands/scan.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
 import { recordCompletedFullScan } from "../src/engagement/pilot-invitation.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let projectDir: string;
 let stateHome: string;
@@ -78,11 +79,11 @@ beforeEach(() => {
 	vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.unstubAllEnvs();
 	vi.restoreAllMocks();
-	fs.rmSync(projectDir, { recursive: true, force: true });
-	fs.rmSync(stateHome, { recursive: true, force: true });
+	await removeFixtureDirectory(projectDir);
+	await removeFixtureDirectory(stateHome);
 });
 
 describe("pilot invitation", () => {

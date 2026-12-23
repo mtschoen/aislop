@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { removeFixtureDirectory } from "./remove-fixture-directory.js";
 import { makeStandaloneTempDir, standaloneTempRoot } from "./standalone-temp.js";
 
 const created: string[] = [];
@@ -12,8 +13,8 @@ const makeDir = (parent: string, ...segments: string[]): string => {
 	return directory;
 };
 
-afterEach(() => {
-	for (const directory of created.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
+afterEach(async () => {
+	for (const directory of created.splice(0)) await removeFixtureDirectory(directory);
 });
 
 const markersAbove = (directory: string): string[] => {

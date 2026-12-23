@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
 import type { EngineResult } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runEnginesWithProgress } = vi.hoisted(() => ({
 	runEnginesWithProgress: vi.fn(),
@@ -62,9 +63,9 @@ describe("scan and ci report the same diagnostics", () => {
 		});
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
-		fs.rmSync(rootDirectory, { recursive: true, force: true });
+		await removeFixtureDirectory(rootDirectory);
 	});
 
 	it("keeps a warning-tier jb finding in both commands with identical diagnostics", async () => {

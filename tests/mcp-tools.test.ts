@@ -202,7 +202,7 @@ describe("MCP path confinement", () => {
 				);
 			});
 		} finally {
-			fs.rmSync(outsideDir, { recursive: true, force: true });
+			await removeFixtureDirectory(outsideDir);
 		}
 	});
 

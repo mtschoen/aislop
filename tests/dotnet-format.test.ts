@@ -12,6 +12,7 @@ import {
 	runDotnetFormat,
 } from "../src/engines/format/dotnet-format.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runSubprocessMock } = vi.hoisted(() => ({ runSubprocessMock: vi.fn() }));
 vi.mock("../src/utils/subprocess.js", async (importOriginal) => {
@@ -115,8 +116,8 @@ describe("runDotnetFormat restore-evidence gating", () => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-format-gate-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	const warnedWorkspace =
@@ -393,8 +394,8 @@ describe("dotnet format exclude scoping", () => {
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-format-exclude-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("scopes the rewrite so an excluded folder is left alone", async () => {

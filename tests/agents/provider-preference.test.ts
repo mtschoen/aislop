@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import {
 	resolveAgentProviderSelection,
 	writeAgentProviderPreference,
 } from "../../src/agents/provider-preference.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let tempDirs: string[] = [];
 
@@ -19,9 +20,9 @@ const tempRoot = (): string => {
 };
 
 describe("agent provider preference", () => {
-	afterEach(() => {
+	afterEach(async () => {
 		for (const dir of tempDirs) {
-			rmSync(dir, { recursive: true, force: true });
+			await removeFixtureDirectory(dir);
 		}
 		tempDirs = [];
 	});

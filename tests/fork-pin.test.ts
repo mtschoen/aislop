@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checkForkPin, readForkPin, readRunningBuildInfo } from "../src/utils/fork-pin.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const PINNED = "ad036928176523101132e39b11b8fd9e108db601";
 const OTHER = "9de29395a1b2c3d4e5f60718293a4b5c6d7e8f90";
@@ -28,9 +29,9 @@ beforeEach(() => {
 	distDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-fork-dist-"));
 });
 
-afterEach(() => {
-	fs.rmSync(rootDirectory, { recursive: true, force: true });
-	fs.rmSync(distDirectory, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(rootDirectory);
+	await removeFixtureDirectory(distDirectory);
 });
 
 describe("readForkPin", () => {

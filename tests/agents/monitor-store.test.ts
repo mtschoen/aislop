@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,6 +15,7 @@ import {
 	stopAgentMonitor,
 } from "../../src/commands/agent-monitor-lifecycle.js";
 import { stripAnsi as strip } from "../helpers/ansi.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let tempDirs: string[] = [];
 
@@ -45,9 +46,9 @@ const record = (root: string, overrides: Partial<AgentMonitorRecord> = {}): Agen
 });
 
 describe("agent monitor store", () => {
-	afterEach(() => {
+	afterEach(async () => {
 		for (const dir of tempDirs) {
-			rmSync(dir, { recursive: true, force: true });
+			await removeFixtureDirectory(dir);
 		}
 		tempDirs = [];
 	});

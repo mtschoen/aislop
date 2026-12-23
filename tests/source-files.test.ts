@@ -13,6 +13,7 @@ import {
 	listProjectFiles,
 	readAislopIgnorePatterns,
 } from "../src/utils/source-files.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const createFile = (rootDir: string, filePath: string, content = "") => {
 	const absolutePath = path.join(rootDir, filePath);
@@ -32,8 +33,8 @@ describe("source file selection", () => {
 		git(tmpDir, ["init"]);
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("includes tracked source files even when gitignore matches them", async () => {
@@ -86,7 +87,7 @@ describe("source file selection", () => {
 		expect(project.sourceFileCount).toBe(4);
 	});
 
-	it("skips symlinked source files even when they look in-scope", () => {
+	it("skips symlinked source files even when they look in-scope", async () => {
 		const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-source-outside-"));
 		const outsideFile = path.join(outsideDir, "target.py");
 		fs.writeFileSync(outsideFile, "import os\nprint('outside')\n", "utf-8");
@@ -107,7 +108,7 @@ describe("source file selection", () => {
 		expect(explicitFiles).toEqual([path.join(tmpDir, "src/app.py")]);
 		expect(fs.readFileSync(outsideFile, "utf-8")).toBe("import os\nprint('outside')\n");
 
-		fs.rmSync(outsideDir, { recursive: true, force: true });
+		await removeFixtureDirectory(outsideDir);
 	});
 
 	it("filters out files that no longer exist on disk", () => {
@@ -151,7 +152,7 @@ describe("source file selection", () => {
 		]);
 	});
 
-	it("revalidates explicit engine test files against project boundaries", () => {
+	it("revalidates explicit engine test files against project boundaries", async () => {
 		const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-test-files-outside-"));
 		try {
 			createFile(tmpDir, "src/app.test.ts", "expect(true).toBe(true);\n");
@@ -178,11 +179,11 @@ describe("source file selection", () => {
 				}),
 			).toEqual([path.join(tmpDir, "src/app.test.ts")]);
 		} finally {
-			fs.rmSync(outsideDir, { recursive: true, force: true });
+			await removeFixtureDirectory(outsideDir);
 		}
 	});
 
-	it("revalidates project-wide evidence files against project boundaries", () => {
+	it("revalidates project-wide evidence files against project boundaries", async () => {
 		const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-project-files-outside-"));
 		try {
 			createFile(tmpDir, "src/virtual.d.ts", 'declare module "local:module";\n');
@@ -204,7 +205,7 @@ describe("source file selection", () => {
 				}),
 			).toEqual([path.join(tmpDir, "src/virtual.d.ts")]);
 		} finally {
-			fs.rmSync(outsideDir, { recursive: true, force: true });
+			await removeFixtureDirectory(outsideDir);
 		}
 	});
 
@@ -354,7 +355,7 @@ describe("source file selection", () => {
 		expect(readAislopIgnorePatterns(tmpDir)).toEqual(["legacy", "src/api.generated.ts"]);
 	});
 
-	it.runIf(process.platform !== "win32")("does not follow a symlinked .aislopignore", () => {
+	it.runIf(process.platform !== "win32")("does not follow a symlinked .aislopignore", async () => {
 		const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ignore-outside-"));
 		try {
 			const outsideFile = path.join(outsideDir, "ignore");
@@ -363,7 +364,7 @@ describe("source file selection", () => {
 
 			expect(readAislopIgnorePatterns(tmpDir)).toEqual([]);
 		} finally {
-			fs.rmSync(outsideDir, { recursive: true, force: true });
+			await removeFixtureDirectory(outsideDir);
 		}
 	});
 

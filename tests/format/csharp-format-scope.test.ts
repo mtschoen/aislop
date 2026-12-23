@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../../src/config/defaults.js";
 import { formatEngine } from "../../src/engines/format/index.js";
 import type { EngineContext, EngineResult } from "../../src/engines/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { subprocess } = vi.hoisted(() => ({ subprocess: vi.fn() }));
 vi.mock("../../src/utils/subprocess.js", async (importOriginal) => ({
@@ -60,8 +61,8 @@ describe("dotnet format under a scoped scan", () => {
 		};
 		fakeDotnetFormat();
 	});
-	afterEach(() => {
-		fs.rmSync(root, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(root);
 	});
 
 	it("does not start when the scope holds no C# or project file", async () => {

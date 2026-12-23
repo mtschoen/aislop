@@ -6,6 +6,7 @@ import { DEFAULT_CONFIG } from "../../src/config/defaults.js";
 import { runRuffLint } from "../../src/engines/lint/ruff.js";
 import type { EngineContext } from "../../src/engines/types.js";
 import { getSourceFilesForRoot } from "../../src/utils/source-files.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const writeFile = (rootDirectory: string, filePath: string, content: string): string => {
 	const absolutePath = path.join(rootDirectory, filePath);
@@ -71,8 +72,8 @@ describe.skipIf(process.platform === "win32")("ruff scope", () => {
 		fakeRuffPath = writeFakeRuff(tmpDir);
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("only lints the filtered source files selected by aislop", async () => {

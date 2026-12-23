@@ -6,6 +6,7 @@ import * as repositories from "../tools/oss-benchmark/repo-sync.mjs";
 import * as commands from "../tools/oss-benchmark/run-command.mjs";
 import { sandboxArguments } from "../tools/oss-benchmark/sandbox.mjs";
 import { scanRepo } from "../tools/oss-benchmark/scan-runner.mjs";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { root } = await vi.hoisted(async () => {
 	const filesystem = await import("node:fs");
@@ -27,11 +28,11 @@ const repo = {
 };
 const failure = { code: 1, stdout: "", stderr: "fixture clone failure" };
 beforeEach(() => fs.mkdirSync(root, { recursive: true }));
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
-	fs.rmSync(root, { recursive: true, force: true });
+	await removeFixtureDirectory(root);
 });
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+afterAll(() => removeFixtureDirectory(root));
 const bubblewrapAvailable =
 	process.platform === "linux" && spawnSync("bwrap", ["--version"]).status === 0;
 

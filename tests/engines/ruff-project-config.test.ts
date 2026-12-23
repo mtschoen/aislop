@@ -7,6 +7,7 @@ import { fixRuffFormat, runRuffFormat } from "../../src/engines/format/ruff-form
 import { fixRuffLint, runRuffLint } from "../../src/engines/lint/ruff.js";
 import type { EngineContext } from "../../src/engines/types.js";
 import { resolveToolBinary } from "../../src/utils/tooling.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const writeFile = (rootDirectory: string, filePath: string, content: string): string => {
 	const absolutePath = path.join(rootDirectory, filePath);
@@ -88,9 +89,9 @@ process.exit(flagged.length > 0 ? 1 : 0);
 			process.env.PATH = `${binDir}${path.delimiter}${originalPath ?? ""}`;
 		});
 
-		afterEach(() => {
+		afterEach(async () => {
 			process.env.PATH = originalPath;
-			fs.rmSync(tmpDir, { recursive: true, force: true });
+			await removeFixtureDirectory(tmpDir);
 		});
 
 		const loggedArgs = (): string[][] =>
@@ -134,8 +135,8 @@ describe.skipIf(!realRuffAvailable)("ruff format with a real ruff binary", () =>
 		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ruff-real-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("matches the project's own ruff on line length, quote style, and excludes", async () => {

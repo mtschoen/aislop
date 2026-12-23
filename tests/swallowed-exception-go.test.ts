@@ -8,6 +8,7 @@ import {
 	type GoPackageSources,
 } from "../src/engines/ai-slop/go-dropped-errors.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let root: string;
 
@@ -39,8 +40,8 @@ beforeEach(() => {
 	root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-swgo-"));
 });
 
-afterEach(() => {
-	fs.rmSync(root, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(root);
 });
 
 describe("detectSwallowedExceptions (Go blank identifier)", () => {

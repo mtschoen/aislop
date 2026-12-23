@@ -6,6 +6,7 @@ import { catalogRuleIds } from "../src/commands/rules.js";
 import { parseConfig } from "../src/config/schema.js";
 import { detectHardcodedConfigLiterals } from "../src/engines/ai-slop/hardcoded-config.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let temporaryDirectory: string;
 
@@ -48,8 +49,8 @@ beforeEach(() => {
 	temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-repeated-literals-"));
 });
 
-afterEach(() => {
-	fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(temporaryDirectory);
 });
 
 describe("repeated magic literals", () => {

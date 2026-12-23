@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JbTargetRequest } from "../../src/engines/lint/jb-target.js";
 import { withVcxprojSkip } from "../../src/engines/lint/jb-vcxproj-skip.js";
 import type { EngineContext } from "../../src/engines/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const CSHARP_TYPE = "FAE04EC0-301F-11D3-BF4B-00C04F79EFBC";
 const CPP_TYPE = "8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942";
@@ -91,7 +92,7 @@ describe("withVcxprojSkip", () => {
 		analyze.mockClear();
 		fs.writeFileSync(path.join(root, "App.sln"), SOLUTION);
 	});
-	afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+	afterEach(() => removeFixtureDirectory(root));
 
 	const target = () => path.join(root, "App.sln");
 

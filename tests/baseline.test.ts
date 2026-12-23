@@ -6,6 +6,7 @@ import { readBaseline, serializeBaseline, writeBaseline } from "../src/baseline/
 import { buildBaseline, matchBaseline, pruneBaseline } from "../src/baseline/match.js";
 import { computeScanExitCode } from "../src/commands/scan-exit-code.js";
 import type { Diagnostic, EngineName } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let root: string;
 
@@ -47,8 +48,8 @@ beforeEach(() => {
 	root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-baseline-"));
 });
 
-afterEach(() => {
-	fs.rmSync(root, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(root);
 });
 
 describe("baseline matching", () => {

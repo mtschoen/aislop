@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Diagnostic, EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 
@@ -198,7 +199,7 @@ describe("advisory identifiers are carried from the audit data to the diagnostic
 			const projectDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-pip-ids-"));
 			fs.writeFileSync(path.join(projectDirectory, "requirements.txt"), "jinja2==2.0\n");
 			const [diagnostic] = await runPipAudit(projectDirectory, 1000);
-			fs.rmSync(projectDirectory, { recursive: true, force: true });
+			await removeFixtureDirectory(projectDirectory);
 
 			expect(diagnostic.packageName).toBe("jinja2");
 			expect(diagnostic.advisories).toEqual([
@@ -456,8 +457,8 @@ describe("runDependencyAudit applies security.acceptedAdvisories", () => {
 		fs.writeFileSync(path.join(directory, "package-lock.json"), "{}\n");
 	});
 
-	afterEach(() => {
-		fs.rmSync(directory, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(directory);
 	});
 
 	const contextWith = (
@@ -517,8 +518,8 @@ describe("stale entries are only reported for audit sources that completed", () 
 		directory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-accepted-advisories-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(directory, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(directory);
 	});
 
 	const contextFor = (language: EngineContext["languages"][number]): EngineContext => ({
@@ -656,8 +657,8 @@ describe("a failed audit run never counts as completed", () => {
 		directory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-accepted-advisories-"));
 	});
 
-	afterEach(() => {
-		fs.rmSync(directory, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(directory);
 	});
 
 	const contextFor = (
@@ -815,8 +816,8 @@ describe("accepted and stale advisory findings under ci.baseline", () => {
 		writeBaseline(path.join(directory, "baseline.json"), { version: 1, entries: [] });
 	});
 
-	afterEach(() => {
-		fs.rmSync(directory, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(directory);
 	});
 
 	const acceptanceFindings = (): Diagnostic[] =>

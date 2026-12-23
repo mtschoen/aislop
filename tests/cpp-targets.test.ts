@@ -8,6 +8,7 @@ import {
 	hasCppOnlySources,
 	readCompileCommandsFiles,
 } from "../src/engines/cpp-targets.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 describe("cpp-targets", () => {
@@ -17,8 +18,8 @@ describe("cpp-targets", () => {
 		tmpDir = makeStandaloneTempDir("aislop-cpp-targets-");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("collects C/C++ sources and skips build output", () => {

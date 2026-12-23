@@ -10,6 +10,7 @@ import { NO_CHANGES_APPLIED } from "../src/commands/fix-render.js";
 import type { FixStepResult } from "../src/commands/fix-steps.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const recordingDeps = (
 	safe: boolean,
@@ -143,8 +144,8 @@ const captureStdout = async (run: () => Promise<unknown>): Promise<string> => {
 describe("fix --dry-run --safe", () => {
 	let root = "";
 
-	afterEach(() => {
-		if (root) fs.rmSync(root, { recursive: true, force: true });
+	afterEach(async () => {
+		if (root) await removeFixtureDirectory(root);
 	});
 
 	it("lists steps skipped by --safe and does not write files", async () => {
@@ -186,8 +187,8 @@ describe("fix --dry-run --safe", () => {
 describe("fix --dry-run --changes", () => {
 	let root = "";
 
-	afterEach(() => {
-		if (root) fs.rmSync(root, { recursive: true, force: true });
+	afterEach(async () => {
+		if (root) await removeFixtureDirectory(root);
 	});
 
 	it("previews only the selected change set and still writes nothing", async () => {

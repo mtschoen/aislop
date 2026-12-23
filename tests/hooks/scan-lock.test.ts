@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { acquireHookLock } from "../../src/hooks/io/scan-lock.js";
 import { hookStateDir } from "../../src/hooks/io/state-dir.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 let cwd: string;
 let stateRoot: string;
@@ -14,10 +15,10 @@ beforeEach(() => {
 	process.env.AISLOP_HOOK_STATE_DIR = stateRoot;
 });
 
-afterEach(() => {
+afterEach(async () => {
 	delete process.env.AISLOP_HOOK_STATE_DIR;
-	fs.rmSync(cwd, { recursive: true, force: true });
-	fs.rmSync(stateRoot, { recursive: true, force: true });
+	await removeFixtureDirectory(cwd);
+	await removeFixtureDirectory(stateRoot);
 });
 
 // The lock lives in the per-repo hook state dir, never inside the repo.

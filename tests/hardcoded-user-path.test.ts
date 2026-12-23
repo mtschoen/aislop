@@ -12,6 +12,7 @@ import { isHomePathDataFile } from "../src/engines/ai-slop/home-path-location-po
 import { aiSlopEngine } from "../src/engines/ai-slop/index.js";
 import type { EngineContext } from "../src/engines/types.js";
 import * as sourceFiles from "../src/utils/source-files.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let temporaryDirectory: string;
 
@@ -74,10 +75,10 @@ beforeEach(() => {
 	temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-hardcoded-path-"));
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
-	fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+	await removeFixtureDirectory(temporaryDirectory);
 });
 
 describe("hardcoded user paths", () => {

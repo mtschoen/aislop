@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
 import type { Diagnostic, EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { getChangedFilesMock, getStagedFilesMock, runKnipMock } = vi.hoisted(() => ({
 	getChangedFilesMock: vi.fn<() => string[]>(),
@@ -182,9 +183,9 @@ describe("Knip file-scope gating and filtering", () => {
 		vi.spyOn(console, "log").mockImplementation(() => undefined);
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
-		fs.rmSync(rootDirectory, { recursive: true, force: true });
+		await removeFixtureDirectory(rootDirectory);
 	});
 
 	it.each([

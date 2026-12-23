@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isToolInstalled } from "../src/utils/subprocess.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { spawnCalls } = vi.hoisted(() => ({ spawnCalls: [] as string[] }));
 
@@ -23,9 +24,9 @@ describe("isToolInstalled", () => {
 		spawnCalls.length = 0;
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		vi.unstubAllEnvs();
-		fs.rmSync(pathDirectory, { recursive: true, force: true });
+		await removeFixtureDirectory(pathDirectory);
 	});
 
 	it("detects system tools that are definitely on the PATH", async () => {

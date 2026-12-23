@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 let tmpDir: string;
@@ -13,8 +14,8 @@ beforeEach(() => {
 	execFileSync("git", ["init"], { cwd: tmpDir, stdio: "ignore" });
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("unscoreable scan output", () => {

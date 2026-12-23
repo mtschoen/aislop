@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SubprocessTimeoutError } from "../src/utils/subprocess.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 
@@ -32,14 +33,14 @@ const fallbackDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-honest-a
 fs.writeFileSync(path.join(projectDirectory, "requirements.txt"), "requests==2.0.0\n");
 fs.writeFileSync(path.join(fallbackDirectory, "package-lock.json"), "{}\n");
 const scratchDirectories: string[] = [];
-afterAll(() => {
+afterAll(async () => {
 	for (const directory of [
 		projectDirectory,
 		bareDirectory,
 		fallbackDirectory,
 		...scratchDirectories,
 	]) {
-		fs.rmSync(directory, { recursive: true, force: true });
+		await removeFixtureDirectory(directory);
 	}
 });
 

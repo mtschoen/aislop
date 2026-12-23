@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { baselinePruneCommand, baselineWriteCommand } from "../src/commands/baseline.js";
 import { ciCommand } from "../src/commands/ci.js";
 import { parseConfig } from "../src/config/schema.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 let root: string;
@@ -62,8 +63,8 @@ beforeEach(() => {
 	writeSource("src/app.ts", SWALLOWED);
 });
 
-afterEach(() => {
-	fs.rmSync(root, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(root);
 });
 
 describe("baseline commands and ci", () => {

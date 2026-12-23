@@ -10,6 +10,7 @@ import {
 	inspectPipAudit,
 } from "../src/engines/security/audit-ecosystem.js";
 import type { DependencyAdvisory } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { runSubprocess } = vi.hoisted(() => ({ runSubprocess: vi.fn() }));
 vi.mock("../src/utils/subprocess.js", async (importOriginal) => ({
@@ -29,7 +30,7 @@ interface CaptureMetadata {
 const fixtureDirectory = path.join(import.meta.dirname, "fixtures", "audit");
 const projectDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-captured-audit-"));
 fs.writeFileSync(path.join(projectDirectory, "requirements.txt"), "requests==2.19.1\n");
-afterAll(() => fs.rmSync(projectDirectory, { recursive: true, force: true }));
+afterAll(() => removeFixtureDirectory(projectDirectory));
 beforeEach(() => runSubprocess.mockReset());
 
 const capture = (tool: string, name: string, extension: string) => {

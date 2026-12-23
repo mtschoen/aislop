@@ -15,6 +15,7 @@ import type { EngineContext, EngineResult } from "../src/engines/types.js";
 import { buildJsonOutput } from "../src/output/json.js";
 import { buildSarifLog } from "../src/output/sarif.js";
 import { projectEvidenceOutput } from "./helpers/dotnet-solution-list.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 // Kept together for execution-record, serialization, and indexed-resolution regression fixtures.
 
@@ -94,9 +95,9 @@ describe("C# pass execution record", () => {
 		});
 		vi.spyOn(console, "error").mockImplementation(() => {});
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	const jsonLint = (result: EngineResult) =>
@@ -360,7 +361,7 @@ describe("C# pass execution record", () => {
 				}
 				expect(basenameCandidateReads).toBe(0);
 			} finally {
-				fs.rmSync(guardRoot, { recursive: true, force: true });
+				await removeFixtureDirectory(guardRoot);
 			}
 		},
 	);

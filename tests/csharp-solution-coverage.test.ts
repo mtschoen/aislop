@@ -15,6 +15,7 @@ import {
 } from "../src/engines/lint/csharp-execution.js";
 import { runDotnetLint } from "../src/engines/lint/dotnet.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const { subprocess } = vi.hoisted(() => ({ subprocess: vi.fn() }));
@@ -246,9 +247,9 @@ describe("roslynator pass against a solution with an unanalyzed member", () => {
 		});
 		vi.spyOn(console, "error").mockImplementation(() => {});
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	it("reports the pass failed with an engine failure naming the missing project", async () => {
@@ -325,8 +326,8 @@ describe.skipIf(!dotnetAvailable)("real dotnet sln list", () => {
 		subprocess.mockReset();
 		root = makeStandaloneTempDir("aislop-real-sln-");
 	});
-	afterEach(() => {
-		fs.rmSync(root, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(root);
 	});
 
 	it("reads .slnx single-quoted Path and whitespace around =", async () => {
@@ -409,9 +410,9 @@ describe("roslynator solution run with user excludes", () => {
 		subprocess.mockImplementation(async () => CLEAN_RUN);
 		vi.spyOn(console, "error").mockImplementation(() => {});
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	const roslynatorCalls = () =>

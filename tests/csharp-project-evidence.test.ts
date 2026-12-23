@@ -6,6 +6,7 @@ import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import { runDotnetLint } from "../src/engines/lint/dotnet.js";
 import { runJbLint } from "../src/engines/lint/jb.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const { subprocess } = vi.hoisted(() => ({ subprocess: vi.fn() }));
@@ -100,8 +101,8 @@ describe.each(["jb inspectcode", "roslynator"] as const)(
 				return { stdout, stderr: "", exitCode: 0 };
 			});
 		});
-		afterEach(() => {
-			fs.rmSync(root, { recursive: true, force: true });
+		afterEach(async () => {
+			await removeFixtureDirectory(root);
 		});
 
 		it.each(["single-target", "multi-target", "parenthesized-name"])(

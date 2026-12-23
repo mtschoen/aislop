@@ -11,14 +11,15 @@ import { installCursor, resolveCursorPaths } from "../../src/hooks/install/curso
 import { installGemini, resolveGeminiPaths } from "../../src/hooks/install/gemini.js";
 import { installPi, resolvePiPaths } from "../../src/hooks/install/pi.js";
 import type { HookInstallOpts, HookInstallResult } from "../../src/hooks/install/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const temporaryDirectories: string[] = [];
 
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
 	for (const directory of temporaryDirectories.splice(0)) {
-		fs.rmSync(directory, { recursive: true, force: true });
+		await removeFixtureDirectory(directory);
 	}
 });
 

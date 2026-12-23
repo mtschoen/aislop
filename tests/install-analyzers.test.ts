@@ -11,6 +11,7 @@ import {
 	packageUrl,
 	readManifest,
 } from "../scripts/install-analyzers.mjs";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 interface Manifest {
 	flatContainer: string;
@@ -79,8 +80,8 @@ describe("installAnalyzers", () => {
 		requested = [];
 	});
 
-	afterEach(() => {
-		fs.rmSync(workspace, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(workspace);
 	});
 
 	it("builds the lowercase flat-container URL from the pinned id and version", () => {

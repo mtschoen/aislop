@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scanCommand } from "../src/commands/scan.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { probe, subprocess, tools } = vi.hoisted(() => ({
 	probe: vi.fn(() => true),
@@ -93,9 +94,9 @@ describe("jb excluded findings through scan and scoring", () => {
 		});
 		vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
-		fs.rmSync(root, { recursive: true, force: true });
+		await removeFixtureDirectory(root);
 	});
 
 	it.each([

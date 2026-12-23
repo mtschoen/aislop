@@ -4,10 +4,11 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { AislopConfigSchema, parseConfig } from "../src/config/schema.js";
 import { runEngines } from "../src/engines/orchestrator.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const roots: string[] = [];
-afterEach(() => {
-	for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+afterEach(async () => {
+	for (const root of roots.splice(0)) await removeFixtureDirectory(root);
 });
 
 describe("ordered file overrides", () => {

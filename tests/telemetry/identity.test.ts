@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ensureInstallId, resolveInstallIdPath } from "../../src/telemetry/identity.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const makeTempHome = () => fs.mkdtempSync(path.join(os.tmpdir(), "aislop-telemetry-"));
 
@@ -26,8 +27,8 @@ describe("ensureInstallId", () => {
 		tmpHome = makeTempHome();
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpHome, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpHome);
 	});
 
 	it("creates the file and returns created=true on first run", () => {

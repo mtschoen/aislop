@@ -11,6 +11,7 @@ import {
 	runJbLint,
 } from "../../src/engines/lint/jb.js";
 import type { EngineContext } from "../../src/engines/types.js";
+import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { runSubprocessMock, probeMock } = vi.hoisted(() => ({
 	runSubprocessMock: vi.fn(),
@@ -149,8 +150,8 @@ describe("runJbLint restore-evidence gating", () => {
 		fs.writeFileSync(path.join(tmpDir, "Cold.csproj"), "");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("emits the skip notice instead of inspecting a cold project", async () => {
@@ -227,7 +228,7 @@ describe("runJbLint target failures", () => {
 		root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-jb-failure-"));
 		fs.writeFileSync(path.join(root, "App.sln"), "");
 	});
-	afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+	afterEach(() => removeFixtureDirectory(root));
 
 	it.each([
 		"missing",
@@ -357,8 +358,8 @@ describe("runJbLint inspectcode CLI options", () => {
 		});
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("passes --swea and omits --no-build when analyzing C#", async () => {
@@ -410,8 +411,8 @@ describe("runJbLint time limit", () => {
 		});
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it.each([
@@ -455,9 +456,9 @@ describe("runJbLint .vcxproj skip", () => {
 			return { exitCode: 0, stdout: "Inspecting App.csproj", stderr: "" };
 		});
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		probeMock.mockReturnValue(true);
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("runs jb on a filtered solution and reports the skipped project when targets are missing", async () => {

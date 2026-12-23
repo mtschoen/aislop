@@ -15,6 +15,7 @@ import {
 	SUBPROCESS_SHUTDOWN_GRACE_MS,
 	SubprocessTimeoutError,
 } from "../src/utils/subprocess.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { subprocess, realSubprocessRef } = vi.hoisted(() => ({
 	subprocess: vi.fn(),
@@ -274,8 +275,8 @@ describe("MSBuild-loading C# passes of one scan", () => {
 		});
 	});
 
-	afterEach(() => {
-		fs.rmSync(root, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(root);
 	});
 
 	const drain = async (passes: Promise<unknown>, onBeforeTerminate?: (label: string) => void) => {

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { detectNonAsciiPunctuation } from "../src/engines/ai-slop/non-ascii-punctuation.js";
 import type { EngineContext } from "../src/engines/types.js";
 import { applySuppressions } from "../src/utils/suppress.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 // Built from code points so this test file stays pure ASCII on disk and the rule
 // cannot flag its own fixtures when aislop scans itself.
@@ -25,8 +26,8 @@ let tmpDir: string;
 beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-non-ascii-punctuation-"));
 });
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 const ctx = (rootDirectory: string): EngineContext => ({

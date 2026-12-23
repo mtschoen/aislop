@@ -12,6 +12,7 @@ import { codeQualityEngine } from "../src/engines/code-quality/index.js";
 import type { EngineContext } from "../src/engines/types.js";
 import { resetCsharpParserForTests } from "../src/utils/csharp-parser.js";
 import * as tooling from "../src/utils/tooling.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -51,8 +52,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-complexity-csharp-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 const PRIMARY_CONSTRUCTOR_DECLARATIONS = [

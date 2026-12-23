@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildBuildInfo, gitRevParseHead, resolveCommitSha } from "../src/utils/build-info.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const VALID_SHA_A = "0123456789abcdef0123456789abcdef01234567";
@@ -61,8 +62,8 @@ describe("gitRevParseHead", () => {
 		tmpDir = makeStandaloneTempDir("aislop-build-info-");
 	});
 
-	afterEach(() => {
-		fs.rmSync(tmpDir, { recursive: true, force: true });
+	afterEach(async () => {
+		await removeFixtureDirectory(tmpDir);
 	});
 
 	it("returns the checked-out commit sha in a real git repository", () => {

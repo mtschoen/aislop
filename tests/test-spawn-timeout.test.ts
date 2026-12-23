@@ -9,6 +9,7 @@ import type { EngineContext } from "../src/engines/types.js";
 import { descriptionForRule, labelForRule } from "../src/output/rule-labels.js";
 import { RULE_SCORE_IMPACTS } from "../src/scoring/rule-impact.js";
 import { applySuppressions } from "../src/utils/suppress.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const RULE = "ai-slop/test-spawn-timeout-literal";
 
@@ -52,8 +53,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-test-spawn-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("literal timeouts on real subprocesses in Python tests", () => {

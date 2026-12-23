@@ -7,6 +7,7 @@ import { detectTrivialComments } from "../src/engines/ai-slop/comments.js";
 import { detectSwallowedExceptions } from "../src/engines/ai-slop/exceptions.js";
 import { aiSlopEngine } from "../src/engines/ai-slop/index.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -40,8 +41,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ai-slop-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 // ─── detectTrivialComments ────────────────────────────────────────────────────

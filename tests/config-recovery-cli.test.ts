@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
 const cli = path.resolve("dist/cli.js");
@@ -26,7 +27,7 @@ beforeEach(() => {
 	fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "x", private: true }));
 	fs.writeFileSync(path.join(root, "index.ts"), "export const value = 1;\n");
 });
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+afterEach(() => removeFixtureDirectory(root));
 
 const INVALID_OVERRIDE = "version: 1\noverrides:\n  - engines:\n      lint: false\n";
 
