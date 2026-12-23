@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, it as baseIt, vi } from "vitest";
+import { disableAutoMaintenance } from "./disable-auto-maintenance.js";
 import {
 	FAKE_CURL_FUNCTION,
 	fakeGitFunction,
@@ -230,7 +231,9 @@ const seedRepositoriesInto = (
 	}
 	fs.mkdirSync(targetBareDir, { recursive: true });
 	git(targetBareDir, "init", "-q", "--bare", "--initial-branch=main");
+	disableAutoMaintenance(targetBareDir);
 	git(targetRoot, "init", "-q", "--initial-branch=main", targetWorkDir);
+	disableAutoMaintenance(path.join(targetWorkDir, ".git"));
 	git(targetWorkDir, "config", "user.name", "tester");
 	git(targetWorkDir, "config", "user.email", "tester@example.invalid");
 	git(targetWorkDir, "remote", "add", "origin", pathToFileURL(targetBareDir).href);

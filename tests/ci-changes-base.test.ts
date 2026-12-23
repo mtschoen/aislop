@@ -8,6 +8,7 @@ import { isPathInFixScope } from "../src/commands/fix-scope.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { disableAutoMaintenance } from "./helpers/disable-auto-maintenance.js";
 
 const git = (cwd: string, args: string[]) => execFileSync("git", args, { cwd, stdio: "ignore" });
 const gitOutput = (cwd: string, args: string[]): string =>
@@ -62,6 +63,7 @@ describe("ci --changes --base", () => {
 		seedDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ci-base-seed-"));
 		try {
 			git(seedDirectory, ["init"]);
+			disableAutoMaintenance(path.join(seedDirectory, ".git"));
 			git(seedDirectory, ["config", "user.email", "test@example.com"]);
 			git(seedDirectory, ["config", "user.name", "test"]);
 			git(seedDirectory, ["config", "commit.gpgsign", "false"]);
@@ -214,6 +216,7 @@ describe("fix --changes --base", () => {
 		seedDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-fix-scope-seed-"));
 		try {
 			git(seedDirectory, ["init"]);
+			disableAutoMaintenance(path.join(seedDirectory, ".git"));
 			git(seedDirectory, ["config", "user.email", "test@example.com"]);
 			git(seedDirectory, ["config", "user.name", "test"]);
 			git(seedDirectory, ["config", "commit.gpgsign", "false"]);
