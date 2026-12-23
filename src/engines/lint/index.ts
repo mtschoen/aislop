@@ -17,6 +17,11 @@ import {
 	notSelectedReason,
 	skippedByRequestExecution,
 } from "./csharp-execution.js";
+import {
+	CSHARP_OUT_OF_SCOPE_REASON,
+	outOfScopeExecution,
+	resolveCsharpScope,
+} from "./csharp-scope.js";
 import { notSelectedFailures } from "./csharp-strict-evaluation.js";
 import { runDotnetLint } from "./dotnet.js";
 import { runExpoDoctor } from "./expo-doctor.js";
@@ -167,8 +172,10 @@ export const lintEngine: Engine = {
 		const csharpInventory = languages.includes("csharp")
 			? createCsharpProjectInventory(context)
 			: undefined;
+		const csharpScope = resolveCsharpScope(context);
+		const csharpSelected = languages.includes("csharp") && csharpScope.hasCsharpInput;
 		const wantJbCsharp =
-			languages.includes("csharp") && csharp.projectEvaluation && csharp.jb && installedTools.jb;
+			csharpSelected && csharp.projectEvaluation && csharp.jb && installedTools.jb;
 		const wantJbCpp = languages.includes("cpp") && cpp.jb && installedTools.jb;
 		const jbPromise: Promise<Diagnostic[]> =
 			wantJbCsharp || wantJbCpp
@@ -192,7 +199,7 @@ export const lintEngine: Engine = {
 				);
 		}
 
-		if (languages.includes("csharp")) {
+		if (csharpSelected) {
 			const csharpPasses: Promise<Diagnostic[]>[] = [];
 			if (csharp.projectEvaluation && csharp.roslynator && installedTools.roslynator) {
 				csharpPasses.push(runDotnetLint(context, csharpInventory).then(collectAnalyzerResult));
@@ -202,7 +209,9 @@ export const lintEngine: Engine = {
 			if (csharpPasses.length > 0)
 				add(
 					"csharp",
-					Promise.all(csharpPasses).then((p) => dedupeCsharpDiagnostics(p.flat())),
+					Promise.all(csharpPasses).then((p) =>
+						csharpScope.filter(dedupeCsharpDiagnostics(p.flat())),
+					),
 				);
 		}
 
@@ -211,6 +220,8 @@ export const lintEngine: Engine = {
 		// scan summary would otherwise launder into a misleading "done (0 issues)".
 		const missingTools = findMissingTools(context, LINT_TOOL_REQUIREMENTS);
 		const notSelected: AnalyzerExecution[] = [];
+		// Passes left out only because of the scan scope: recorded, never a failure.
+		const outOfScope: AnalyzerExecution[] = [];
 		if (languages.includes("csharp")) {
 			const requested = new Set(context.skippedEngines);
 			for (const [tool, name] of [
@@ -223,9 +234,12 @@ export const lintEngine: Engine = {
 				}
 				const reason = notSelectedReason(tool, csharp, installedTools);
 				if (reason) notSelected.push(notSelectedExecution(context, tool, reason, csharpInventory));
+				else if (!csharpScope.hasCsharpInput)
+					outOfScope.push(outOfScopeExecution(context, tool, csharpInventory));
 			}
 		}
 		failures.push(...notSelectedFailures(context, notSelected));
+		notSelected.push(...outOfScope);
 		if (promises.length === 0) {
 			return withMissingTools(
 				{
@@ -234,7 +248,10 @@ export const lintEngine: Engine = {
 					elapsed: 0,
 					skipped: true,
 					...(failures.length > 0 ? { failures, failed: true } : {}),
-					skipReason: "no linter for the detected languages",
+					skipReason:
+						outOfScope.length > 0
+							? CSHARP_OUT_OF_SCOPE_REASON
+							: "no linter for the detected languages",
 					...(notSelected.length > 0 ? { executions: notSelected } : {}),
 				},
 				missingTools,

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { isPathExcluded, normalizeExcludePatterns } from "../../utils/exclude.js";
+import { readScopeDiscoveryFailure } from "../../utils/git.js";
 import {
 	isSafeRegularProjectFile,
 	isWithinProject,
@@ -196,18 +197,6 @@ const looksBinary = (absolutePath: string): boolean => {
 	}
 };
 
-const SCOPE_DISCOVERY_FAILURE = Symbol.for("aislop.scopeDiscoveryFailure");
-
-interface ScopedCandidateArray extends Array<string> {
-	[SCOPE_DISCOVERY_FAILURE]?: string;
-}
-
-const readScopeDiscoveryFailure = (context: EngineContext): string | undefined => {
-	if (context.trackedArtifactFiles === undefined) return undefined;
-	const candidates: ScopedCandidateArray = context.trackedArtifactFiles;
-	return candidates[SCOPE_DISCOVERY_FAILURE];
-};
-
 const resolveScopedCandidateSet = (context: EngineContext): Set<string> | null => {
 	if (context.trackedArtifactFiles === undefined) return null;
 	const selected = new Set<string>();
@@ -221,7 +210,8 @@ const resolveScopedCandidateSet = (context: EngineContext): Set<string> | null =
 export const inspectCommittedArtifacts = async (
 	context: EngineContext,
 ): Promise<CommittedArtifactsRunResult> => {
-	const scopeFailure = readScopeDiscoveryFailure(context);
+	const scopeFailure =
+		context.trackedArtifactFiles && readScopeDiscoveryFailure(context.trackedArtifactFiles);
 	const inventory = listTrackedFiles(context.rootDirectory);
 	if (inventory.kind === "not-a-repository") {
 		return { diagnostics: [], missingTools: [], failures: [] };

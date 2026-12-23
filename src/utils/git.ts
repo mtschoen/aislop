@@ -17,6 +17,10 @@ const markScopeDiscoveryFailed = (stderr: string | null | undefined): string[] =
 	return files;
 };
 
+/** Why git could not list this scoped file list, or undefined when it did. */
+export const readScopeDiscoveryFailure = (files: string[]): string | undefined =>
+	(files as string[] & { [SCOPE_DISCOVERY_FAILURE]?: string })[SCOPE_DISCOVERY_FAILURE];
+
 const runGit = (cwd: string, gitArguments: string[]) =>
 	spawnSync("git", gitArguments, {
 		cwd,

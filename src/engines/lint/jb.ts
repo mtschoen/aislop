@@ -67,6 +67,8 @@ export const parseJbXml = (
 	xml: string,
 	rootDirectory: string,
 	options: JbParseOptions,
+	// jb writes File relative to the directory of the solution or project it inspected.
+	targetDirectory = rootDirectory,
 ): Diagnostic[] => {
 	const severityByType = new Map<string, JbSeverity>();
 	const typeTagRe = /<IssueType\b[^>]*\/?>/g;
@@ -102,7 +104,11 @@ export const parseJbXml = (
 		// jb reports File with backslash separators regardless of host OS, and on
 		// Linux path.sep never matches them, so normalize before relativizing to
 		// keep diagnostic paths forward-slashed on every OS.
-		const relative = projectRelativePosix(rootDirectory, file.replace(/\\/g, "/"));
+		const reported = file.replace(/\\/g, "/");
+		const relative = projectRelativePosix(
+			rootDirectory,
+			targetDirectory === rootDirectory ? reported : path.resolve(targetDirectory, reported),
+		);
 		const lineRaw = attribute(tag, "Line");
 		result.push({
 			filePath: relative,
@@ -246,7 +252,12 @@ const analyzeJbTarget = async (
 			);
 		}
 		return {
-			diagnostics: parseJbXml(xml, context.rootDirectory, parseOptions),
+			diagnostics: parseJbXml(
+				xml,
+				context.rootDirectory,
+				parseOptions,
+				path.dirname(path.resolve(context.rootDirectory, target)),
+			),
 			failures: [],
 			stdout: result.stdout,
 			stderr: result.stderr,
