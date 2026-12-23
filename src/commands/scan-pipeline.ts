@@ -1,5 +1,6 @@
 import path from "node:path";
 import { type AislopConfig, findConfigDir, RULES_FILE } from "../config/index.js";
+import { holdsCsharpInput } from "../engines/lint/csharp-scope.js";
 import type { SkippableEngine } from "../engines/lint/skippable-engines.js";
 import { shouldRunDependencyAudit } from "../engines/security/audit.js";
 import type { EngineConfig, EngineResult } from "../engines/types.js";
@@ -22,6 +23,21 @@ export interface PreparedScan {
 	projectInfo: Awaited<ReturnType<typeof discoverProject>>;
 	dependencyAuditLanguages: Language[];
 }
+
+// A .csproj, .props or markup change is not a source file, so a scoped language
+// list built from source files can miss that the C# passes have work to do.
+const withChangedCsharpProject = (
+	languages: Language[],
+	scanScope: ScanFileScope,
+	manifestLanguages: Language[],
+): Language[] => {
+	if (scanScope.dependencyAuditScope !== "files" || languages.includes("csharp")) return languages;
+	if (!holdsCsharpInput(scanScope.trackedArtifactFiles ?? [])) return languages;
+	const isCsharpProject =
+		manifestLanguages.includes("csharp") ||
+		detectSourceLanguages(scanScope.projectFiles).includes("csharp");
+	return isCsharpProject ? [...languages, "csharp"] : languages;
+};
 
 export const prepareScan = async (
 	resolvedDir: string,
@@ -47,16 +63,22 @@ export const prepareScan = async (
 		includePatterns: config.include,
 		sourceFiles: scanScope.files,
 	});
-	const sourceLanguages = detectSourceLanguages([...scanScope.files, ...scanScope.testFiles]);
+	const scopedLanguages = detectSourceLanguages([...scanScope.files, ...scanScope.testFiles]);
+	const dependencyAuditLanguages = detectManifestLanguages(resolvedDir);
+	const languages = withChangedCsharpProject(
+		scopedLanguages.length > 0 ? scopedLanguages : discoveredProject.languages,
+		scanScope,
+		dependencyAuditLanguages,
+	);
 	return {
 		resolvedDir,
 		excludePatterns,
 		scanScope,
 		projectInfo: {
 			...discoveredProject,
-			languages: sourceLanguages.length > 0 ? sourceLanguages : discoveredProject.languages,
+			languages,
 		},
-		dependencyAuditLanguages: detectManifestLanguages(resolvedDir),
+		dependencyAuditLanguages,
 	};
 };
 

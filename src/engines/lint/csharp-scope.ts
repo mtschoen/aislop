@@ -36,6 +36,10 @@ export interface CsharpScope {
 	filter: (diagnostics: Diagnostic[]) => Diagnostic[];
 }
 
+/** Whether any of these paths is a C# source or a file that shapes the C# build. */
+export const holdsCsharpInput = (filePaths: readonly string[]): boolean =>
+	filePaths.some((filePath) => CSHARP_INPUT_EXTENSIONS.has(path.extname(filePath).toLowerCase()));
+
 const UNRESTRICTED: CsharpScope = { hasCsharpInput: true, filter: (diagnostics) => diagnostics };
 
 export const resolveCsharpScope = (context: EngineContext): CsharpScope => {
@@ -58,9 +62,7 @@ export const resolveCsharpScope = (context: EngineContext): CsharpScope => {
 	);
 
 	return {
-		hasCsharpInput: relativePaths.some((relativePath) =>
-			CSHARP_INPUT_EXTENSIONS.has(path.posix.extname(relativePath).toLowerCase()),
-		),
+		hasCsharpInput: holdsCsharpInput(relativePaths),
 		filter: (diagnostics) =>
 			diagnostics.filter(
 				(diagnostic) =>

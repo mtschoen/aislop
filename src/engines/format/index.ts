@@ -1,3 +1,4 @@
+import { CSHARP_OUT_OF_SCOPE_REASON, resolveCsharpScope } from "../lint/csharp-scope.js";
 import { findMissingTools, type ToolRequirement, withMissingTools } from "../missing-tools.js";
 import type { Diagnostic, Engine, EngineContext, EngineFailure, EngineResult } from "../types.js";
 import { runBiomeFormat } from "./biome.js";
@@ -60,12 +61,14 @@ export const formatEngine: Engine = {
 			add("php-cs-fixer", runGenericFormatter(context, "php"));
 		}
 
-		if (
+		const csharpSelected =
 			languages.includes("csharp") &&
 			installedTools.dotnet &&
-			context.config.lint.csharp?.projectEvaluation === true
-		) {
-			add("dotnet format", runDotnetFormat(context));
+			context.config.lint.csharp?.projectEvaluation === true;
+		const csharpScope = resolveCsharpScope(context);
+		if (csharpSelected && csharpScope.hasCsharpInput) {
+			// dotnet format reads the whole solution; only scoped files are reported.
+			add("dotnet format", runDotnetFormat(context).then(csharpScope.filter));
 		}
 
 		if (languages.includes("cpp") && installedTools["clang-format"]) {
@@ -83,7 +86,9 @@ export const formatEngine: Engine = {
 					diagnostics,
 					elapsed: 0,
 					skipped: true,
-					skipReason: "no formatter for the detected languages",
+					skipReason: csharpSelected
+						? CSHARP_OUT_OF_SCOPE_REASON
+						: "no formatter for the detected languages",
 				},
 				missingTools,
 			);
