@@ -92,6 +92,61 @@
               "reason": "No new script or test finding was introduced; unrelated remediation would widen the maintenance pull request"
             }
           ]
+        },
+        {
+          "timestamp": "2026-12-23T07:22:56Z",
+          "head": "19c3a21c046876aa7294ee31e9206f33b78a73d7",
+          "automated": [
+            {
+              "kind": "git_refresh",
+              "action": "Fetched with prune from the Gitea and GitHub fork remotes and pruned worktree records",
+              "detail": "fleet and origin; 5 and 8 deleted remote-tracking refs removed"
+            }
+          ],
+          "user_authorized": [
+            {
+              "kind": "stale_worktree",
+              "action": "Removed 22 clean worktrees whose commits are contained in merged pull requests",
+              "detail": "jb-load-gate-226 node_modules link removed first; format-csharp-subcommands needed a second pass after git reported Directory not empty"
+            },
+            {
+              "kind": "branch",
+              "action": "Deleted 22 local branches whose tips are contained in merged pull request heads",
+              "detail": "git diff --stat against schoen/main recorded before each deletion; remote branches untouched"
+            }
+          ],
+          "rejected": [
+            {
+              "kind": "stale_worktree",
+              "action": "Kept format-warning-272-30",
+              "detail": "branch fix/format-warning-272-30",
+              "reason": "Pull request 278 closed without merging"
+            },
+            {
+              "kind": "stale_worktree",
+              "action": "Kept windows-test-flakes",
+              "detail": "branch fix/windows-test-flakes",
+              "reason": "Another session was running tests in it"
+            },
+            {
+              "kind": "empty_directory",
+              "action": "Kept the nested empty aislop-worktrees/aislop-worktrees husk in the primary checkout",
+              "detail": "zero files",
+              "reason": "Outside the allowed deletions"
+            },
+            {
+              "kind": "scratch_files",
+              "action": "Kept loose logs beside the sibling worktrees",
+              "detail": "full-run.txt, sc-before.txt, status-poll.txt, trace.txt, val.txt, poll.pid",
+              "reason": "Untracked files are never deleted"
+            },
+            {
+              "kind": "primary_checkout",
+              "action": "Left the primary checkout detached and local schoen/main 50 commits behind",
+              "detail": "HEAD 833ab16",
+              "reason": "Not on the default branch; no checkout was switched"
+            }
+          ]
         }
       ]
     }
