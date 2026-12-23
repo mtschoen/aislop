@@ -25,6 +25,7 @@ const makeContext = (files: string[], repeatedLiteralThreshold?: number): Engine
 			...(repeatedLiteralThreshold === undefined ? {} : { repeatedLiteralThreshold }),
 		},
 		security: { audit: true, auditTimeout: 25000 },
+		lint: { typecheck: false, expoDoctor: false },
 	},
 });
 

@@ -17,6 +17,7 @@ const makeContext = (files: string[]): EngineContext => ({
 	config: {
 		quality: { maxFunctionLoc: 80, maxFileLoc: 400, maxNesting: 4, maxParams: 6 },
 		security: { audit: true, auditTimeout: 25000 },
+		lint: { typecheck: false, expoDoctor: false },
 	},
 });
 

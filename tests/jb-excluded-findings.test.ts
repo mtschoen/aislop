@@ -74,6 +74,7 @@ describe("jb excluded findings through scan and scoring", () => {
 			jb: true,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: [],
+			msbuildProperties: [],
 		};
 		tools.mockResolvedValue({ jb: true });
 		subprocess.mockImplementation(async (command: string, arguments_: string[]) => {

@@ -219,7 +219,7 @@ describe("L3: a failed npm or pnpm run is not complete", () => {
 
 	const pnpmFailed = { stdout: findingReport, stderr: "interrupted", exitCode: 2 };
 	const fallbackTools = () =>
-		runSubprocess.mock.calls.map(([command, args = []]: [string, string[]?]) => {
+		runSubprocess.mock.calls.map(([command, args = []]) => {
 			const executable = [command, ...args].at(-3) ?? command;
 			return path.win32.basename(executable, path.win32.extname(executable)).toLowerCase();
 		});

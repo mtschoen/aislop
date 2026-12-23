@@ -32,7 +32,7 @@ const buildContext = (
 	config: {
 		quality: { maxFunctionLoc: 80, maxFileLoc: 400, maxNesting: 5, maxParams: 6 },
 		security: { audit: false, auditTimeout: 0 },
-		lint: { typecheck: false },
+		lint: { typecheck: false, expoDoctor: false },
 		aiSlop,
 	},
 });
@@ -367,7 +367,7 @@ describe("registration", () => {
 });
 
 describe("issue126 structural JavaScript spawn calls", () => {
-	it.each([
+	it.each<[string, number]>([
 		...[
 			"execSync",
 			"spawnSync",
@@ -376,7 +376,7 @@ describe("issue126 structural JavaScript spawn calls", () => {
 			"child_process.execFile",
 			"childProcess.exec",
 			"childProcess.execFile",
-		].map((callee) => [`${callee}('tool', {timeout: 10});`, 1]),
+		].map((callee): [string, number] => [`${callee}('tool', {timeout: 10});`, 1]),
 		["execSync('tool', {timeout: (10 * (1000))});", 1],
 		["execSync('tool', {timeout: (10) * 1000});", 1],
 		["execSync('tool', {timeout: 10, [`time${suffix}`]: 0});", 0],
@@ -436,8 +436,8 @@ describe("issue126 structural JavaScript spawn calls", () => {
 			"child_process.spawnSync",
 			"child_process['exec']",
 			"nested.child_process.exec",
-		].map((callee) => [`${callee}('tool', {timeout: 10});`, 0]),
-	] as const)("issue126 %s", async (source, count) => {
+		].map((callee): [string, number] => [`${callee}('tool', {timeout: 10});`, 0]),
+	])("issue126 %s", async (source, count) => {
 		writeFile("src/cli.test.ts", [source]);
 		expect(await detectTestSpawnTimeouts(buildContext(["typescript"]))).toHaveLength(count);
 	});

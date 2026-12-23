@@ -85,7 +85,7 @@ describe("manifest-only scopes keep project languages for dependency work", () =
 				dependencyAuditFiles: [path.join(tmpDir, "package.json")],
 				dependencyAuditScope: "scoped",
 				scopeLabel: "changed files",
-			} as unknown as Parameters<typeof createEngineContext>[3]["scope"],
+			} as unknown as NonNullable<Parameters<typeof createEngineContext>[3]>["scope"],
 			dependencyAuditLanguages: ["typescript"],
 		});
 

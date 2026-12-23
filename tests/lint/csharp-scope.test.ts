@@ -95,6 +95,7 @@ describe("C# lint passes under a scoped scan", () => {
 			jb: true,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: [],
+			msbuildProperties: [],
 		};
 		context = {
 			rootDirectory: root,

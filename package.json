@@ -45,7 +45,7 @@
 		"dev": "tsdown --watch",
 		"build": "tsdown",
 		"prepare": "tsdown && node scripts/install-analyzers.mjs",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
 		"gen:schema": "node --experimental-strip-types scripts/gen-config-schema.mjs",
 		"test": "pnpm build && vitest run",
 		"test:coverage": "vitest run --coverage",

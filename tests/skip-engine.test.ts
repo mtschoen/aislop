@@ -163,6 +163,7 @@ describe("--skip-engine at the CI boundary", () => {
 			jb: true,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: [],
+			msbuildProperties: [],
 		};
 		configuration.ci.failBelow = 0;
 		tools.mockResolvedValue({ roslynator: true, jb: true });
@@ -208,7 +209,7 @@ describe("--skip-engine at the CI boundary", () => {
 			"roslynator (App.sln)",
 		]);
 
-		const jbMarker = skipped.report.engines.lint.executions.find(
+		const jbMarker = skipped.report.engines.lint.executions!.find(
 			(execution) => execution.tool === "jb inspectcode",
 		);
 		expect(jbMarker).toMatchObject({
@@ -220,8 +221,8 @@ describe("--skip-engine at the CI boundary", () => {
 		// Rebuild the full report from the skipped one: the same fixture differs in nothing else.
 		const expected = withoutTimings(full.report);
 		const actual = withoutTimings(skipped.report);
-		expect(actual.engines.lint.executions.find((e) => e.tool === "roslynator")).toEqual(
-			expected.engines.lint.executions.find((e) => e.tool === "roslynator"),
+		expect(actual.engines.lint.executions!.find((e) => e.tool === "roslynator")).toEqual(
+			expected.engines.lint.executions!.find((e) => e.tool === "roslynator"),
 		);
 		expect({
 			...actual,
@@ -304,7 +305,7 @@ describe("--skip-engine at the CI boundary", () => {
 	it("reports a skip request that matches no pass in this project", async () => {
 		const { report } = await run(["lint.cpp.jb"]);
 		expect(report.skippedByRequest).toEqual(["lint.cpp.jb"]);
-		expect(report.engines.lint.executions.map((e) => e.status)).toEqual(["ran", "ran"]);
+		expect(report.engines.lint.executions!.map((e) => e.status)).toEqual(["ran", "ran"]);
 	});
 
 	it("is deterministic: the same flag gives the same report", async () => {
@@ -317,7 +318,7 @@ describe("--skip-engine at the CI boundary", () => {
 		configuration.lint.csharp.roslynator = false;
 		const { report } = await run(["lint.csharp.jb"]);
 		const byTool = Object.fromEntries(
-			report.engines.lint.executions.map((e) => [e.tool, e.status]),
+			report.engines.lint.executions!.map((e) => [e.tool, e.status]),
 		);
 		expect(byTool).toEqual({ "jb inspectcode": "skipped-by-request", roslynator: "not-selected" });
 	});

@@ -27,6 +27,7 @@ const csharpContext = (
 				jbSeverityFloor: "WARNING",
 				jbExcludeTypes: [],
 			},
+			expoDoctor: false,
 		},
 	},
 });

@@ -24,7 +24,7 @@ const buildContext = (languages: EngineContext["languages"]): EngineContext => (
 	config: {
 		quality: { maxFunctionLoc: 80, maxFileLoc: 400, maxNesting: 5, maxParams: 6 },
 		security: { audit: false, auditTimeout: 0 },
-		lint: { typecheck: false },
+		lint: { typecheck: false, expoDoctor: false },
 	},
 });
 
@@ -296,7 +296,7 @@ describe("issue126 structural JavaScript tautologies", () => {
 			diagnostics.filter((diagnostic) => diagnostic.rule === "ai-slop/tautological-test"),
 		).toHaveLength(count * 3);
 	});
-	it.each([
+	it.each<[string, number]>([
 		["expect(true).toBe(true, extra);", 0],
 		["expect(true, extra).toBe(true);", 0],
 		["expect(true).toBeTruthy(extra);", 0],
@@ -310,10 +310,10 @@ describe("issue126 structural JavaScript tautologies", () => {
 			"a\u200cexpect",
 			String.raw`\u0061expect`,
 			"object.expect",
-		].map((callee) => [`${callee}(true).toBe(true);`, 0]),
+		].map((callee): [string, number] => [`${callee}(true).toBe(true);`, 0]),
 		["object.assert.equal(1, 1);", 0],
 		["assert['equal'](1, 1);", 0],
-	] as const)("issue126 callee and arity %s", async (source, count) => {
+	])("issue126 callee and arity %s", async (source, count) => {
 		writeFile("src/value.test.ts", source);
 		const diagnostics = await detectTautologicalTests(buildContext(["typescript"]));
 		expect(

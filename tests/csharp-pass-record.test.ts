@@ -77,6 +77,7 @@ describe("C# pass execution record", () => {
 			jb: true,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: [],
+			msbuildProperties: [],
 		};
 		context = {
 			rootDirectory: root,
@@ -405,7 +406,7 @@ describe("C# pass execution record", () => {
 				fs.unlinkSync(path.join(root, "App.sln"));
 				fs.rmSync(path.join(root, "Two", "obj", "project.assets.json"));
 				context.config.lint.csharp = {
-					...context.config.lint.csharp,
+					...context.config.lint.csharp!,
 					roslynator: false,
 					jbProjects,
 				};
@@ -438,7 +439,7 @@ describe("C# pass execution record", () => {
 		])(
 			"records the intersection of the --project scope %s and the solution members",
 			async (jbProjects, analyzedProjects) => {
-				context.config.lint.csharp = { ...context.config.lint.csharp, jbProjects };
+				context.config.lint.csharp = { ...context.config.lint.csharp!, jbProjects };
 				const result = await runWithJb(CLEAN_REPORT);
 				expect(toolRecord(result, "jb inspectcode")).toMatchObject({
 					status: "ran",

@@ -231,6 +231,7 @@ describe("MSBuild-loading C# passes of one scan", () => {
 			roslynator: true,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: [],
+			msbuildProperties: [],
 		};
 		context = {
 			rootDirectory: root,

@@ -209,7 +209,9 @@ describe("architecture rule matchers", () => {
 		const originalReadFileSync = fs.readFileSync;
 		vi.spyOn(fs, "readFileSync").mockImplementation((requestedPath, options) => {
 			if (requestedPath === filePath) throw new Error("permission denied");
-			return originalReadFileSync(requestedPath, options as never);
+			return originalReadFileSync(requestedPath, options as never) as ReturnType<
+				typeof fs.readFileSync
+			>;
 		});
 
 		const diagnostics = await checkRules(contextFor(filePath), [

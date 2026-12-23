@@ -295,7 +295,7 @@ describe("runSubprocess timeout under event-loop starvation", () => {
 				if (String(target).startsWith("/proc/")) {
 					return "999999 (node) R 1 1 1";
 				}
-				return readFileSync(target, options as BufferEncoding);
+				return readFileSync(target, options);
 			});
 
 			try {
@@ -383,7 +383,7 @@ describe("runSubprocess timeout under event-loop starvation", () => {
 						expect(terminated).toBe(true);
 					}
 				} else {
-					fakeChild.exitCode = 0;
+					Object.assign(fakeChild, { exitCode: 0 });
 					fakeChild.emit("close", 0);
 					await expect(promise).resolves.toEqual({ stdout: "ok", stderr: "", exitCode: 0 });
 					if (scenario.mode === "os-exited-before-reap") {

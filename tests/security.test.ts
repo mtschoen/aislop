@@ -25,6 +25,7 @@ const makeContext = (files?: string[]): EngineContext => ({
 			maxParams: 6,
 		},
 		security: { audit: true, auditTimeout: 25000 },
+		lint: { typecheck: false, expoDoctor: false },
 	},
 });
 

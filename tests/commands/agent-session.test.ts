@@ -14,7 +14,7 @@ const worktreeState = (root: string, worktreePath: string) => ({
 		originalRoot: root,
 		path: worktreePath,
 		name: "agent-test",
-		created: true,
+		created: true as const,
 	},
 });
 

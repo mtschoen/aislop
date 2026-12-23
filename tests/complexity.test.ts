@@ -29,6 +29,7 @@ const makeContext = (
 			...qualityOverrides,
 		},
 		security: { audit: true, auditTimeout: 25000 },
+		lint: { typecheck: false, expoDoctor: false },
 	},
 });
 

@@ -160,7 +160,7 @@ describe("framework adapters", () => {
 
 	it("registers a Nuxt build hook and runs through the injected runner", async () => {
 		const calls: AislopRunRequest[] = [];
-		let callback: (() => Promise<void>) | null = null;
+		const callbacks: Array<() => Promise<void>> = [];
 		const module = createAislopNuxtModule({ enabled: true, runner: recordingRunner(calls) });
 		expect(module.meta.name).toBe("@scanaislop/nuxt");
 		expect(module.meta.configKey).toBe("aislop");
@@ -170,12 +170,12 @@ describe("framework adapters", () => {
 			{
 				hook(name, cb) {
 					expect(name).toBe("build:before");
-					callback = cb;
+					callbacks.push(cb);
 				},
 			},
 		);
 
-		await callback?.();
+		await callbacks.at(-1)?.();
 		expect(calls).toHaveLength(1);
 		expect(calls[0]?.framework).toBe("nuxt");
 	});

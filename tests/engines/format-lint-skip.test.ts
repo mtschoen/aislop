@@ -57,7 +57,7 @@ describe("format/lint engines skip honestly when no runner applies", () => {
 				...context.config,
 				lint: {
 					...context.config.lint,
-					csharp: { ...context.config.lint.csharp, projectEvaluation: true },
+					csharp: { ...context.config.lint.csharp!, projectEvaluation: true },
 				},
 			},
 		});

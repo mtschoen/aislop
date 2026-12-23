@@ -75,6 +75,7 @@ describe("C# analyzer execution at the CI boundary", () => {
 			jb: false,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: [],
+			msbuildProperties: [],
 		};
 		configuration.ci.failBelow = 0;
 		tools.mockResolvedValue({ roslynator: true, jb: true });

@@ -68,6 +68,7 @@ describe.each(["jb inspectcode", "roslynator"] as const)(
 				roslynator: true,
 				jbSeverityFloor: "WARNING",
 				jbExcludeTypes: [],
+				msbuildProperties: [],
 			};
 			context = {
 				rootDirectory: root,

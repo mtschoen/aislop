@@ -18,7 +18,7 @@ AI-pattern, architecture, and security checks; density-aware score out of 100.
 ```bash
 pnpm install           # Install dependencies
 pnpm build             # Build with tsdown (cleans dist itself)
-pnpm typecheck         # tsc --noEmit
+pnpm typecheck         # tsc --noEmit for src, then src + tests (tsconfig.test.json)
 pnpm test              # Build + vitest run
 pnpm vitest run        # Tests without rebuilding (faster iteration)
 pnpm test:coverage     # V8 line coverage and Cobertura output

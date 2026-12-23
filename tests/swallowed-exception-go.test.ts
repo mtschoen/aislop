@@ -44,6 +44,15 @@ afterEach(async () => {
 	await removeFixtureDirectory(root);
 });
 
+type GoShadowCase = [
+	parameters: string,
+	local: string,
+	shadowed: boolean,
+	tail?: string,
+	result?: string,
+	label?: string,
+];
+
 describe("detectSwallowedExceptions (Go blank identifier)", () => {
 	it("flags a dropped error from a function that returns error", async () => {
 		write(
@@ -187,7 +196,7 @@ describe("detectSwallowedExceptions (Go blank identifier)", () => {
 		expect(await flaggedLines()).toEqual(["pkg/use.go:4"]);
 	});
 
-	it.each([
+	it.each<GoShadowCase>([
 		["", '\tload := func() (string, error) { return "", nil }', true],
 		["load Loader", "", true],
 		["load, fallback Loader", "", true],
@@ -203,7 +212,9 @@ describe("detectSwallowedExceptions (Go blank identifier)", () => {
 			"func() R\u00e9sultat",
 			"t\u00e9mps.Time",
 			"Value\u0661",
-		].map((result, index) => ["load Loader", "", true, "", result, `F5-${index + 1}`] as const),
+		].map(
+			(result, index): GoShadowCase => ["load Loader", "", true, "", result, `F5-${index + 1}`],
+		),
 		["load, fallback func() (string, error)", "", true],
 		["callback func(load int) (string, error)", "", false],
 		["callback func(load int) struct{}", "", false],
@@ -225,9 +236,9 @@ describe("detectSwallowedExceptions (Go blank identifier)", () => {
 		["", "\t_ = func () func(load int) int {", false, "\treturn nil\n\t}"],
 		["", "\t_ = func (load Loader) func(other int) int {", true, "\treturn nil\n\t}"],
 		...["[1]int", "map[string][]byte", "<-chan []byte", "time.Time", "func() int"].flatMap(
-			(result) => [
-				["", "", false, "\treturn nil", `func(load int) ${result}`] as const,
-				["", `\t_ = func() func(load int) ${result} {`, false, "\treturn nil\n\t}"] as const,
+			(result): GoShadowCase[] => [
+				["", "", false, "\treturn nil", `func(load int) ${result}`],
+				["", `\t_ = func() func(load int) ${result} {`, false, "\treturn nil\n\t}"],
 			],
 		),
 	])(

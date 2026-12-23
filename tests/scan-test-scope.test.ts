@@ -7,6 +7,7 @@ import { scanCommand } from "../src/commands/scan.js";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import type { AislopConfig } from "../src/config/index.js";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
+import { asScanCompletion } from "./helpers/scan-completion.js";
 
 let tmpDir: string;
 
@@ -117,7 +118,7 @@ describe("test scan scope", () => {
 		const completion = await runJsonScan(buildConfig(["src"]));
 		const report = readJsonReport();
 
-		expect(completion.scoreable).toBe(true);
+		expect(asScanCompletion(completion).scoreable).toBe(true);
 		expect(report.scoreable).toBe(true);
 		expect(report.coverage).toMatchObject({
 			scoreable: true,
@@ -136,7 +137,9 @@ describe("test scan scope", () => {
 		}
 		const largeProject = await runJsonScan(buildConfig());
 
-		expect(largeProject.score).toBeGreaterThan(smallProject.score);
+		expect(asScanCompletion(largeProject).score).toBeGreaterThan(
+			asScanCompletion(smallProject).score!,
+		);
 	});
 
 	it("reports production and test files in the score and JSON coverage", async () => {
@@ -147,7 +150,7 @@ describe("test scan scope", () => {
 		const completion = await runJsonScan(buildConfig());
 		const report = readJsonReport();
 
-		expect(completion.scoreable).toBe(true);
+		expect(asScanCompletion(completion).scoreable).toBe(true);
 		expect(report.scoreable).toBe(true);
 		expect(report.score).not.toBeNull();
 		expect(report.summary.files).toBe(3);
@@ -161,7 +164,7 @@ describe("test scan scope", () => {
 		const completion = await runJsonScan(buildConfig());
 		const report = readJsonReport();
 
-		expect(completion.scoreable).toBe(true);
+		expect(asScanCompletion(completion).scoreable).toBe(true);
 		expect(report.scoreable).toBe(true);
 		expect(report.score).not.toBeNull();
 		expect(report.summary.files).toBe(1);

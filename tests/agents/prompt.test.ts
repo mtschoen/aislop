@@ -8,6 +8,7 @@ const diag = (overrides: Partial<Diagnostic> = {}): Diagnostic => ({
 	rule: "ai-slop/narrative-comment",
 	severity: "warning",
 	message: "Narrative comment explains obvious code",
+	help: "",
 	line: 1,
 	column: 1,
 	category: "AI slop",

@@ -173,7 +173,13 @@ describe("scanCommand reporting for C#/C++ project with tooling package.json", (
 		const { scanCommand } = await import("../src/commands/scan.js");
 		const { DEFAULT_CONFIG } = await import("../src/config/defaults.js");
 		vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-		await scanCommand(projectDir, DEFAULT_CONFIG, { printBrand: false, verbose: false });
+		await scanCommand(projectDir, DEFAULT_CONFIG, {
+			changes: false,
+			staged: false,
+			json: false,
+			printBrand: false,
+			verbose: false,
+		});
 		const out = stripAnsi(
 			vi
 				.mocked(process.stdout.write)

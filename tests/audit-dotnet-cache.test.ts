@@ -288,7 +288,7 @@ describe("audit-dotnet-cache", () => {
 			[
 				async () => ({ stdout: "", stderr: "network error", exitCode: 1 }),
 				async () => {
-					throw new SubprocessTimeoutError("dotnet", 5000, "", "");
+					throw new SubprocessTimeoutError("dotnet", "", "");
 				},
 				async () => ({ stdout: '{"unrelated":true}', stderr: "", exitCode: 0 }),
 				async () => {
@@ -324,7 +324,7 @@ describe("audit-dotnet-cache", () => {
 		const handlers = [
 			async () => ({ stdout: "", stderr: "boom", exitCode: 1 }),
 			async () => {
-				throw new SubprocessTimeoutError("dotnet", 1000, "", "");
+				throw new SubprocessTimeoutError("dotnet", "", "");
 			},
 			async () => ({ stdout: "not json", stderr: "", exitCode: 0 }),
 		];
@@ -504,7 +504,7 @@ describe("audit-dotnet-cache", () => {
 							{
 								id: "GHSA-5crp-9r3c-p9vr",
 								reason: "Accepted in test",
-								until: "2099-01-01",
+								expires: "2099-01-01",
 							},
 						],
 					},
@@ -572,11 +572,11 @@ describe("audit-dotnet-cache", () => {
 			},
 		];
 
-		const json = buildJsonOutput(results, { score: 100, label: "Healthy", breakdown: {} }, 1, 12, {
+		const json = buildJsonOutput(results, { score: 100, label: "Healthy" }, 1, 12, {
 			scoreable: true,
-			languages: ["csharp"],
-			frameworks: [],
-			reasons: [],
+			dominantUnsupported: null,
+			supportedFiles: 1,
+			unsupportedFiles: 0,
 		});
 		expect(json.engines.security.dotnetAudit).toEqual([
 			{ project: "src/App/App.csproj", cacheHit: true, ageMs: 120_000 },

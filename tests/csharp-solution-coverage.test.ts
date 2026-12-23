@@ -223,6 +223,7 @@ describe("roslynator pass against a solution with an unanalyzed member", () => {
 			jb: false,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: [],
+			msbuildProperties: [],
 		};
 		context = {
 			rootDirectory: root,
@@ -394,6 +395,7 @@ describe("roslynator solution run with user excludes", () => {
 			jb: false,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: [],
+			msbuildProperties: [],
 		};
 		context = {
 			rootDirectory: root,

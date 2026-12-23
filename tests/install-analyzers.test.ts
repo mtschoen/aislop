@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import AdmZip from "adm-zip";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-// @ts-expect-error the installer is a plain ESM script without type declarations
 import {
 	installAnalyzers,
 	isInstalled,
@@ -27,13 +26,13 @@ interface Manifest {
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 const sha512 = (bytes: Buffer): string => createHash("sha512").update(bytes).digest("base64");
 
-const buildPackage = (folder: string, assemblies: Record<string, string>): Buffer => {
+const buildPackage = (folder: string, assemblies: Record<string, string>): Buffer<ArrayBuffer> => {
 	const archive = new AdmZip();
 	for (const [name, content] of Object.entries(assemblies)) {
 		archive.addFile(`${folder}/${name}`, Buffer.from(content));
 	}
 	archive.addFile("analyzers/dotnet/roslyn5.0/cs/Other.dll", Buffer.from("unpinned"));
-	return archive.toBuffer();
+	return Buffer.from(archive.toBuffer());
 };
 
 const makeManifest = (
@@ -63,11 +62,11 @@ describe("installAnalyzers", () => {
 	};
 	let workspace: string;
 	let directory: string;
-	let nupkg: Buffer;
+	let nupkg: Buffer<ArrayBuffer>;
 	let manifest: Manifest;
 	let requested: string[];
 
-	const fetchBytes = async (url: string): Promise<Buffer> => {
+	const fetchBytes = async (url: string): Promise<Buffer<ArrayBuffer>> => {
 		requested.push(url);
 		return nupkg;
 	};

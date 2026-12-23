@@ -67,14 +67,21 @@ describe("runAiSlopSteps safe mode", () => {
 	});
 });
 
+const rubyAndPhpProject: PipelineDeps["projectInfo"] = {
+	rootDirectory: "",
+	projectName: "",
+	languages: ["ruby", "php"],
+	frameworks: [],
+	sourceFileCount: 2,
+	coverage: { supportedFiles: 2, unsupportedFiles: 0, dominantUnsupported: null, scoreable: true },
+	installedTools: { rubocop: true, "php-cs-fixer": true },
+};
+
 describe("runFormattingStep safe mode", () => {
 	it("skips Ruby and PHP formatters in safe mode", async () => {
 		const { deps, steps } = recordingDeps(true, {
 			config: { engines: { format: true } } as unknown as AislopConfig,
-			projectInfo: {
-				languages: ["ruby", "php"],
-				installedTools: { rubocop: true, "php-cs-fixer": true },
-			} as PipelineDeps["projectInfo"],
+			projectInfo: rubyAndPhpProject,
 		});
 
 		await runFormattingStep(deps);
@@ -85,10 +92,7 @@ describe("runFormattingStep safe mode", () => {
 	it("keeps Ruby and PHP formatters enabled outside safe mode", async () => {
 		const { deps, steps } = recordingDeps(false, {
 			config: { engines: { format: true } } as unknown as AislopConfig,
-			projectInfo: {
-				languages: ["ruby", "php"],
-				installedTools: { rubocop: true, "php-cs-fixer": true },
-			} as PipelineDeps["projectInfo"],
+			projectInfo: rubyAndPhpProject,
 		});
 
 		await runFormattingStep(deps);

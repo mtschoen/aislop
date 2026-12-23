@@ -8,6 +8,7 @@ import type { AislopConfig } from "../src/config/schema.js";
 import type { Diagnostic, EngineResult } from "../src/engines/types.js";
 import type { Coverage, ProjectInfo } from "../src/utils/discover.js";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
+import { asScanCompletion } from "./helpers/scan-completion.js";
 
 const {
 	appendHistoryMock,
@@ -207,6 +208,7 @@ describe("scanCommand", () => {
 		ci: {
 			failBelow: 70,
 			format: "json",
+			failOnMissingTools: false,
 		},
 		rules: {},
 	};
@@ -386,8 +388,8 @@ describe("scanCommand", () => {
 			fixableCount: 0,
 			engineIssues: { format: 0, lint: 1 },
 		});
-		expect(result.engineTimings.format).toBeGreaterThan(0);
-		expect(result.engineTimings.lint).toBeGreaterThan(0);
+		expect(asScanCompletion(result).engineTimings.format).toBeGreaterThan(0);
+		expect(asScanCompletion(result).engineTimings.lint).toBeGreaterThan(0);
 		expect(renderHeaderMock).toHaveBeenCalled();
 		expect(appendHistoryMock).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -454,7 +456,7 @@ describe("scanCommand", () => {
 			sarif: false,
 		});
 
-		expect(result.scoreable).toBe(true);
+		expect(asScanCompletion(result).scoreable).toBe(true);
 		expect(buildJsonOutputMock).toHaveBeenCalled();
 		expect(capturedConsole[0]).toContain('"score": 92');
 	});
@@ -470,7 +472,7 @@ describe("scanCommand", () => {
 			sarif: true,
 		});
 
-		expect(result.scoreable).toBe(true);
+		expect(asScanCompletion(result).scoreable).toBe(true);
 		expect(buildSarifLogMock).toHaveBeenCalled();
 		expect(capturedConsole[0]).toContain('"version": "2.1.0"');
 	});
@@ -501,7 +503,7 @@ describe("scanCommand", () => {
 			showHeader: true,
 		});
 
-		expect(result.score).toBe(null);
+		expect(asScanCompletion(result).score).toBe(null);
 		expect(renderCoverageNoticeMock).toHaveBeenCalled();
 		expect(renderDiagnosticsMock).toHaveBeenCalled();
 		expect(appendHistoryMock).not.toHaveBeenCalled();

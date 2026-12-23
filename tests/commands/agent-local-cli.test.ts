@@ -27,7 +27,8 @@ describe("scanJson", () => {
 			stdout: '{"score":95,"files":42}',
 			stderr: "",
 			signal: null,
-			timeout: false,
+			pid: 1,
+			output: [],
 		});
 
 		const payload = scanJson("/tmp/project");
@@ -35,13 +36,27 @@ describe("scanJson", () => {
 	});
 
 	it("throws when aislop emits no stdout", () => {
-		spawnSyncMock.mockReturnValue({ status: 0, stdout: "", stderr: "no output", signal: null });
+		spawnSyncMock.mockReturnValue({
+			status: 0,
+			stdout: "",
+			stderr: "no output",
+			signal: null,
+			pid: 1,
+			output: [],
+		});
 
 		expect(() => scanJson("/tmp/project")).toThrow("no output");
 	});
 
 	it("throws when stdout is malformed json", () => {
-		spawnSyncMock.mockReturnValue({ status: 0, stdout: "not-json", stderr: "", signal: null });
+		spawnSyncMock.mockReturnValue({
+			status: 0,
+			stdout: "not-json",
+			stderr: "",
+			signal: null,
+			pid: 1,
+			output: [],
+		});
 
 		expect(() => scanJson("/tmp/project")).toThrow("Failed to parse aislop scan output");
 	});
@@ -56,6 +71,8 @@ describe("scanJson", () => {
 			stdout: '{"score":95,"files":42}',
 			stderr: "",
 			signal: null,
+			pid: 1,
+			output: [],
 		});
 
 		scanJson("/tmp/project");
@@ -77,6 +94,8 @@ describe("runSafeFix", () => {
 			stdout: "",
 			stderr: "fix failed due to perms\nline2",
 			signal: null,
+			pid: 1,
+			output: [],
 		});
 
 		runSafeFix("/tmp/project");
@@ -92,6 +111,8 @@ describe("applyDiff", () => {
 			stdout: "",
 			stderr: "nothing to apply",
 			signal: null,
+			pid: 1,
+			output: [],
 		});
 
 		await expect(applyDiff("/tmp/project", "diff")).rejects.toThrow("nothing to apply");
@@ -103,6 +124,8 @@ describe("applyDiff", () => {
 			stdout: "",
 			stderr: "",
 			signal: null,
+			pid: 1,
+			output: [],
 		});
 
 		await expect(applyDiff("/tmp/project", "diff")).resolves.toBeUndefined();

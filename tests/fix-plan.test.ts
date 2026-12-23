@@ -14,7 +14,9 @@ import type { ProjectInfo } from "../src/utils/discover.js";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const makeProjectInfo = (overrides: Partial<ProjectInfo> = {}): ProjectInfo => ({
-	name: "test-project",
+	rootDirectory: "",
+	projectName: "test-project",
+	coverage: { supportedFiles: 10, unsupportedFiles: 0, dominantUnsupported: null, scoreable: true },
 	languages: ["typescript"],
 	frameworks: ["none"],
 	installedTools: {},

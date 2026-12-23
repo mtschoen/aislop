@@ -57,7 +57,7 @@ describe("shared project listing", () => {
 			config: {
 				quality: { maxFunctionLoc: 80, maxFileLoc: 400, maxNesting: 5, maxParams: 6 },
 				security: { audit: false, auditTimeout: 0 },
-				lint: { typecheck: false },
+				lint: { typecheck: false, expoDoctor: false },
 			},
 		};
 

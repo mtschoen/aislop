@@ -27,7 +27,7 @@ pnpm install
 
 ```bash
 pnpm build        # Build with tsdown
-pnpm typecheck    # Run tsc --noEmit
+pnpm typecheck    # Run tsc --noEmit for src, then src + tests
 pnpm test         # Build + run vitest
 pnpm vitest run   # Run tests without rebuilding
 pnpm scan         # Build + run aislop on itself

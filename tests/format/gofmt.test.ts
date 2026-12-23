@@ -70,7 +70,7 @@ describe("runGofmt", () => {
 describe("fixGofmt", () => {
 	it("succeeds when gofmt exits cleanly", async () => {
 		mockRunSubprocess.mockResolvedValue({ exitCode: 0, stdout: "", stderr: "" });
-		await expect(fixGofmt(context.rootDirectory)).resolves.toBeUndefined();
+		await expect(fixGofmt(context)).resolves.toBeUndefined();
 	});
 
 	it("throws when gofmt exits with failure", async () => {
@@ -80,6 +80,6 @@ describe("fixGofmt", () => {
 			stderr: "bad files",
 		});
 
-		await expect(fixGofmt(context.rootDirectory)).rejects.toThrow("bad files");
+		await expect(fixGofmt(context)).rejects.toThrow("bad files");
 	});
 });

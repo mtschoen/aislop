@@ -169,7 +169,7 @@ describe("source file selection", () => {
 					config: {
 						quality: { maxFunctionLoc: 80, maxFileLoc: 400, maxNesting: 5, maxParams: 6 },
 						security: { audit: false, auditTimeout: 0 },
-						lint: { typecheck: false },
+						lint: { typecheck: false, expoDoctor: false },
 					},
 					testFiles: [
 						path.join(tmpDir, "src/app.test.ts"),
@@ -199,7 +199,7 @@ describe("source file selection", () => {
 					config: {
 						quality: { maxFunctionLoc: 80, maxFileLoc: 400, maxNesting: 5, maxParams: 6 },
 						security: { audit: false, auditTimeout: 0 },
-						lint: { typecheck: false },
+						lint: { typecheck: false, expoDoctor: false },
 					},
 					projectFiles: [path.join(tmpDir, "src/virtual.d.ts"), outsideDeclaration],
 				}),
