@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { removeFixtureDirectory } from "./remove-fixture-directory.js";
@@ -18,6 +17,20 @@ afterEach(async () => {
 	vi.unstubAllEnvs();
 	for (const directory of created.splice(0)) await removeFixtureDirectory(directory);
 });
+
+// Call this after building a test's scaffolding, which may itself need an ambient explicit root.
+// os.tmpdir() reads TMPDIR on POSIX and TEMP, then TMP, on Windows.
+const configure = (tempDirectory: string, explicitRoot?: string): void => {
+	for (const name of ["TMPDIR", "TEMP", "TMP"]) vi.stubEnv(name, tempDirectory);
+	vi.stubEnv("AISLOP_TEST_STANDALONE_ROOT", explicitRoot);
+};
+
+const makeNestedTemp = (prefix: string): { outer: string; nestedTemp: string } => {
+	const outer = makeStandaloneTempDir(prefix);
+	created.push(outer);
+	makeDir(outer, ".git");
+	return { outer, nestedTemp: makeDir(outer, "tmp") };
+};
 
 const markersAbove = (directory: string): string[] => {
 	const found: string[] = [];
@@ -68,16 +81,14 @@ describe("standaloneTempRoot", () => {
 	});
 
 	it("refuses the configured temp directory without creating anything", () => {
-		const outer = makeStandaloneTempDir("aislop-standalone-env-");
-		created.push(outer);
-		makeDir(outer, ".git");
-		const nestedTemp = makeDir(outer, "tmp");
-		// os.tmpdir() reads TMPDIR on POSIX and TEMP, then TMP, on Windows.
-		for (const name of ["TMPDIR", "TEMP", "TMP"]) vi.stubEnv(name, nestedTemp);
+		const { outer, nestedTemp } = makeNestedTemp("aislop-standalone-env-");
+		configure(nestedTemp);
 		const creations = vi.spyOn(fs, "mkdtempSync");
 
 		expect(() => makeStandaloneTempDir("aislop-standalone-refused-")).toThrow(
-			"is inside the project at",
+			`temp directory ${nestedTemp} is inside the project at ${outer}; ` +
+				"set AISLOP_TEST_STANDALONE_ROOT to a directory outside every Git checkout and aislop project, " +
+				"or point TMPDIR (TEMP on Windows) at one",
 		);
 		expect(creations).not.toHaveBeenCalled();
 	});
@@ -114,10 +125,91 @@ describe("standaloneTempRoot", () => {
 	});
 
 	it("makes fixture directories no project encloses", () => {
+		const temp = makeStandaloneTempDir("aislop-standalone-temp-");
+		created.push(temp);
+		configure(temp);
+
 		const fixture = makeStandaloneTempDir("aislop-standalone-fixture-");
-		created.push(fixture);
 
 		expect(markersAbove(fixture)).toEqual([]);
-		expect(path.dirname(fixture)).toBe(standaloneTempRoot(os.tmpdir()));
+		expect(path.dirname(fixture)).toBe(temp);
+	});
+});
+
+describe("AISLOP_TEST_STANDALONE_ROOT", () => {
+	it("holds the fixtures when the temp directory is inside a project", () => {
+		const { nestedTemp } = makeNestedTemp("aislop-standalone-explicit-");
+		const explicitRoot = makeStandaloneTempDir("aislop-standalone-chosen-");
+		created.push(explicitRoot);
+		configure(nestedTemp, explicitRoot);
+
+		const fixture = makeStandaloneTempDir("aislop-standalone-fixture-");
+
+		expect(path.dirname(fixture)).toBe(explicitRoot);
+		expect(fs.readdirSync(nestedTemp)).toEqual([]);
+	});
+
+	it("is created when it does not exist yet", () => {
+		const parent = makeStandaloneTempDir("aislop-standalone-parent-");
+		created.push(parent);
+		const explicitRoot = path.join(parent, "absent", "root");
+		configure(parent, explicitRoot);
+
+		const fixture = makeStandaloneTempDir("aislop-standalone-fixture-");
+
+		expect(path.dirname(fixture)).toBe(explicitRoot);
+	});
+
+	it("is ignored when empty", () => {
+		const temp = makeStandaloneTempDir("aislop-standalone-empty-");
+		created.push(temp);
+		configure(temp, "");
+
+		expect(path.dirname(makeStandaloneTempDir("aislop-standalone-fixture-"))).toBe(temp);
+	});
+
+	it.each([
+		["itself inside a project", "scratch"],
+		["missing below a project", path.join("absent", "root")],
+	])("is refused when %s, without creating anything", (_label, relative) => {
+		const { outer } = makeNestedTemp("aislop-standalone-enclosed-");
+		makeDir(outer, "scratch");
+		const explicitRoot = path.join(outer, relative);
+		const temp = makeStandaloneTempDir("aislop-standalone-temp-");
+		created.push(temp);
+		configure(temp, explicitRoot);
+		const creations = [vi.spyOn(fs, "mkdirSync"), vi.spyOn(fs, "mkdtempSync")];
+
+		expect(() => makeStandaloneTempDir("aislop-standalone-refused-")).toThrow(
+			`AISLOP_TEST_STANDALONE_ROOT directory ${explicitRoot} is inside the project at ${outer}; ` +
+				"set it to a directory outside every Git checkout and aislop project",
+		);
+		for (const creation of creations) expect(creation).not.toHaveBeenCalled();
+	});
+
+	it("is checked after resolving links", () => {
+		const { outer, nestedTemp } = makeNestedTemp("aislop-standalone-linked-");
+		const linkParent = makeStandaloneTempDir("aislop-standalone-link-");
+		created.push(linkParent);
+		const linkedRoot = path.join(linkParent, "root-link");
+		fs.symlinkSync(nestedTemp, linkedRoot, "junction");
+		configure(linkParent, linkedRoot);
+
+		expect(() => makeStandaloneTempDir("aislop-standalone-refused-")).toThrow(
+			`is inside the project at ${outer}`,
+		);
+	});
+
+	it("names a root that cannot be created", () => {
+		const temp = makeStandaloneTempDir("aislop-standalone-blocked-");
+		created.push(temp);
+		const file = path.join(temp, "file");
+		fs.writeFileSync(file, "");
+		const explicitRoot = path.join(file, "root");
+		configure(temp, explicitRoot);
+
+		expect(() => makeStandaloneTempDir("aislop-standalone-refused-")).toThrow(
+			`AISLOP_TEST_STANDALONE_ROOT directory ${explicitRoot} is not usable`,
+		);
 	});
 });
