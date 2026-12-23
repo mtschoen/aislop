@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -53,8 +54,10 @@ describe("CLI fatal error output", () => {
 		writeFileSync(path.join(dir, "during-scan.mjs"), failWhileScannerRunsSource);
 	});
 
-	afterAll(() => {
-		rmSync(dir, { recursive: true, force: true });
+	afterAll(async () => {
+		// The job object ends any leftover scanner only after the CLI has exited.
+		// fs.rmSync gives up on EBUSY without retrying on Node 22.19; the promise API retries.
+		await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 	});
 
 	const runWithPreload = (preload: string) =>

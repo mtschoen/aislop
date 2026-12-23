@@ -50,7 +50,10 @@ export const chunkFilePaths = (
 
 const SIGKILL_ESCALATION_MS = 1000;
 const POSIX_TREE_POLL_INTERVAL_MS = 20;
-export const SUBPROCESS_SHUTDOWN_GRACE_MS = 2000;
+// taskkill alone can take more than two seconds on a loaded Windows host. When the
+// grace runs out first, the direct child is killed under taskkill's tree walk and the
+// caller goes on while the tree still holds its working directory.
+export const SUBPROCESS_SHUTDOWN_GRACE_MS = 10_000;
 
 const waitForExit = (child: ChildProcess): Promise<void> =>
 	new Promise((resolve) => {

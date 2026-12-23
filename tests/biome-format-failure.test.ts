@@ -13,7 +13,10 @@ const subprocess = vi.hoisted(() => ({
 	runSubprocess: vi.fn(),
 	isToolInstalled: vi.fn(async () => false),
 }));
-vi.mock("../src/utils/subprocess.js", () => subprocess);
+vi.mock("../src/utils/subprocess.js", async (importOriginal) => ({
+	...(await importOriginal()),
+	...subprocess,
+}));
 
 let tmpDir: string;
 

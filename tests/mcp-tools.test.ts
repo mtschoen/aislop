@@ -10,6 +10,7 @@ import {
 } from "../src/mcp/tools.js";
 import * as subprocess from "../src/utils/subprocess.js";
 import * as tooling from "../src/utils/tooling.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 let tmpDir: string;
 
@@ -19,13 +20,14 @@ const writeFile = (relative: string, content: string): void => {
 	fs.writeFileSync(absolute, content);
 };
 
+// Stands in for the server's cwd without moving the test process into the fixture: a
+// timed-out test never gets back out, and Windows cannot remove a process's own cwd.
 const withCwd = async <T>(cwd: string, fn: () => Promise<T> | T): Promise<T> => {
-	const original = process.cwd();
+	const spy = vi.spyOn(process, "cwd").mockReturnValue(cwd);
 	try {
-		process.chdir(cwd);
 		return await fn();
 	} finally {
-		process.chdir(original);
+		spy.mockRestore();
 	}
 };
 
@@ -33,10 +35,10 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-mcp-tools-"));
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("aislop_scan tool", () => {
@@ -127,16 +129,12 @@ describe("aislop_scan tool", () => {
 	});
 
 	it("defaults the path argument to process.cwd when omitted", async () => {
-		const original = process.cwd();
-		try {
-			process.chdir(tmpDir);
+		await withCwd(tmpDir, async () => {
 			writeFile("package.json", JSON.stringify({ name: "default-path" }));
 			writeFile("src/index.ts", `export const y = 2\n`);
 			const result = await handleAislopScan({});
 			expect(typeof result.score).toBe("number");
-		} finally {
-			process.chdir(original);
-		}
+		});
 	});
 });
 

@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { findTsconfigs, runTypecheck } from "../src/engines/lint/typecheck.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const NODE_MODULES = path.join(PROJECT_ROOT, "node_modules");
@@ -49,8 +50,8 @@ beforeEach(() => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-typecheck-"));
 });
 
-afterEach(() => {
-	fs.rmSync(tmpDir, { recursive: true, force: true });
+afterEach(async () => {
+	await removeFixtureDirectory(tmpDir);
 });
 
 describe("runTypecheck", () => {
@@ -73,7 +74,7 @@ describe("runTypecheck", () => {
 		const diagnostics = await runTypecheck(buildContext());
 
 		expect(diagnostics).toEqual([]);
-	}, 30_000);
+	});
 
 	it("reports a single TS2322 diagnostic on a deliberate type mismatch", async () => {
 		linkNodeModules();
@@ -92,7 +93,7 @@ describe("runTypecheck", () => {
 		expect(diag.filePath).toBe("src/bug.ts");
 		expect(diag.line).toBe(1);
 		expect(diag.column).toBeGreaterThan(0);
-	}, 30_000);
+	});
 
 	it("dedupes the same error reported by two tsconfigs in a monorepo", async () => {
 		linkNodeModules();
@@ -112,7 +113,7 @@ describe("runTypecheck", () => {
 		const ts2322 = diagnostics.filter((d) => d.rule === "typescript/TS2322");
 		expect(ts2322).toHaveLength(1);
 		expect(ts2322[0].filePath.endsWith("bug.ts")).toBe(true);
-	}, 60_000);
+	});
 
 	it("uses aislop's bundled TypeScript instead of a project-local tsc executable", async () => {
 		const markerPath = path.join(tmpDir, "pwned.txt");
@@ -129,7 +130,7 @@ describe("runTypecheck", () => {
 		expect(fs.existsSync(markerPath)).toBe(false);
 		expect(diagnostics.some((d) => d.rule === "typescript/TS9999")).toBe(false);
 		expect(diagnostics.some((d) => d.rule === "typescript/TS2322")).toBe(true);
-	}, 30_000);
+	});
 
 	it("skips reference-only tsconfigs with no files/include/extends", async () => {
 		linkNodeModules();
@@ -143,7 +144,7 @@ describe("runTypecheck", () => {
 		const diagnostics = await runTypecheck(buildContext());
 
 		expect(diagnostics).toEqual([]);
-	}, 30_000);
+	});
 });
 
 describe("tsconfig discovery honors .gitignore", () => {

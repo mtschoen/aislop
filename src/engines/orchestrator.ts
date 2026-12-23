@@ -3,6 +3,7 @@ import { applyFileOverrides } from "../config/overrides.js";
 import { filterExcludedDiagnostics } from "../utils/exclude.js";
 import { aiSlopEngine } from "./ai-slop/index.js";
 import { architectureEngine } from "./architecture/index.js";
+import { runUntilTimedOutTreesExit } from "./await-timed-out-trees.js";
 import { codeQualityEngine } from "./code-quality/index.js";
 import { dedupeOverlappingComments } from "./comment-dedupe.js";
 import { dedupeCSharpAsync } from "./csharp-dedupe.js";
@@ -43,7 +44,7 @@ export const runEngines = async (
 
 			let result: EngineResult;
 			try {
-				result = await engine.run({ ...context, msbuildTiming });
+				result = await runUntilTimedOutTreesExit(() => engine.run({ ...context, msbuildTiming }));
 				const findingsBeforeExclusion = result.diagnostics.length;
 				// Honor the user exclude list uniformly: the build-backed C# engines
 				// scan whole projects/solutions and cannot filter their own
