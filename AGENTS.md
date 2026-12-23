@@ -59,7 +59,7 @@ neither tool is installed, and a provisioning failure does not undo the restore.
 - tsdown (rolldown-based) bundles the CLI and public API, plus MCP and framework
   adapter entries; see `tsdown.config.ts`. It injects the `package.json` version
   through `env.VERSION` (with an environment override); use `process.env.VERSION`.
-- vitest has a 30-second timeout; pnpm uses `pnpm-workspace.yaml` and
+- vitest has a 90-second timeout; pnpm uses `pnpm-workspace.yaml` and
   `pnpm-lock.yaml`.
 - Node `^22.18 || >=24.11` is required to run, build, and test; CI uses 22 and 24.
 - `aislop` is the package/binary/config branding. **Do not rename** `ai-slop`,

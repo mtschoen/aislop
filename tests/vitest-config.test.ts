@@ -8,8 +8,13 @@ const workflow = parseYaml(fs.readFileSync(".gitea/workflows/ci.yml", "utf8")) a
 };
 
 describe("vitest config", () => {
+	const ciTestTimeout = Number(workflow.env.VITEST_TEST_TIMEOUT_MS);
+
+	it("gives local runs the per-test limit CI passes", () => {
+		expect(config.test?.testTimeout).toBe(ciTestTimeout);
+	});
+
 	it("never gives hooks a tighter limit than the per-test limit CI passes", () => {
-		const ciTestTimeout = Number(workflow.env.VITEST_TEST_TIMEOUT_MS);
 		expect(Number.isFinite(ciTestTimeout)).toBe(true);
 		expect(config.test?.hookTimeout).toBeGreaterThanOrEqual(ciTestTimeout);
 	});
