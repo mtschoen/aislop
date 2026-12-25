@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -398,8 +399,8 @@ describe("C# pass execution record", () => {
 
 		it.each([
 			["no --project scope", undefined, true, true],
-			["a matching --project scope", "On?;Other*", true, false],
-			["a nonmatching --project scope", "Other*", false, false],
+			["a matching --project scope", "On*;Orphan", true, false],
+			["a --project scope for another project", "Orphan", false, false],
 		])(
 			"records a clean per-project report under %s",
 			async (_label, jbProjects, credited, expectUnrestoredFailure) => {
@@ -433,8 +434,7 @@ describe("C# pass execution record", () => {
 		);
 
 		it.each([
-			["T?o;Display*", ["One/One.csproj", "Two/Two.csproj"]],
-			["Nothing*", []],
+			["T*o;Display*", ["One/One.csproj", "Two/Two.csproj"]],
 			["One", []],
 		])(
 			"records the intersection of the --project scope %s and the solution members",
@@ -447,6 +447,96 @@ describe("C# pass execution record", () => {
 				});
 			},
 		);
+
+		describe("--project patterns that miss a project", () => {
+			const runWithScope = (jbProjects: string, exitCode = 0) => {
+				context.config.lint.csharp = {
+					...context.config.lint.csharp!,
+					roslynator: false,
+					jbProjects,
+				};
+				return runWithJb(exitCode === 0 ? CLEAN_REPORT : null, exitCode);
+			};
+			const caseReason = expect.stringMatching(
+				/analysis incomplete.*Two\/Two\.csproj.*"tw\*".*"Tw\*"/,
+			);
+
+			it.each([
+				["beside a matching pattern", "tw*;Display*", 0],
+				["when jb writes no report", "tw*", 3],
+			])("fails naming a case-only match %s", async (_label, jbProjects, exitCode) => {
+				const result = await runWithScope(jbProjects, exitCode);
+				expect(result.failures).toContainEqual({
+					tool: "jb inspectcode",
+					target: "App.sln",
+					reason: caseReason,
+				});
+				expect(toolRecord(result, "jb inspectcode")?.status).toBe("failed");
+			});
+
+			it("fails a case-only match on a solution display name", async () => {
+				const result = await runWithScope("display*;Two");
+				expect(result.failures).toEqual([
+					{
+						tool: "jb inspectcode",
+						target: "App.sln",
+						reason: expect.stringMatching(/One\/One\.csproj.*"display\*".*"Display\*"/),
+					},
+				]);
+			});
+
+			it("fails a case-only match without a solution", async () => {
+				fs.unlinkSync(path.join(root, "App.sln"));
+				const result = await runWithScope("tw*;One");
+				expect(result.failures).toEqual([
+					{ tool: "jb inspectcode", target: ".", reason: caseReason },
+				]);
+			});
+
+			it("accepts a case-only match on an excluded project", async () => {
+				context.excludePatterns = ["Two/**"];
+				expect((await runWithScope("tw*;Display*")).failures ?? []).toEqual([]);
+			});
+
+			it("accepts a case-only match on a gitignored project", async () => {
+				spawnSync("git", ["init", "-q"], { cwd: root });
+				fs.writeFileSync(path.join(root, ".gitignore"), "Gone/\n");
+				const solution = path.join(root, "App.sln");
+				fs.writeFileSync(
+					solution,
+					fs.readFileSync(solution, "utf-8").replace("Two\\Two.csproj", "Gone\\Two.csproj"),
+				);
+				expect((await runWithScope("tw*;Display*")).failures ?? []).toEqual([]);
+			});
+
+			it("accepts a case-only match on a C++ project in a C#-only pass", async () => {
+				expect((await runWithScope("cpp*;Two")).failures ?? []).toEqual([]);
+			});
+
+			it.each([
+				["Nothing*", "Nothing*"],
+				["Two;Nothing", "Nothing"],
+				["Two;T?o", "T?o"],
+			])(
+				"fails %s, which jb accepts although a pattern matches nothing",
+				async (scope, pattern) => {
+					const result = await runWithScope(scope);
+					expect(result.failures).toEqual([
+						{
+							tool: "jb inspectcode",
+							target: "App.sln",
+							reason: expect.stringContaining(`match no project: "${pattern}"`),
+						},
+					]);
+				},
+			);
+
+			it("adds nothing to a jb failure for a pattern that matches nothing", async () => {
+				const result = await runWithScope("Nothing*", 3);
+				expect(result.failures).toHaveLength(1);
+				expect(result.failures?.[0].reason).toContain("no report written (exit code 3)");
+			});
+		});
 
 		it.each([
 			["a truncated report", "<Report><IssueTypes /><Iss"],

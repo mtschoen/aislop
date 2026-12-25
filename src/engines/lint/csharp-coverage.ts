@@ -11,7 +11,6 @@ import { missingRestoreReason } from "./csharp-strict-evaluation.js";
 const SOLUTION_LIST_TIMEOUT_MILLISECONDS = 60_000;
 const PROJECT_TABLE_HEADING = "project(s)";
 const NO_PROJECTS_MESSAGE = "no projects found in the solution.";
-const MAXIMUM_NAMED_PROJECTS = 20;
 const MAXIMUM_DETAIL_LENGTH = 300;
 
 type SolutionMembers = { ok: true; projects: string[] } | { ok: false; reason: string };
@@ -144,7 +143,6 @@ export const checkSolutionCoverage = async (
 	const missing = unanalyzedCandidates.filter((project) => !gitIgnoredAbsent.has(project)).sort();
 	if (missing.length === 0) return null;
 	const named = missing
-		.slice(0, MAXIMUM_NAMED_PROJECTS)
 		.map((project) =>
 			input.requireRestoreEvidence &&
 			!hasRestoreEvidence(path.resolve(input.rootDirectory, project), input.rootDirectory)
@@ -152,10 +150,9 @@ export const checkSolutionCoverage = async (
 				: project,
 		)
 		.join(", ");
-	const remaining = missing.length - MAXIMUM_NAMED_PROJECTS;
 	return {
 		tool: input.tool,
 		target,
-		reason: `analysis incomplete: ${missing.length} solution project(s) not analyzed: ${named}${remaining > 0 ? ` (and ${remaining} more)` : ""}`,
+		reason: `analysis incomplete: ${missing.length} solution project(s) not analyzed: ${named}`,
 	};
 };

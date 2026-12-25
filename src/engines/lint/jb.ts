@@ -24,6 +24,7 @@ import {
 import { unrestoredProjectFailures } from "./csharp-strict-evaluation.js";
 import { JB_CACHES_HOME_VARIABLE, type JbCacheSession, resolveJbIdentity } from "./jb-cache.js";
 import { projectNameInScope } from "./jb-scope.js";
+import { jbScopeFailures } from "./jb-scope-check.js";
 import { type JbTargetRequest, runJbTarget, targetFailure } from "./jb-target.js";
 import { withVcxprojSkip } from "./jb-vcxproj-skip.js";
 import { decodeEntities, xmlAttribute } from "./xml-entities.js";
@@ -369,6 +370,17 @@ export const runJbLint = async (
 		diagnostics.push(...result.diagnostics);
 		failures.push(...result.failures);
 		analyzedProjects.push(...result.analyzedProjects);
+	}
+	if (options.includeCsharp) {
+		failures.push(
+			...jbScopeFailures(context, {
+				projectScope,
+				targets: selection.targets,
+				includeCpp: options.includeCpp,
+				inventory: csharpInventory,
+				alreadyFailed: failures.length > 0,
+			}),
+		);
 	}
 	const executions = options.includeCsharp
 		? [

@@ -158,7 +158,7 @@ lint:
 | `roslynator` | `true` | Run roslynator when installed |
 | `jbSeverityFloor` | `WARNING` | Drop jb findings below this severity. The effective severity decides: an issue's own `Severity` in the jb report (set when the solution's `.editorconfig` or `.DotSettings` moves it off the inspection default) wins over the inspection's default |
 | `jbExcludeTypes` | `["InconsistentNaming"]` | Inspection type IDs to exclude from jb results. Set `[]` to receive `InconsistentNaming` findings; the bundled settings no longer hide it |
-| `jbProjects` | (unset) | Optional `--project` glob passed to jb inspectcode to scope analysis in large solutions |
+| `jbProjects` | (unset) | Optional `--project` scope passed to jb inspectcode for large solutions: project names or `*` patterns separated by `;`, without spaces around them. jb matches a pattern with `*` case-sensitively and a plain name in any case; `?` is not a wildcard. A C# pass fails when a pattern matches an otherwise unselected project only in another case (the message gives the spelling), or matches no project at all |
 | `msbuildProperties` | `[]` | Optional list of MSBuild `Name=Value` pairs (one per entry, without `;`; use `%3B` for a literal semicolon). Passed to `jb inspectcode` as repeated `--properties:<entry>` arguments on C# passes (and folded into the persistent jb cache key), and to `roslynator analyze` as `--properties <entry> ...`. Not applied to C++-only jb passes or `dotnet format`. |
 
 #### jb and `.vcxproj` projects

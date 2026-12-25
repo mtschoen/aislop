@@ -87,6 +87,13 @@ describe("C# pass solution coverage guard", () => {
 		expect(failure?.reason).not.toContain("One/One.csproj");
 	});
 
+	it("names every missing project, however many there are", async () => {
+		const projects = Array.from({ length: 25 }, (_, index) => `P${index}/P${index}.csproj`);
+		const failure = await coverage([], members(...projects));
+		expect(failure?.reason).toContain("25 solution project(s) not analyzed");
+		for (const project of projects) expect(failure?.reason).toContain(project);
+	});
+
 	it("does not count user-excluded or gitignored projects as missing", async () => {
 		const inventory = inventoryWith({
 			excludedProjects: ["Excluded/Excluded.csproj"],
