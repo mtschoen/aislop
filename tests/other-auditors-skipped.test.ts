@@ -19,6 +19,9 @@ const {
 	inspectPipAudit,
 } = await import("../src/engines/security/audit-ecosystem.js");
 
+beforeEach(() => vi.stubEnv("AISLOP_AUDIT_CACHE_HOME", ""));
+afterEach(() => vi.unstubAllEnvs());
+
 // Keep the shared auditor contract cases scoped to one C# project.
 const inspectDotnetAudit = (rootDirectory: string, timeout: number) =>
 	inspectDotnetProjects({ rootDirectory, dependencyAuditFiles: ["App.csproj"] }, timeout);

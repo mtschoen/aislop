@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineContext } from "../src/engines/types.js";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
@@ -21,6 +21,9 @@ const { runDependencyAudit } = await import("../src/engines/security/audit.js");
 const { runSerializedMsbuildPass } = await import("../src/engines/msbuild-serial.js");
 const { handleAislopScan } = await import("../src/mcp/tools.js");
 const { SubprocessTimeoutError } = await import("../src/utils/subprocess.js");
+
+beforeEach(() => vi.stubEnv("AISLOP_AUDIT_CACHE_HOME", ""));
+afterEach(() => vi.unstubAllEnvs());
 
 const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-audit-dotnet-"));
 const firstProject = "src/First/First.csproj";
