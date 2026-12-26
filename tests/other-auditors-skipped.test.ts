@@ -31,7 +31,12 @@ const inspectDotnetAudit = (rootDirectory: string, timeout: number) =>
 
 const projectDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-other-auditors-"));
 fs.writeFileSync(path.join(projectDirectory, "requirements.txt"), "requests==2.0.0\n");
+beforeEach(() => {
+	vi.stubEnv("AISLOP_AUDIT_CACHE_HOME", "");
+});
+
 afterAll(async () => {
+	vi.unstubAllEnvs();
 	await removeFixtureDirectory(projectDirectory);
 });
 

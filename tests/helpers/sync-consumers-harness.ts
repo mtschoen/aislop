@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, it as baseIt, vi } from "vitest";
 import { disableAutoMaintenance } from "./disable-auto-maintenance.js";
 import { removeFixtureDirectory } from "./remove-fixture-directory.js";
+import { resolveBash } from "./resolve-bash.js";
 import {
 	FAKE_CURL_FUNCTION,
 	fakeGitFunction,
@@ -111,19 +112,6 @@ interface SyncResult {
 	output: string;
 	requests: string;
 }
-
-// A bare `bash` on Windows can be the WSL launcher (System32 or WindowsApps), which
-// does not honor the Windows PATH or POSIX tool lookups. Use the bash that ships
-// beside git (Git\cmd\git.exe -> Git\bin\bash.exe) when it exists.
-const resolveBash = (): string => {
-	if (process.platform !== "win32") return "bash";
-	for (const directory of (process.env.PATH ?? "").split(path.delimiter)) {
-		if (!fs.existsSync(path.join(directory, "git.exe"))) continue;
-		const candidate = path.resolve(directory, "..", "bin", "bash.exe");
-		if (fs.existsSync(candidate)) return candidate;
-	}
-	return "bash";
-};
 
 interface ConcurrentRefUpdate {
 	ref: string;

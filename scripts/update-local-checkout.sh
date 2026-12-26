@@ -18,7 +18,7 @@
 #   scripts/update-local-checkout.sh            # update ${AISLOP_HOME:-~/aislop}
 #   AISLOP_HOME=/path/to/checkout scripts/update-local-checkout.sh
 #
-# Runs on Linux and on Windows under Git Bash.
+# Runs on Linux, macOS and Windows under Git Bash.
 set -euo pipefail
 
 checkoutDirectory="${AISLOP_HOME:-$HOME/aislop}"
@@ -32,10 +32,12 @@ else
   # Resolve the remote that actually points at the Gitea instance. Fleet
   # checkouts name it `gitea`; a fresh clone from the line above names it
   # `origin`. Fall back to the URL so neither naming is required.
+  # The `case` pattern keeps its opening parenthesis: the stock macOS Bash (3.2)
+  # otherwise ends the enclosing command substitution at the closing one.
   remoteName="$(git -C "$checkoutDirectory" remote \
     | while read -r candidate; do
         case "$(git -C "$checkoutDirectory" remote get-url "$candidate")" in
-          *sticktoitive.net*) echo "$candidate"; break ;;
+          (*sticktoitive.net*) echo "$candidate"; break ;;
         esac
       done)"
   git -C "$checkoutDirectory" fetch "${remoteName:-$giteaRemoteUrl}" "$targetBranch"
@@ -64,10 +66,24 @@ fi
 # `pnpm build` explicitly afterward to ensure `dist/` and `dist/build-info.json`
 # reflect the updated HEAD. The packageManager pin decides the pnpm version, so
 # invoke pnpm through the checkout rather than assuming the caller's pnpm matches.
+# Without pnpm on PATH, npx runs the pinned version.
 cd "$checkoutDirectory"
-pnpm install --frozen-lockfile
+if command -v pnpm >/dev/null 2>&1; then
+  pnpmCommand=(pnpm)
+else
+  packageManager="$(node -p 'require("./package.json").packageManager || ""')"
+  case "$packageManager" in
+    pnpm@*) pnpmCommand=(npx -y "${packageManager%%+*}") ;;
+    *)
+      echo "ERROR: pnpm is not on PATH and the packageManager field of" >&2
+      echo "$checkoutDirectory/package.json does not pin a pnpm version." >&2
+      exit 1
+      ;;
+  esac
+fi
+"${pnpmCommand[@]}" install --frozen-lockfile
 node scripts/install-analyzers.mjs
-pnpm build
+"${pnpmCommand[@]}" build
 
 headCommit="$(git rev-parse HEAD)"
 buildCommit="$(node -p 'try { JSON.parse(require("node:fs").readFileSync("dist/build-info.json", "utf8")).commit || "" } catch { "" }')"
