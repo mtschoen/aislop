@@ -12,6 +12,12 @@ vi.mock("../src/utils/subprocess.js", async (importOriginal) => {
 	return { ...actual, runSubprocess };
 });
 
+vi.mock("../src/engines/security/audit-dotnet-cache.js", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("../src/engines/security/audit-dotnet-cache.js")>();
+	return { ...actual, resolveDotnetAuditCacheConfig: () => null };
+});
+
 const { runDependencyAudit } = await import("../src/engines/security/audit.js");
 const {
 	inspectCargoAudit,

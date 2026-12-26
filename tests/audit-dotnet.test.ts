@@ -16,6 +16,12 @@ vi.mock("../src/utils/subprocess.js", async (importOriginal) => {
 	};
 });
 
+vi.mock("../src/engines/security/audit-dotnet-cache.js", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("../src/engines/security/audit-dotnet-cache.js")>();
+	return { ...actual, resolveDotnetAuditCacheConfig: () => null };
+});
+
 const { inspectDotnetAudit } = await import("../src/engines/security/audit-dotnet.js");
 const { runDependencyAudit } = await import("../src/engines/security/audit.js");
 const { runSerializedMsbuildPass } = await import("../src/engines/msbuild-serial.js");
