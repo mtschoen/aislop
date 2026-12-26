@@ -6,6 +6,8 @@ import { runSubprocess } from "../../utils/subprocess.js";
 import { findRestoreEvidencePath } from "../dotnet-targets.js";
 import { runEngineMsbuildPass } from "../msbuild-serial.js";
 import type { Diagnostic, DotnetAuditRecord, EngineContext } from "../types.js";
+import { pruneExpiredDotnetAuditCacheEntries } from "./audit-dotnet-cache-prune.js";
+import { replaceScanRoot, scanRootSpellings } from "./audit-dotnet-cache-root.js";
 import { type AuditOutcome, warnWhenIncomplete } from "./audit-shared.js";
 import { isRecord } from "./audit-value.js";
 
@@ -16,12 +18,13 @@ import { isRecord } from "./audit-value.js";
 // Default (AISLOP_AUDIT_CACHE_HOME unset): zero subprocesses, disk I/O, or
 // metadata added. With AISLOP_AUDIT_CACHE_HOME set, successful completed runs
 // are stored atomically at `<cacheDir>/<sha256>.json` and reused while younger
-// than AISLOP_AUDIT_CACHE_TTL_HOURS (default 24).
+// than AISLOP_AUDIT_CACHE_TTL_HOURS (default 24). A run that writes entries also
+// removes the expired ones.
 
 const DOTNET_AUDIT_CACHE_HOME_VARIABLE = "AISLOP_AUDIT_CACHE_HOME";
 const DOTNET_AUDIT_CACHE_TTL_HOURS_VARIABLE = "AISLOP_AUDIT_CACHE_TTL_HOURS";
 const DEFAULT_DOTNET_AUDIT_CACHE_TTL_HOURS = 24;
-const DOTNET_AUDIT_CACHE_SCHEMA_VERSION = "1";
+const DOTNET_AUDIT_CACHE_SCHEMA_VERSION = "2";
 const MS_PER_HOUR = 60 * 60 * 1000;
 const RETRYABLE_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
 const MAXIMUM_RENAME_ATTEMPTS = 4;
@@ -104,9 +107,9 @@ export const computeDotnetAuditCacheKey = (
 	const assetsPath = findRestoreEvidencePath(csprojPath, rootDirectory);
 	if (!assetsPath) return null;
 
-	let assetsBytes: Buffer;
+	let assetsText: string;
 	try {
-		assetsBytes = fs.readFileSync(assetsPath);
+		assetsText = fs.readFileSync(assetsPath, "utf8");
 	} catch {
 		return null;
 	}
@@ -121,9 +124,7 @@ export const computeDotnetAuditCacheKey = (
 	addText("schema", DOTNET_AUDIT_CACHE_SCHEMA_VERSION);
 	addText("dotnetVersion", dotnetVersion);
 	addText("project", project);
-	hash.update(`assets\0${assetsBytes.length}\0`);
-	hash.update(assetsBytes);
-	hash.update("\0");
+	addText("assets", replaceScanRoot(assetsText, scanRootSpellings(rootDirectory)));
 	return hash.digest("hex");
 };
 
@@ -285,6 +286,13 @@ export const runCachedDotnetAudit = async (
 			}),
 		);
 		for (const [project, outcome] of ran) liveOutcomes.set(project, outcome);
+		if (misses.some(({ project, key }) => key && liveOutcomes.get(project)?.completed)) {
+			pruneExpiredDotnetAuditCacheEntries(
+				cacheConfiguration.directory,
+				cacheConfiguration.ttlMs,
+				now(),
+			);
+		}
 	}
 
 	const diagnostics: Diagnostic[] = [];
