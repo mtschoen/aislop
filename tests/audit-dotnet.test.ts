@@ -58,7 +58,12 @@ fs.writeFileSync(
 	].join("\n"),
 );
 
+beforeEach(() => {
+	vi.stubEnv("AISLOP_AUDIT_CACHE_HOME", "");
+});
+
 afterAll(async () => {
+	vi.unstubAllEnvs();
 	await removeFixtureDirectory(rootDirectory);
 });
 

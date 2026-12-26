@@ -35,8 +35,9 @@ scripts/update-local-checkout.sh    # fetch schoen/main, install, rebuild dist/,
 
 The [refresh script](../scripts/update-local-checkout.sh) honors `AISLOP_HOME`
 (default `~/aislop`) and bootstraps the checkout by cloning from Gitea when it
-is absent. It runs on Linux and Windows under Git Bash. Its package-manager pin
-selects pnpm for `pnpm install --frozen-lockfile`, explicitly runs the pinned C#
+is absent. It runs on Linux, macOS and Windows under Git Bash. It runs
+`pnpm install --frozen-lockfile` (through `npx` at the version pinned in
+`packageManager` when pnpm is not on PATH), explicitly runs the pinned C#
 analyzer installer and `pnpm build` (tsdown), then asserts that the `.commit` field in
 `dist/build-info.json` matches `git rev-parse HEAD` before exiting.
 
