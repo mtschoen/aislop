@@ -216,7 +216,7 @@ By default the .NET dependency audit runs `dotnet list <project.csproj> package 
 
 Behavior and safety rules:
 
-- **Cache key.** Each entry is keyed by the SHA-256 of the cache schema version (`"1"`), the `dotnet --version` output in the scan root, the repository-relative POSIX `.csproj` path, and the raw bytes of that project's `project.assets.json` (`<projectDir>/obj/project.assets.json` or `<root>/artifacts/obj/<ProjectName>/project.assets.json`). Any SDK upgrade or resolved package change misses automatically. If `dotnet --version` cannot be determined, aislop warns on stderr and runs live without caching.
+- **Cache key.** Each entry is keyed by the SHA-256 of the cache schema version (`"2"`), the `dotnet --version` output in the scan root, the repository-relative POSIX `.csproj` path, and the text of that project's `project.assets.json` (`<projectDir>/obj/project.assets.json` or `<root>/artifacts/obj/<ProjectName>/project.assets.json`). Before hashing, the scan root inside that text is replaced by a fixed marker (also when JSON-escaped, and in any letter case on Windows), so the same project checked out in two folders shares one entry. Any SDK upgrade or resolved package change misses automatically. If `dotnet --version` cannot be determined, aislop warns on stderr and runs live without caching.
 - **Expiry and fail-closed lookup.** A cached report is reused only when its age is strictly less than the TTL (`0 <= ageMs < ttlMs`) and its payload passes report validation. On a hit, aislop skips `dotnet list package` and the MSBuild queue wait, parses the stored report, and still evaluates `security.acceptedAdvisories` fresh against the current config and date. An expired, future-dated, or malformed entry is a miss: aislop runs `dotnet list package` live, and if that live run fails, times out, or prints an invalid report, aislop emits `security/dependency-audit-skipped` and never serves the expired entry as fresh. Failed, timed-out, or incomplete runs are never written to the cache.
 - **Atomic writes.** Completed live runs write to a unique temporary file in `AISLOP_AUDIT_CACHE_HOME` and rename it into `<key>.json`, so concurrent CI jobs sharing the directory do not corrupt entries. Cache write failures warn on stderr without failing the audit.
 - **Visibility.** Every run with caching enabled records per-project status in JSON (`engines.security.dotnetAudit`) and prints a stderr notice naming each cached project and its age whenever a cache hit occurs, so a cached audit is never mistaken for a live one.
@@ -225,8 +225,8 @@ Behavior and safety rules:
 Residual limitations:
 
 - Projects with a custom `BaseIntermediateOutputPath` whose `project.assets.json` is neither at `<projectDir>/obj/project.assets.json` nor at `<root>/artifacts/obj/<ProjectName>/project.assets.json` bypass the cache and run live.
-- Because the key hashes the raw bytes of `project.assets.json` (which embed NuGet restore paths), cache reuse applies when `project.assets.json` bytes match (such as CI jobs sharing the same runner workspace path); runs from a different checkout path miss and run live.
-- Cache files are not pruned automatically; clearing or rotating `AISLOP_AUDIT_CACHE_HOME` is the escape hatch.
+- Only paths under the scan root are replaced. A different NuGet package folder, SDK install folder, or user-level `NuGet.Config` path is a miss, and so is a different checkout path when the restore refers to files outside the scan root (for example when scanning a subdirectory that uses a repository-level `NuGet.Config` or sibling project references).
+- Expired entries are removed only by a run that writes to the cache, using that run's `AISLOP_AUDIT_CACHE_TTL_HOURS`; jobs that share a directory should use the same value. Other files in the directory are left alone.
 
 ## JSON output
 

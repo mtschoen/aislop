@@ -353,7 +353,7 @@ describe("audit-dotnet-cache", () => {
 				stdout: cleanReport(csproj),
 			}),
 			JSON.stringify({
-				schemaVersion: "1",
+				schemaVersion: "2",
 				cachedAt: BASE_TIME,
 				rootDirectory: root,
 				stdout: JSON.stringify({ unrelated: true }),
@@ -376,7 +376,7 @@ describe("audit-dotnet-cache", () => {
 			expect(res.dotnetAudit).toEqual([{ project: "App.csproj", cacheHit: false }]);
 			expect(calls.filter((c) => c.args[0] === "list")).toHaveLength(1);
 			const stored = JSON.parse(fs.readFileSync(entryPath, "utf8")) as { schemaVersion: string };
-			expect(stored.schemaVersion).toBe("1");
+			expect(stored.schemaVersion).toBe("2");
 		}
 	});
 
