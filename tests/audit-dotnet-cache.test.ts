@@ -472,29 +472,29 @@ describe("audit-dotnet-cache", () => {
 			throw new Error(`Unexpected: ${command}`);
 		});
 
-		const previousHome = process.env.AISLOP_AUDIT_CACHE_HOME;
-		process.env.AISLOP_AUDIT_CACHE_HOME = cacheDir;
-		try {
-			const baseContext: EngineContext = {
-				rootDirectory: root,
-				languages: ["csharp"],
-				frameworks: [],
-				dependencyAuditFiles: ["App.csproj"],
-				installedTools: { dotnet: true },
-				config: {
-					...DEFAULT_CONFIG,
-					lint: {
-						...DEFAULT_CONFIG.lint,
-						csharp: { ...DEFAULT_CONFIG.lint.csharp, projectEvaluation: true },
-					},
+		const baseContext: EngineContext = {
+			rootDirectory: root,
+			languages: ["csharp"],
+			frameworks: [],
+			dependencyAuditFiles: ["App.csproj"],
+			installedTools: { dotnet: true },
+			config: {
+				...DEFAULT_CONFIG,
+				lint: {
+					...DEFAULT_CONFIG.lint,
+					csharp: { ...DEFAULT_CONFIG.lint.csharp, projectEvaluation: true },
 				},
-			};
+			},
+		};
 
-			const first = await inspectDependencyAudit(baseContext);
-			expect(first.dotnetAudit).toEqual([{ project: "App.csproj", cacheHit: false }]);
-			expect(first.diagnostics.map((d) => d.rule)).toEqual(["security/vulnerable-dependency"]);
+		const first = await inspectDependencyAudit(baseContext, {
+			env: { AISLOP_AUDIT_CACHE_HOME: cacheDir },
+		});
+		expect(first.dotnetAudit).toEqual([{ project: "App.csproj", cacheHit: false }]);
+		expect(first.diagnostics.map((d) => d.rule)).toEqual(["security/vulnerable-dependency"]);
 
-			const second = await inspectDependencyAudit({
+		const second = await inspectDependencyAudit(
+			{
 				...baseContext,
 				config: {
 					...baseContext.config,
@@ -509,13 +509,11 @@ describe("audit-dotnet-cache", () => {
 						],
 					},
 				},
-			});
-			expect(second.dotnetAudit?.[0]?.cacheHit).toBe(true);
-			expect(second.diagnostics.map((d) => d.rule)).toEqual(["security/accepted-advisory"]);
-		} finally {
-			if (previousHome === undefined) delete process.env.AISLOP_AUDIT_CACHE_HOME;
-			else process.env.AISLOP_AUDIT_CACHE_HOME = previousHome;
-		}
+			},
+			{ env: { AISLOP_AUDIT_CACHE_HOME: cacheDir } },
+		);
+		expect(second.dotnetAudit?.[0]?.cacheHit).toBe(true);
+		expect(second.diagnostics.map((d) => d.rule)).toEqual(["security/accepted-advisory"]);
 	});
 
 	it("preserves repo-relative POSIX filePath when a cached report is hit from a different root", async () => {

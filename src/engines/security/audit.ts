@@ -5,6 +5,7 @@ import { isDependencyAuditInputFile } from "../../utils/source-file-selection.js
 import { runSubprocess, SubprocessTimeoutError } from "../../utils/subprocess.js";
 import type { Diagnostic, DotnetAuditRecord, EngineContext } from "../types.js";
 import { applyAcceptedAdvisories, dateStamp } from "./accepted-advisories.js";
+import type { DotnetAuditOptions } from "./audit-dotnet-cache.js";
 import {
 	inspectCargoAudit,
 	inspectDotnetAudit,
@@ -79,6 +80,7 @@ const CARGO_DISCOVERY_SKIPPED = skippedAuditDiagnostic(
 
 export const inspectDependencyAudit = async (
 	context: EngineContext,
+	dotnetOptions?: DotnetAuditOptions,
 ): Promise<{ diagnostics: Diagnostic[]; dotnetAudit?: DotnetAuditRecord[] }> => {
 	if (!shouldRunDependencyAudit(context)) return { diagnostics: [] };
 
@@ -142,7 +144,7 @@ export const inspectDependencyAudit = async (
 		context.installedTools.dotnet &&
 		context.config.lint.csharp?.projectEvaluation === true
 	) {
-		promises.push(inspectDotnetAudit(context, timeout));
+		promises.push(inspectDotnetAudit(context, timeout, dotnetOptions));
 	}
 
 	const results = await Promise.allSettled(promises);
