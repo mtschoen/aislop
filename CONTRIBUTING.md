@@ -33,6 +33,15 @@ pnpm vitest run   # Run tests without rebuilding
 pnpm scan         # Build + run aislop on itself
 ```
 
+### Temporary directory for tests
+
+Some tests need fixtures that no Git checkout or aislop project encloses. These are
+made in the temp directory (`TMPDIR`, or `TEMP` on Windows), and the tests fail when
+that directory is inside a checkout. If it has to stay there, set the test-only
+variable `AISLOP_TEST_STANDALONE_ROOT` to a directory outside every checkout: the
+fixtures are then made under it (it is created if missing). Only test helpers read
+this variable.
+
 ### Running aislop locally
 
 After building you can run it directly:
