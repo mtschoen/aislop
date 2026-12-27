@@ -13,7 +13,9 @@ import {
 
 registerSyncConsumersFixture();
 
-describe("sync_consumers.sh auto-bump label and guarded auto-merge", () => {
+describe("sync_consumers.sh auto-bump label and guarded auto-merge", {
+	tags: ["OsSpecific"],
+}, () => {
 	const seedFixBranch = (): void => {
 		git(workDir, "checkout", "-q", "-b", BRANCH);
 		commitFile("src/fix.txt", "fix\n", "fix: consumer fix");

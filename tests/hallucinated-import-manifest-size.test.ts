@@ -57,6 +57,7 @@ describe("detectHallucinatedImports - oversized manifests", () => {
 
 	it.runIf(process.platform !== "win32")(
 		"still scans JavaScript when the root package manifest is an unsafe symlink",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			const outsideDir = fs.mkdtempSync(
 				path.join(os.tmpdir(), "aislop-hallucinated-manifest-link-"),

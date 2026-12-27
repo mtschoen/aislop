@@ -98,12 +98,17 @@ neither tool is installed, and a provisioning failure does not undo the restore.
   This is a manual lane reusing `queue:wait` (no automated CI job); reverse it
   by removing this rule and stopping use of the label.
 - **CI:** Node 22 + 24, typecheck + build + test + self-scan.
-- **Fork verification backstop:** `.gitea/workflows/ci.yml` runs Ubuntu Node
-  22/24, Windows host-Node, coverage status, quality gate, and C# lint on pushes
-  to `schoen/main`, `feat/**`, `fix/**`. The Ubuntu Node 22 leg runs the suite
-  with coverage and posts `pr-crew/coverage` for the default-branch gate.
-  Check it green before pushing branches to GitHub to save cloud minutes and
-  PR churn.
+- **Fork verification backstop:** `.gitea/workflows/ci.yml` runs `Test (core)`
+  on `platform-agnostic` (`!OsSpecific` tests with coverage, posting
+  `pr-crew/coverage` with the runner OS), OS satellites `Test (Linux)` on
+  `linux-light` and `Test (Windows)` on `windows-latest` (`OsSpecific` tests
+  only), the `Build & test` gate on `platform-agnostic-light`, and `Quality gate`
+  and `C# lint integration` on `ubuntu-latest` on pushes and PRs for
+  `schoen/main`, `feat/**`, and `fix/**`. Per-OS switches (`LINUX_CI`,
+  `WINDOWS_CI`, `MACOS_CI`) skip only their own OS jobs and never `Test (core)`.
+  `.gitea/workflows/nightly.yml` runs the full suite on Linux (Node 22.23.3 and
+  24), Windows, and macOS. Check CI green before pushing branches to GitHub to
+  save cloud minutes and PR churn.
 
 ## Cross-platform and writing rules
 

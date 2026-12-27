@@ -13,7 +13,7 @@ describe("resolveInstallIdPath", () => {
 		expect(p).toBe(path.join("/tmp/fake-home", ".aislop", "install_id"));
 	});
 
-	it("honors XDG_STATE_HOME on linux", () => {
+	it("honors XDG_STATE_HOME on linux", { tags: ["OsSpecific"] }, () => {
 		if (process.platform !== "linux") return;
 		const p = resolveInstallIdPath("/tmp/fake-home", { XDG_STATE_HOME: "/tmp/xdg" });
 		expect(p).toBe("/tmp/xdg/aislop/install_id");
@@ -47,7 +47,9 @@ describe("ensureInstallId", () => {
 		expect(second.installId).toBe(first.installId);
 	});
 
-	it("writes the file with owner-only permissions where the OS enforces them", () => {
+	it("writes the file with owner-only permissions where the OS enforces them", {
+		tags: ["OsSpecific"],
+	}, () => {
 		const idPath = path.join(tmpHome, "install_id");
 		ensureInstallId(idPath);
 		if (process.platform === "win32") {

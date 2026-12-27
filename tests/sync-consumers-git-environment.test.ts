@@ -23,7 +23,9 @@ import {
 
 registerSyncConsumersFixture();
 
-describe("sync_consumers.sh inherited Git configuration (issue 180)", () => {
+describe("sync_consumers.sh inherited Git configuration (issue 180)", {
+	tags: ["OsSpecific"],
+}, () => {
 	itWithoutRepositories("filters override names regardless of casing", () => {
 		vi.stubEnv("git_config_parameters", "inherited");
 		vi.stubEnv("Git_Dir", "inherited");
@@ -95,7 +97,7 @@ describe("sync_consumers.sh inherited Git configuration (issue 180)", () => {
 	});
 });
 
-describe("sync_consumers.sh bot commit identity", () => {
+describe("sync_consumers.sh bot commit identity", { tags: ["OsSpecific"] }, () => {
 	it.override("inheritedGitOverrides", {
 		forRoot: () => ({
 			GIT_AUTHOR_NAME: "inherited-author",

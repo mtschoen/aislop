@@ -59,6 +59,7 @@ describe("detectHallucinatedImports: uv workspace glob validation", () => {
 
 	it.runIf(process.platform !== "win32")(
 		"treats backslashes in POSIX exclude patterns as literal characters",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			writeFile(
 				"pyproject.toml",
@@ -115,6 +116,7 @@ describe("detectHallucinatedImports: uv workspace glob validation", () => {
 
 	it.runIf(process.platform !== "win32")(
 		"validates wildcard members whose names contain newlines",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			writeFile("pyproject.toml", `[tool.uv.workspace]\nmembers = ["packages/*"]\n`);
 			writeSharedMember();

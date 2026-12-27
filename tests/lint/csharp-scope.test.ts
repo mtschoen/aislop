@@ -205,17 +205,25 @@ describe("C# lint passes under a scoped scan", () => {
 		expect(reported(result)).toEqual(bothIn("App/Untouched.cs"));
 	});
 
-	it.runIf(process.platform === "win32")("matches paths without regard to case", async () => {
-		const result = await lintEngine.run(scoped("app/CHANGED.cs"));
+	it.runIf(process.platform === "win32")(
+		"matches paths without regard to case",
+		{ tags: ["OsSpecific"] },
+		async () => {
+			const result = await lintEngine.run(scoped("app/CHANGED.cs"));
 
-		expect(reported(result)).toEqual(bothIn("App/Changed.cs"));
-	});
+			expect(reported(result)).toEqual(bothIn("App/Changed.cs"));
+		},
+	);
 
-	it.runIf(process.platform === "linux")("matches paths case-sensitively", async () => {
-		const result = await lintEngine.run(scoped("App/CHANGED.cs"));
+	it.runIf(process.platform === "linux")(
+		"matches paths case-sensitively",
+		{ tags: ["OsSpecific"] },
+		async () => {
+			const result = await lintEngine.run(scoped("App/CHANGED.cs"));
 
-		expect(result.diagnostics).toEqual([]);
-	});
+			expect(result.diagnostics).toEqual([]);
+		},
+	);
 
 	it("resolves jb paths against a project target below the root", async () => {
 		fs.rmSync(path.join(root, "App.sln"));

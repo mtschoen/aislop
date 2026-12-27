@@ -168,6 +168,7 @@ describe("runDependencyAudit: JavaScript package-manager launch", () => {
 
 	it.skipIf(process.platform === "win32")(
 		"rejects a repository-local executable symlink that resolves outside the repository",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			vi.spyOn(process, "platform", "get").mockReturnValue("win32");
 			vi.stubEnv("ComSpec", "C:\\Windows\\System32\\cmd.exe");

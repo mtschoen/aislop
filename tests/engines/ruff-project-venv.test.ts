@@ -72,7 +72,7 @@ describe("resolveToolBinary with a project root", () => {
 		expect(resolveToolBinary("ruff")).not.toBe(projectRuff);
 	});
 
-	it.skipIf(isWindows)("ignores a non-executable venv entry", () => {
+	it.skipIf(isWindows)("ignores a non-executable venv entry", { tags: ["OsSpecific"] }, () => {
 		const projectRuff = venvRuffPath(tmpDir, ".venv");
 		fs.mkdirSync(path.dirname(projectRuff), { recursive: true });
 		fs.writeFileSync(projectRuff, "", { mode: 0o644 });
@@ -81,68 +81,72 @@ describe("resolveToolBinary with a project root", () => {
 	});
 });
 
-describe.skipIf(isWindows)("ruff engines use the project's venv ruff", () => {
-	let tmpDir: string;
-	let logFile: string;
-	let originalPath: string | undefined;
+describe.skipIf(isWindows)(
+	"ruff engines use the project's venv ruff",
+	{ tags: ["OsSpecific"] },
+	() => {
+		let tmpDir: string;
+		let logFile: string;
+		let originalPath: string | undefined;
 
-	const buildContext = (allowProjectLocalTools?: boolean): EngineContext => ({
-		rootDirectory: tmpDir,
-		languages: ["python"],
-		frameworks: [],
-		files: [path.join(tmpDir, "pkg", "main.py")],
-		installedTools: { ruff: true },
-		config: {
-			quality: DEFAULT_CONFIG.quality,
-			security: DEFAULT_CONFIG.security,
-			lint: DEFAULT_CONFIG.lint,
-			...(allowProjectLocalTools === undefined ? {} : { allowProjectLocalTools }),
-		},
-	});
+		const buildContext = (allowProjectLocalTools?: boolean): EngineContext => ({
+			rootDirectory: tmpDir,
+			languages: ["python"],
+			frameworks: [],
+			files: [path.join(tmpDir, "pkg", "main.py")],
+			installedTools: { ruff: true },
+			config: {
+				quality: DEFAULT_CONFIG.quality,
+				security: DEFAULT_CONFIG.security,
+				lint: DEFAULT_CONFIG.lint,
+				...(allowProjectLocalTools === undefined ? {} : { allowProjectLocalTools }),
+			},
+		});
 
-	const invokedBinaries = (): string[] => fs.readFileSync(logFile, "utf-8").trim().split("\n");
+		const invokedBinaries = (): string[] => fs.readFileSync(logFile, "utf-8").trim().split("\n");
 
-	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ruff-venv-engine-"));
-		initGitRepo(tmpDir);
-		logFile = path.join(tmpDir, "invocations.log");
-		fs.mkdirSync(path.join(tmpDir, "pkg"));
-		fs.writeFileSync(path.join(tmpDir, "pkg", "main.py"), "x = 1\n");
-		writeExecutable(venvRuffPath(tmpDir, ".venv"), fakeRuffScript(logFile, "venv"));
-		const pathDir = path.join(tmpDir, "path-bin");
-		writeExecutable(path.join(pathDir, "ruff"), fakeRuffScript(logFile, "path"));
-		originalPath = process.env.PATH;
-		process.env.PATH = `${pathDir}${path.delimiter}${originalPath ?? ""}`;
-	});
+		beforeEach(() => {
+			tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ruff-venv-engine-"));
+			initGitRepo(tmpDir);
+			logFile = path.join(tmpDir, "invocations.log");
+			fs.mkdirSync(path.join(tmpDir, "pkg"));
+			fs.writeFileSync(path.join(tmpDir, "pkg", "main.py"), "x = 1\n");
+			writeExecutable(venvRuffPath(tmpDir, ".venv"), fakeRuffScript(logFile, "venv"));
+			const pathDir = path.join(tmpDir, "path-bin");
+			writeExecutable(path.join(pathDir, "ruff"), fakeRuffScript(logFile, "path"));
+			originalPath = process.env.PATH;
+			process.env.PATH = `${pathDir}${path.delimiter}${originalPath ?? ""}`;
+		});
 
-	afterEach(async () => {
-		process.env.PATH = originalPath;
-		await removeFixtureDirectory(tmpDir);
-	});
+		afterEach(async () => {
+			process.env.PATH = originalPath;
+			await removeFixtureDirectory(tmpDir);
+		});
 
-	it("runs the venv ruff for format and lint, in scan and fix", async () => {
-		const context = buildContext();
+		it("runs the venv ruff for format and lint, in scan and fix", async () => {
+			const context = buildContext();
 
-		await runRuffFormat(context);
-		await runRuffLint(context);
-		await fixRuffFormat(context);
-		await fixRuffLint(context);
-		await fixRuffLintForce(context);
+			await runRuffFormat(context);
+			await runRuffLint(context);
+			await fixRuffFormat(context);
+			await fixRuffLint(context);
+			await fixRuffLintForce(context);
 
-		expect(invokedBinaries()).toEqual(["venv", "venv", "venv", "venv", "venv"]);
-	});
+			expect(invokedBinaries()).toEqual(["venv", "venv", "venv", "venv", "venv"]);
+		});
 
-	it("does not run the venv ruff when project-local tools are disallowed", async () => {
-		const context = buildContext(false);
+		it("does not run the venv ruff when project-local tools are disallowed", async () => {
+			const context = buildContext(false);
 
-		await runRuffFormat(context);
-		await runRuffLint(context);
-		await fixRuffFormat(context);
-		await fixRuffLint(context);
+			await runRuffFormat(context);
+			await runRuffLint(context);
+			await fixRuffFormat(context);
+			await fixRuffLint(context);
 
-		expect(invokedBinaries()).toEqual(["path", "path", "path", "path"]);
-	});
-});
+			expect(invokedBinaries()).toEqual(["path", "path", "path", "path"]);
+		});
+	},
+);
 
 describe("project venv lookup is limited to ruff", () => {
 	let tmpDir: string;
@@ -169,7 +173,7 @@ describe("project venv lookup is limited to ruff", () => {
 	});
 });
 
-describe.skipIf(isWindows)("untrusted project venv ruff", () => {
+describe.skipIf(isWindows)("untrusted project venv ruff", { tags: ["OsSpecific"] }, () => {
 	let tmpDir: string;
 
 	const runGit = (...args: string[]): void => {

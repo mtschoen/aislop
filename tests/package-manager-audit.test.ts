@@ -93,6 +93,7 @@ describe("package-manager dependency audit integration", () => {
 
 	it.skipIf(process.platform !== "win32")(
 		"executes a standalone pnpm executable resolved through PATHEXT",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			const pnpmExecutablePath = path.join(binaryDirectory, "pnpm.exe");
 			try {

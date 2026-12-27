@@ -28,7 +28,9 @@ const { runSerializedMsbuildPass } = await import("../src/engines/msbuild-serial
 const { handleAislopScan } = await import("../src/mcp/tools.js");
 const { SubprocessTimeoutError } = await import("../src/utils/subprocess.js");
 
-const rootDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-audit-dotnet-"));
+const rootDirectory = fs.realpathSync(
+	fs.mkdtempSync(path.join(os.tmpdir(), "aislop-audit-dotnet-")),
+);
 const firstProject = "src/First/First.csproj";
 const secondProject = "src/Second/Second.csproj";
 const otherProject = "other/Other.csproj";
@@ -265,7 +267,11 @@ describe("per-project NuGet audits", () => {
 			context.config.security.acceptedAdvisories = [
 				{ id: "GHSA-dddd-eeee-ffff", reason: "reviewed elsewhere" },
 			];
-			runSubprocess.mockResolvedValue({ stdout: reportFor(firstProject), stderr: "", exitCode: 0 });
+			runSubprocess.mockImplementation(async (_command, _arguments, options) => ({
+				stdout: reportForRoot(options?.cwd ?? rootDirectory, firstProject),
+				stderr: "",
+				exitCode: 0,
+			}));
 
 			const diagnostics = await runDependencyAudit(context);
 
@@ -302,7 +308,11 @@ describe("per-project NuGet audits", () => {
 	it.each(["source-file-scope", "mcp-absent-file-scope"] as const)(
 		"uses the source file scope when no manifest scope was supplied (%s)",
 		async (mode) => {
-			runSubprocess.mockResolvedValue({ stdout: reportFor(firstProject), stderr: "", exitCode: 0 });
+			runSubprocess.mockImplementation(async (_command, _arguments, options) => ({
+				stdout: reportForRoot(options?.cwd ?? rootDirectory, firstProject),
+				stderr: "",
+				exitCode: 0,
+			}));
 			if (mode === "mcp-absent-file-scope") {
 				const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(rootDirectory);
 				try {

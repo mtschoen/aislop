@@ -121,6 +121,7 @@ describe("installKimi", () => {
 
 	it.runIf(process.platform !== "win32")(
 		"preserves config.toml permissions while removing the obsolete runtime hook",
+		{ tags: ["OsSpecific"] },
 		() => {
 			const configuration = path.join(home, ".kimi-code", "config.toml");
 			fs.mkdirSync(path.dirname(configuration), { recursive: true });
@@ -314,6 +315,7 @@ describe("uninstallKimi", () => {
 
 	it.runIf(process.platform !== "win32")(
 		"preserves config.toml permissions while removing the obsolete runtime hook",
+		{ tags: ["OsSpecific"] },
 		() => {
 			const configuration = path.join(home, ".kimi-code", "config.toml");
 			fs.mkdirSync(path.dirname(configuration), { recursive: true });

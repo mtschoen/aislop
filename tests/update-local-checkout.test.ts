@@ -115,9 +115,13 @@ describe("update-local-checkout.sh", () => {
 	});
 
 	// macOS ships Bash 3.2 as /bin/bash, which parses less than later releases.
-	it.runIf(process.platform === "darwin")("parses under the stock macOS Bash", () => {
-		const result = spawnSync("/bin/bash", ["-n", SCRIPT], { encoding: "utf8" });
+	it.runIf(process.platform === "darwin")(
+		"parses under the stock macOS Bash",
+		{ tags: ["OsSpecific"] },
+		() => {
+			const result = spawnSync("/bin/bash", ["-n", SCRIPT], { encoding: "utf8" });
 
-		expect(result.status, result.stderr).toBe(0);
-	});
+			expect(result.status, result.stderr).toBe(0);
+		},
+	);
 });

@@ -89,6 +89,7 @@ afterEach(async () => {
 describe("pilot invitation", () => {
 	it.runIf(secureNoFollowAvailable)(
 		"appears once after the third completed full local scan",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			const first = await runHumanScan();
 			const second = await runHumanScan();
@@ -176,6 +177,7 @@ describe("pilot invitation", () => {
 
 	it.runIf(secureNoFollowAvailable)(
 		"treats configured filters as the stable project baseline",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			const configuredScope = {
 				...config,
@@ -193,17 +195,21 @@ describe("pilot invitation", () => {
 		},
 	);
 
-	it.runIf(secureNoFollowAvailable)("does not follow a symlink at the final state path", () => {
-		const statePath = path.join(stateHome, "direct", "pilot_invitation.json");
-		const protectedPath = path.join(stateHome, "protected.txt");
-		fs.mkdirSync(path.dirname(statePath), { recursive: true });
-		fs.writeFileSync(protectedPath, "unchanged");
-		fs.symlinkSync(protectedPath, statePath);
+	it.runIf(secureNoFollowAvailable)(
+		"does not follow a symlink at the final state path",
+		{ tags: ["OsSpecific"] },
+		() => {
+			const statePath = path.join(stateHome, "direct", "pilot_invitation.json");
+			const protectedPath = path.join(stateHome, "protected.txt");
+			fs.mkdirSync(path.dirname(statePath), { recursive: true });
+			fs.writeFileSync(protectedPath, "unchanged");
+			fs.symlinkSync(protectedPath, statePath);
 
-		recordCompletedFullScan(statePath);
+			recordCompletedFullScan(statePath);
 
-		expect(fs.readFileSync(protectedPath, "utf8")).toBe("unchanged");
-	});
+			expect(fs.readFileSync(protectedPath, "utf8")).toBe("unchanged");
+		},
+	);
 
 	it("fails closed when the state directory is a symlink", () => {
 		const realDirectory = path.join(stateHome, "real-state");
@@ -234,6 +240,7 @@ describe("pilot invitation", () => {
 
 	it.runIf(secureNoFollowAvailable)(
 		"stores state and the one-time claim with private permissions",
+		{ tags: ["OsSpecific"] },
 		() => {
 			const statePath = path.join(stateHome, "private", "pilot_invitation.json");
 
@@ -249,6 +256,7 @@ describe("pilot invitation", () => {
 
 	it.runIf(secureNoFollowAvailable)(
 		"counts three concurrent processes without duplicate invitations",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			const sourcePath = path.resolve("src/engagement/pilot-invitation.ts");
 			const modulePath = path.join(stateHome, "pilot-invitation.mjs");

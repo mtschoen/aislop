@@ -65,24 +65,28 @@ describe("benchmark containment", () => {
 		expect(fs.readFileSync(path.join(existing, "keep.txt"), "utf8")).toBe("unowned directory");
 	});
 
-	it.skipIf(process.platform === "win32").each(["cache", "reports"])(
-		"rejects a symlinked %s ancestor",
-		async (kind) => {
-			const command = vi.spyOn(commands, "runCommand").mockResolvedValue(failure);
-			const outside = path.join(root, "outside");
-			fs.mkdirSync(outside);
-			fs.symlinkSync(outside, path.join(root, kind), "dir");
-			const action =
-				kind === "cache"
-					? repositories.syncRepo(repo)
-					: scanRepo({ repo, runRoot: path.join(root, "reports") });
-			await expect(action).rejects.toThrow(/symlink/i);
-			expect(command).not.toHaveBeenCalled();
-			expect(fs.readdirSync(outside)).toEqual([]);
-		},
-	);
+	describe("POSIX symlinked ancestors", { tags: ["OsSpecific"] }, () => {
+		it.skipIf(process.platform === "win32").each(["cache", "reports"])(
+			"rejects a symlinked %s ancestor",
+			async (kind) => {
+				const command = vi.spyOn(commands, "runCommand").mockResolvedValue(failure);
+				const outside = path.join(root, "outside");
+				fs.mkdirSync(outside);
+				fs.symlinkSync(outside, path.join(root, kind), "dir");
+				const action =
+					kind === "cache"
+						? repositories.syncRepo(repo)
+						: scanRepo({ repo, runRoot: path.join(root, "reports") });
+				await expect(action).rejects.toThrow(/symlink/i);
+				expect(command).not.toHaveBeenCalled();
+				expect(fs.readdirSync(outside)).toEqual([]);
+			},
+		);
+	});
 
-	it("writes clone and worker failures only within the report root without a host fallback", async () => {
+	it("writes clone and worker failures only within the report root without a host fallback", {
+		tags: ["OsSpecific"],
+	}, async () => {
 		const command = vi.spyOn(commands, "runCommand").mockResolvedValue(failure);
 		const runRoot = path.join(root, "reports");
 		const result = await scanRepo({ repo, runRoot });
@@ -106,6 +110,7 @@ describe("benchmark containment", () => {
 
 	it.skipIf(!bubblewrapAvailable)(
 		"contains executable Knip configuration with the scan worker policy",
+		{ tags: ["OsSpecific"] },
 		() => {
 			const checkout = path.join(root, "checkout");
 			fs.mkdirSync(checkout);

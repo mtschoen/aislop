@@ -34,37 +34,41 @@ afterEach(async () => {
 	await removeFixtureDirectory(actionsRoot);
 });
 
-describe.skipIf(process.platform === "win32")("action CLI version resolution", () => {
-	it("uses an explicit version input as given", () => {
-		expect(resolve("0.16.1", actionDir("v0.18.0"))).toBe("0.16.1");
-		expect(resolve("latest", actionDir("v0.18.0"))).toBe("latest");
-	});
+describe.skipIf(process.platform === "win32")(
+	"action CLI version resolution",
+	{ tags: ["OsSpecific"] },
+	() => {
+		it("uses an explicit version input as given", () => {
+			expect(resolve("0.16.1", actionDir("v0.18.0"))).toBe("0.16.1");
+			expect(resolve("latest", actionDir("v0.18.0"))).toBe("latest");
+		});
 
-	it("runs the CLI version that matches a release tag ref", () => {
-		expect(resolve("", actionDir("v0.18.0"))).toBe("0.18.0");
-		expect(resolve("", actionDir("v1.2.3-rc.1"))).toBe("1.2.3-rc.1");
-		expect(resolve("", actionDir("v1.2.3+build.5"))).toBe("1.2.3+build.5");
-		expect(resolve("", actionDir("v1.2.3-rc.1+build.5"))).toBe("1.2.3-rc.1+build.5");
-	});
+		it("runs the CLI version that matches a release tag ref", () => {
+			expect(resolve("", actionDir("v0.18.0"))).toBe("0.18.0");
+			expect(resolve("", actionDir("v1.2.3-rc.1"))).toBe("1.2.3-rc.1");
+			expect(resolve("", actionDir("v1.2.3+build.5"))).toBe("1.2.3+build.5");
+			expect(resolve("", actionDir("v1.2.3-rc.1+build.5"))).toBe("1.2.3-rc.1+build.5");
+		});
 
-	it("reads the version from package.json for a commit SHA ref", () => {
-		expect(resolve("", actionDir(SHA, "0.18.0"))).toBe("0.18.0");
-	});
+		it("reads the version from package.json for a commit SHA ref", () => {
+			expect(resolve("", actionDir(SHA, "0.18.0"))).toBe("0.18.0");
+		});
 
-	it("matches the full ref, so a branch named like a tag runs latest", () => {
-		expect(resolve("", actionDir("release/v1.2.3"))).toBe("latest");
-		expect(resolve("", actionDir("v0.18.1"), "release/v1.2.3")).toBe("latest");
-		expect(resolve("", actionDir("main"), "v0.18.1")).toBe("0.18.1");
-	});
+		it("matches the full ref, so a branch named like a tag runs latest", () => {
+			expect(resolve("", actionDir("release/v1.2.3"))).toBe("latest");
+			expect(resolve("", actionDir("v0.18.1"), "release/v1.2.3")).toBe("latest");
+			expect(resolve("", actionDir("main"), "v0.18.1")).toBe("0.18.1");
+		});
 
-	it("handles Windows-style action paths", () => {
-		expect(resolve("", "D:\\a\\_actions\\scanaislop\\aislop\\v0.18.0")).toBe("0.18.0");
-	});
+		it("handles Windows-style action paths", () => {
+			expect(resolve("", "D:\\a\\_actions\\scanaislop\\aislop\\v0.18.0")).toBe("0.18.0");
+		});
 
-	it("falls back to latest for moving refs and local checkouts", () => {
-		expect(resolve("", actionDir("v1"))).toBe("latest");
-		expect(resolve("", actionDir("main"))).toBe("latest");
-		expect(resolve("", actionDir(SHA))).toBe("latest");
-		expect(resolve("", "/home/example/work/aislop/aislop")).toBe("latest");
-	});
-});
+		it("falls back to latest for moving refs and local checkouts", () => {
+			expect(resolve("", actionDir("v1"))).toBe("latest");
+			expect(resolve("", actionDir("main"))).toBe("latest");
+			expect(resolve("", actionDir(SHA))).toBe("latest");
+			expect(resolve("", "/home/example/work/aislop/aislop")).toBe("latest");
+		});
+	},
+);

@@ -23,30 +23,25 @@
 #     against github.com, npm + GitHub Packages publish using GitHub
 #     secrets). None of these are verification signals, so none are ported.
 #
-# Windows leg: NO actions/setup-node. actions/setup-node@v6 extracts Node's
-# Windows build from a .7z archive via @actions/tool-cache, which shells out
-# to a bundled 7zr.exe that exits 2 on this runner (actions/setup-node#1147)
-# - every windows-latest leg that uses it fails outright, independent of
-# anything in this repo. The Windows runner has one Node LTS
-# preinstalled (satisfies aislop's engines.node ^22.18 || >=24.11 floor,
-# which tsdown's Promise.withResolvers usage requires anyway), so the windows
-# job uses that directly and does not run an OS/version matrix (there is
-# only the one host Node to test against). pnpm on that leg comes from
-# Corepack - bundled with Node, activated straight from package.json's
-# "packageManager" pin - instead of pnpm/action-setup, so the whole leg
-# needs no tool-cache archive download at all and avoids the same class of
-# bug on principle, not just by avoidance of the one action that is known
-# to trip it.
+# Any-OS core + OS satellite topology:
+#   - test-core ("Test (core)") runs on platform-agnostic (any Linux, Windows,
+#     or macOS runner), executes the OS-independent suite (--tags-filter='!OsSpecific')
+#     with coverage, and posts pr-crew/coverage with the runner OS in its description.
+#   - test-linux ("Test (Linux)") on linux-light and test-windows ("Test (Windows)")
+#     on windows-latest run only the OsSpecific subset.
+#   - check ("Build & test") runs on platform-agnostic-light and requires test-core
+#     plus every satellite not explicitly switched off (LINUX_CI=off, WINDOWS_CI=off).
+#   - quality-gate and dotnet-lint stay on ubuntu-latest (baked Linux toolchains),
+#     gated by LINUX_CI != 'off'.
 #
-# Corepack shims go to a RUNNER_TEMP directory, not Corepack's default. Its
-# default target is the directory holding the Corepack binary itself - here
-# C:\Program Files\nodejs, which the unprivileged gitea-runner account
-# cannot write. `corepack enable` then dies with
-# "EPERM: operation not permitted, open 'C:\Program Files\nodejs\pnpx'",
-# no shim is ever laid down, and the next step fails with "The term 'pnpm'
-# is not recognized". `--install-directory` is the documented way to place
-# the shims somewhere writable; prepending that directory to GITHUB_PATH is
-# what actually puts pnpm on PATH for subsequent steps.
+# Host-Node jobs (test-core, test-linux, test-windows): NO actions/setup-node
+# and NO job-time Corepack downloads. actions/setup-node@v6 extracts Node's
+# Windows build via 7zr.exe which exits 2 on Windows runners
+# (actions/setup-node#1147), and fleet rules forbid job-time public downloads.
+# Linux runners use the baked Node/pnpm toolchain (ci/baked-toolchain.sh);
+# Windows and macOS runners use their preinstalled Node (verified against
+# package.json engines.node via ci/verify-node-version.mjs) and preinstalled
+# pnpm (or local Corepack shims in RUNNER_TEMP when pnpm is not yet on PATH).
 
 name: CI
 
@@ -85,43 +80,93 @@ permissions:
   contents: read
 
 jobs:
-  test-ubuntu:
-    name: Build & test (ubuntu-latest, node ${{ matrix.node-version }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # Gitea authorizes commit-status writes through the Code unit. Permissions
-    # apply to the whole matrix; only the Node 22 leg posts the status.
+  test-core:
+    name: Test (core)
+    runs-on: platform-agnostic
+    timeout-minutes: 30
+    # Gitea authorizes commit-status writes through the Code unit.
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [22.23.3, 24]
-    env:
-      NODE_OPTIONS: "--disable-warning=UNDICI-EHPA"
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ matrix.node-version }}
-          package-manager-cache: false
+      - name: Detect toolchain baked into the runner image
+        if: runner.os == 'Linux'
+        id: baked
+        run: bash ci/baked-toolchain.sh node
+
+      - name: Describe the runner
+        id: host
+        run: |
+          set -eu
+          if [ "${RUNNER_OS:-}" = "Windows" ]; then
+            python_command="python"
+          else
+            python_command="python3"
+          fi
+          "$python_command" --version >/dev/null 2>&1
+          echo "PYTHON_COMMAND=$python_command" >> "$GITHUB_ENV"
+          runner_os_slug="$(printf '%s' "${RUNNER_OS:-unknown}" | tr '[:upper:]' '[:lower:]')"
+          echo "runner_os_slug=$runner_os_slug" >> "$GITHUB_OUTPUT"
+
+      - name: Verify host Node satisfies the engines.node supported range
+        run: node ci/verify-node-version.mjs
+
+      - name: Ensure pnpm matches packageManager
+        run: |
+          set -eu
+          expected_pnpm="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager.replace(/^pnpm@/, "")')"
+          if command -v pnpm >/dev/null 2>&1; then
+            current_pnpm="$(pnpm --version 2>/dev/null || true)"
+            if [ "$current_pnpm" = "$expected_pnpm" ]; then
+              echo "Using preinstalled pnpm $current_pnpm"
+              exit 0
+            fi
+          fi
+          if ! command -v corepack >/dev/null 2>&1; then
+            echo "Error: pnpm $expected_pnpm is not on PATH and corepack is unavailable; install pnpm via runner onboarding." >&2
+            exit 1
+          fi
+          shim_directory="${RUNNER_TEMP:-$PWD}/corepack-shims"
+          mkdir -p "$shim_directory"
+          if command -v cygpath >/dev/null 2>&1; then
+            native_shim_directory="$(cygpath -w "$shim_directory")"
+            posix_shim_directory="$(cygpath -u "$shim_directory")"
+          else
+            native_shim_directory="$shim_directory"
+            posix_shim_directory="$shim_directory"
+          fi
+          COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack enable --install-directory "$native_shim_directory"
+          COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack prepare "pnpm@$expected_pnpm" --activate
+          echo "$native_shim_directory" >> "$GITHUB_PATH"
+          export PATH="$posix_shim_directory:$PATH"
+          actual_pnpm="$(pnpm --version)"
+          if [ "$actual_pnpm" != "$expected_pnpm" ]; then
+            echo "Error: activated pnpm '$actual_pnpm' does not match packageManager '$expected_pnpm'" >&2
+            exit 1
+          fi
+          echo "Activated pnpm $actual_pnpm via Corepack"
 
       - name: Fetch pinned timing reporter
         id: timing_fetch
         continue-on-error: true
-        shell: bash
         env:
           REPORTER_SHA: ${{ vars.TIMING_REPORT_SHA }}
         run: |
           set -eu
           [[ "$REPORTER_SHA" =~ ^[0-9a-f]{40}$ ]]
-          directory=$(mktemp -d "${RUNNER_TEMP:-$PWD}/timings.XXXXXXXX")
+          directory="$(mktemp -d "${RUNNER_TEMP:-$PWD}/timings.XXXXXXXX")"
           curl --fail --silent --show-error --max-time 30 \
             "https://gitea.fleet.sticktoitive.net/schoen/schoen-lab/raw/commit/$REPORTER_SHA/ci/timing_report.py" \
             --output "$directory/timing_report.py"
+          if command -v cygpath >/dev/null 2>&1; then
+            directory="$(cygpath -m "$directory")"
+          fi
           echo "directory=$directory" >> "$GITHUB_OUTPUT"
 
       - name: Stamp job start
@@ -130,7 +175,7 @@ jobs:
         continue-on-error: true
         env:
           DIRECTORY: ${{ steps.timing_fetch.outputs.directory }}
-        run: python3 "$DIRECTORY/timing_report.py" --write-start-stamp "$DIRECTORY/start.json"
+        run: '"$PYTHON_COMMAND" "$DIRECTORY/timing_report.py" --write-start-stamp "$DIRECTORY/start.json"'
 
       - name: Install dependencies
         run: pnpm install --prefer-offline --frozen-lockfile
@@ -141,27 +186,20 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # PR runs exclude cli-ergonomics.test.ts (issue 222); PR coverage reflects
-      # the smaller suite, while pushes, merge-train, and manual runs run all tests.
-      - name: Test
-        if: matrix.node-version != '22.23.3'
-        run: >-
-          pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
-          ${{ github.event_name == 'pull_request' && '--exclude=tests/cli-ergonomics.test.ts' || '' }}
-          ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}
-
+      # PR runs exclude cli-ergonomics.test.ts (issue 222); OS-specific cases run
+      # in the per-OS satellites below and full 3-OS matrices run in nightly.yml.
       - name: Measure coverage
-        if: matrix.node-version == '22.23.3'
         run: >-
           pnpm test:coverage --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
+          --tags-filter='!OsSpecific'
           ${{ github.event_name == 'pull_request' && '--exclude=tests/cli-ergonomics.test.ts' || '' }}
           ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}
 
       - name: Post coverage status
-        if: ${{ always() && matrix.node-version == '22.23.3' }}
+        if: ${{ always() }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 ci/post-coverage-status.py --cobertura "coverage/cobertura-coverage.xml"
+        run: '"$PYTHON_COMMAND" ci/post-coverage-status.py --cobertura "coverage/cobertura-coverage.xml" --runner-os "${{ runner.os }}"'
 
       - name: Write test timings even if tests failed
         id: timing_report
@@ -169,9 +207,9 @@ jobs:
         continue-on-error: true
         env:
           DIRECTORY: ${{ steps.timing_fetch.outputs.directory }}
-          JOB_CONTEXT: ${{ github.workflow }} / Build & test (ubuntu-latest, node ${{ matrix.node-version }}) (${{ github.event_name }})
+          JOB_CONTEXT: ${{ github.workflow }} / Test (core) (${{ github.event_name }})
         run: |
-          python3 "$DIRECTORY/timing_report.py" --artifact-dir TestResults --junit-glob 'junit-vitest.xml' \
+          "$PYTHON_COMMAND" "$DIRECTORY/timing_report.py" --artifact-dir TestResults --junit-glob 'junit-vitest.xml' \
             --job-name "$JOB_CONTEXT" --start-stamp "$DIRECTORY/start.json" --output "$DIRECTORY/ci-timings.json"
 
       - name: Upload test timings
@@ -179,134 +217,256 @@ jobs:
         continue-on-error: true
         uses: ChristopherHX/gitea-upload-artifact@81f940d004763f986ba3582c007fd842dd5cb0d7
         with:
-          name: ci-timings-test-ubuntu-${{ matrix.node-version }}
+          name: ci-timings-test-core-${{ steps.host.outputs.runner_os_slug }}
           path: ${{ steps.timing_fetch.outputs.directory }}/ci-timings.json
           retention-days: 7
 
-  test-windows:
-    name: Build & test (windows-latest, host node)
-    # Set the repository Actions variable WINDOWS_CI to "off" while no Windows
-    # runner is online: the job then reports Skipped instead of queueing forever.
-    if: vars.WINDOWS_CI != 'off'
-    # Keep the check context stable while routing away from llamabox-windows.
-    runs-on: windows-schoen-unity
-    timeout-minutes: 45
+  test-linux:
+    name: Test (Linux)
+    if: vars.LINUX_CI != 'off'
+    runs-on: linux-light
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Detect toolchain baked into the runner image
+        if: runner.os == 'Linux'
+        id: baked
+        run: bash ci/baked-toolchain.sh node
+
+      - name: Describe the runner
+        id: host
+        run: |
+          set -eu
+          if [ "${RUNNER_OS:-}" = "Windows" ]; then
+            python_command="python"
+          else
+            python_command="python3"
+          fi
+          "$python_command" --version >/dev/null 2>&1
+          echo "PYTHON_COMMAND=$python_command" >> "$GITHUB_ENV"
+          runner_os_slug="$(printf '%s' "${RUNNER_OS:-unknown}" | tr '[:upper:]' '[:lower:]')"
+          echo "runner_os_slug=$runner_os_slug" >> "$GITHUB_OUTPUT"
+
+      - name: Verify host Node satisfies the engines.node supported range
+        run: node ci/verify-node-version.mjs
+
+      - name: Ensure pnpm matches packageManager
+        run: |
+          set -eu
+          expected_pnpm="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager.replace(/^pnpm@/, "")')"
+          if command -v pnpm >/dev/null 2>&1; then
+            current_pnpm="$(pnpm --version 2>/dev/null || true)"
+            if [ "$current_pnpm" = "$expected_pnpm" ]; then
+              echo "Using preinstalled pnpm $current_pnpm"
+              exit 0
+            fi
+          fi
+          if ! command -v corepack >/dev/null 2>&1; then
+            echo "Error: pnpm $expected_pnpm is not on PATH and corepack is unavailable; install pnpm via runner onboarding." >&2
+            exit 1
+          fi
+          shim_directory="${RUNNER_TEMP:-$PWD}/corepack-shims"
+          mkdir -p "$shim_directory"
+          if command -v cygpath >/dev/null 2>&1; then
+            native_shim_directory="$(cygpath -w "$shim_directory")"
+            posix_shim_directory="$(cygpath -u "$shim_directory")"
+          else
+            native_shim_directory="$shim_directory"
+            posix_shim_directory="$shim_directory"
+          fi
+          COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack enable --install-directory "$native_shim_directory"
+          COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack prepare "pnpm@$expected_pnpm" --activate
+          echo "$native_shim_directory" >> "$GITHUB_PATH"
+          export PATH="$posix_shim_directory:$PATH"
+          actual_pnpm="$(pnpm --version)"
+          if [ "$actual_pnpm" != "$expected_pnpm" ]; then
+            echo "Error: activated pnpm '$actual_pnpm' does not match packageManager '$expected_pnpm'" >&2
+            exit 1
+          fi
+          echo "Activated pnpm $actual_pnpm via Corepack"
 
       - name: Fetch pinned timing reporter
         id: timing_fetch
         continue-on-error: true
-        shell: pwsh
         env:
           REPORTER_SHA: ${{ vars.TIMING_REPORT_SHA }}
         run: |
-          $ErrorActionPreference = "Stop"
-          if ($env:REPORTER_SHA -cnotmatch '^[0-9a-f]{40}$') {
-            throw "Invalid TIMING_REPORT_SHA"
-          }
-          $base = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { (Get-Location).Path }
-          $directory = Join-Path $base ("timings." + [System.Guid]::NewGuid().ToString("N"))
-          New-Item -ItemType Directory -Force -Path $directory | Out-Null
-          $reporterPath = Join-Path $directory "timing_report.py"
-          Invoke-WebRequest -TimeoutSec 30 -Uri "https://gitea.fleet.sticktoitive.net/schoen/schoen-lab/raw/commit/$($env:REPORTER_SHA)/ci/timing_report.py" -OutFile $reporterPath
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "directory=$directory"
+          set -eu
+          [[ "$REPORTER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          directory="$(mktemp -d "${RUNNER_TEMP:-$PWD}/timings.XXXXXXXX")"
+          curl --fail --silent --show-error --max-time 30 \
+            "https://gitea.fleet.sticktoitive.net/schoen/schoen-lab/raw/commit/$REPORTER_SHA/ci/timing_report.py" \
+            --output "$directory/timing_report.py"
+          if command -v cygpath >/dev/null 2>&1; then
+            directory="$(cygpath -m "$directory")"
+          fi
+          echo "directory=$directory" >> "$GITHUB_OUTPUT"
 
       - name: Stamp job start
         id: timing_start
         if: steps.timing_fetch.outcome == 'success'
         continue-on-error: true
-        shell: pwsh
         env:
           DIRECTORY: ${{ steps.timing_fetch.outputs.directory }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $reporterPath = Join-Path $env:DIRECTORY "timing_report.py"
-          $startStamp = Join-Path $env:DIRECTORY "start.json"
-          python $reporterPath --write-start-stamp $startStamp
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Verify host Node satisfies the engines.node supported range
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $detectedVersion = node --version
-          if ($LASTEXITCODE -ne 0) {
-            Write-Error "node --version failed with exit code $LASTEXITCODE; cannot verify package.json engines.node."
-            exit 1
-          }
-          $detectedVersion = "$detectedVersion".Trim()
-          Write-Host $detectedVersion
-          $nodeVersion = [System.Management.Automation.SemanticVersion]($detectedVersion.TrimStart("v"))
-          $requiredRange = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).engines.node
-          # Keep these bounded intervals aligned with package.json and its manifest drift test.
-          $supported = -not $nodeVersion.PreReleaseLabel -and (
-            ($nodeVersion -ge [semver]'22.18.0' -and $nodeVersion -lt [semver]'23.0.0') -or
-            $nodeVersion -ge [semver]'24.11.0'
-          )
-          if (-not $supported) {
-            Write-Error "Host Node $detectedVersion does not satisfy package.json engines.node '$requiredRange'; the preinstalled runner Node needs upgrading."
-            exit 1
-          }
-
-      - name: Activate pnpm via Corepack (no tool-cache archive download)
-        shell: pwsh
-        env:
-          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-        run: |
-          if (-not (Get-Command corepack -ErrorAction SilentlyContinue)) {
-            # Recent Node builds ship without Corepack bundled; fall back to
-            # a plain npm registry install (still no archive extraction).
-            npm install -g corepack
-          }
-          $shimDirectory = Join-Path $env:RUNNER_TEMP 'corepack-shims'
-          New-Item -ItemType Directory -Force -Path $shimDirectory | Out-Null
-          corepack enable --install-directory $shimDirectory
-          corepack prepare --activate
-          Add-Content -Path $env:GITHUB_PATH -Value $shimDirectory
-          # Fail loudly here rather than as a confusing "'pnpm' is not
-          # recognized" three steps later.
-          $pnpmShim = Join-Path $shimDirectory 'pnpm.cmd'
-          if (-not (Test-Path $pnpmShim)) {
-            Write-Error "Corepack laid down no pnpm shim in $shimDirectory"
-            exit 1
-          }
-          & $pnpmShim --version
+        run: '"$PYTHON_COMMAND" "$DIRECTORY/timing_report.py" --write-start-stamp "$DIRECTORY/start.json"'
 
       - name: Install dependencies
-        shell: pwsh
-        run: pnpm install --frozen-lockfile
-
-      - name: Typecheck
-        shell: pwsh
-        run: pnpm typecheck
+        run: pnpm install --prefer-offline --frozen-lockfile
 
       - name: Build
-        shell: pwsh
         run: pnpm build
 
       - name: Test
-        shell: pwsh
         run: >-
           pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
-          ${{ github.event_name == 'pull_request' && '--exclude=tests/sync-consumers-*.test.ts --exclude=tests/cli-ergonomics.test.ts' || '' }}
+          --tags-filter='OsSpecific'
           ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}
 
       - name: Write test timings even if tests failed
         id: timing_report
         if: always() && steps.timing_start.outcome == 'success'
         continue-on-error: true
-        shell: pwsh
         env:
           DIRECTORY: ${{ steps.timing_fetch.outputs.directory }}
-          JOB_CONTEXT: ${{ github.workflow }} / Build & test (windows-latest, host node) (${{ github.event_name }})
+          JOB_CONTEXT: ${{ github.workflow }} / Test (Linux) (${{ github.event_name }})
         run: |
-          $ErrorActionPreference = "Stop"
-          $reporterPath = Join-Path $env:DIRECTORY "timing_report.py"
-          $startStamp = Join-Path $env:DIRECTORY "start.json"
-          $outputPath = Join-Path $env:DIRECTORY "ci-timings.json"
-          python $reporterPath --artifact-dir TestResults --junit-glob junit-vitest.xml --job-name $env:JOB_CONTEXT --start-stamp $startStamp --output $outputPath
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "$PYTHON_COMMAND" "$DIRECTORY/timing_report.py" --artifact-dir TestResults --junit-glob 'junit-vitest.xml' \
+            --job-name "$JOB_CONTEXT" --start-stamp "$DIRECTORY/start.json" --output "$DIRECTORY/ci-timings.json"
+
+      - name: Upload test timings
+        if: always() && steps.timing_report.outcome == 'success'
+        continue-on-error: true
+        uses: ChristopherHX/gitea-upload-artifact@81f940d004763f986ba3582c007fd842dd5cb0d7
+        with:
+          name: ci-timings-test-linux
+          path: ${{ steps.timing_fetch.outputs.directory }}/ci-timings.json
+          retention-days: 7
+
+  test-windows:
+    name: Test (Windows)
+    # Set the repository Actions variable WINDOWS_CI to "off" while no Windows
+    # runner is online: the job then reports Skipped instead of queueing forever.
+    if: vars.WINDOWS_CI != 'off'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Detect toolchain baked into the runner image
+        if: runner.os == 'Linux'
+        id: baked
+        run: bash ci/baked-toolchain.sh node
+
+      - name: Describe the runner
+        id: host
+        run: |
+          set -eu
+          if [ "${RUNNER_OS:-}" = "Windows" ]; then
+            python_command="python"
+          else
+            python_command="python3"
+          fi
+          "$python_command" --version >/dev/null 2>&1
+          echo "PYTHON_COMMAND=$python_command" >> "$GITHUB_ENV"
+          runner_os_slug="$(printf '%s' "${RUNNER_OS:-unknown}" | tr '[:upper:]' '[:lower:]')"
+          echo "runner_os_slug=$runner_os_slug" >> "$GITHUB_OUTPUT"
+
+      - name: Verify host Node satisfies the engines.node supported range
+        run: node ci/verify-node-version.mjs
+
+      - name: Ensure pnpm matches packageManager
+        run: |
+          set -eu
+          expected_pnpm="$(node -p 'JSON.parse(require("node:fs").readFileSync("package.json", "utf8")).packageManager.replace(/^pnpm@/, "")')"
+          if command -v pnpm >/dev/null 2>&1; then
+            current_pnpm="$(pnpm --version 2>/dev/null || true)"
+            if [ "$current_pnpm" = "$expected_pnpm" ]; then
+              echo "Using preinstalled pnpm $current_pnpm"
+              exit 0
+            fi
+          fi
+          if ! command -v corepack >/dev/null 2>&1; then
+            echo "Error: pnpm $expected_pnpm is not on PATH and corepack is unavailable; install pnpm via runner onboarding." >&2
+            exit 1
+          fi
+          shim_directory="${RUNNER_TEMP:-$PWD}/corepack-shims"
+          mkdir -p "$shim_directory"
+          if command -v cygpath >/dev/null 2>&1; then
+            native_shim_directory="$(cygpath -w "$shim_directory")"
+            posix_shim_directory="$(cygpath -u "$shim_directory")"
+          else
+            native_shim_directory="$shim_directory"
+            posix_shim_directory="$shim_directory"
+          fi
+          COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack enable --install-directory "$native_shim_directory"
+          COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack prepare "pnpm@$expected_pnpm" --activate
+          echo "$native_shim_directory" >> "$GITHUB_PATH"
+          export PATH="$posix_shim_directory:$PATH"
+          actual_pnpm="$(pnpm --version)"
+          if [ "$actual_pnpm" != "$expected_pnpm" ]; then
+            echo "Error: activated pnpm '$actual_pnpm' does not match packageManager '$expected_pnpm'" >&2
+            exit 1
+          fi
+          echo "Activated pnpm $actual_pnpm via Corepack"
+
+      - name: Fetch pinned timing reporter
+        id: timing_fetch
+        continue-on-error: true
+        env:
+          REPORTER_SHA: ${{ vars.TIMING_REPORT_SHA }}
+        run: |
+          set -eu
+          [[ "$REPORTER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          directory="$(mktemp -d "${RUNNER_TEMP:-$PWD}/timings.XXXXXXXX")"
+          curl --fail --silent --show-error --max-time 30 \
+            "https://gitea.fleet.sticktoitive.net/schoen/schoen-lab/raw/commit/$REPORTER_SHA/ci/timing_report.py" \
+            --output "$directory/timing_report.py"
+          if command -v cygpath >/dev/null 2>&1; then
+            directory="$(cygpath -m "$directory")"
+          fi
+          echo "directory=$directory" >> "$GITHUB_OUTPUT"
+
+      - name: Stamp job start
+        id: timing_start
+        if: steps.timing_fetch.outcome == 'success'
+        continue-on-error: true
+        env:
+          DIRECTORY: ${{ steps.timing_fetch.outputs.directory }}
+        run: '"$PYTHON_COMMAND" "$DIRECTORY/timing_report.py" --write-start-stamp "$DIRECTORY/start.json"'
+
+      - name: Install dependencies
+        run: pnpm install --prefer-offline --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test
+        run: >-
+          pnpm vitest run --testTimeout=${{ env.VITEST_TEST_TIMEOUT_MS }}
+          --tags-filter='OsSpecific' --exclude=tests/sync-consumers-*.test.ts
+          ${{ steps.timing_start.outcome == 'success' && '--reporter=default --reporter=github-actions --reporter=junit --outputFile=TestResults/junit-vitest.xml' || '' }}
+
+      - name: Write test timings even if tests failed
+        id: timing_report
+        if: always() && steps.timing_start.outcome == 'success'
+        continue-on-error: true
+        env:
+          DIRECTORY: ${{ steps.timing_fetch.outputs.directory }}
+          JOB_CONTEXT: ${{ github.workflow }} / Test (Windows) (${{ github.event_name }})
+        run: |
+          "$PYTHON_COMMAND" "$DIRECTORY/timing_report.py" --artifact-dir TestResults --junit-glob 'junit-vitest.xml' \
+            --job-name "$JOB_CONTEXT" --start-stamp "$DIRECTORY/start.json" --output "$DIRECTORY/ci-timings.json"
 
       - name: Upload test timings
         if: always() && steps.timing_report.outcome == 'success'
@@ -317,29 +477,39 @@ jobs:
           path: ${{ steps.timing_fetch.outputs.directory }}/ci-timings.json
           retention-days: 7
 
-  # Stable gate over both OS legs. always() + an explicit result check is
-  # deliberate: a gate that merely skips when a leg fails would otherwise
-  # report success itself, letting a red matrix look green downstream.
+  # Stable gate over core and active OS satellites. always() + an explicit
+  # result check is deliberate: a gate that merely skips when a leg fails
+  # would otherwise report success itself, letting a red leg look green downstream.
   check:
     name: Build & test
-    needs: [test-ubuntu, test-windows]
+    needs: [test-core, test-linux, test-windows]
     if: ${{ always() }}
-    runs-on: ubuntu-latest
+    runs-on: platform-agnostic-light
+    defaults:
+      run:
+        shell: bash
     outputs:
       dotnet_lint_scope: ${{ steps.dotnet_scope.outputs.scope }}
     steps:
-      - name: Require both legs to pass
+      - name: Require core and active satellites to pass
         env:
+          LINUX_CI: ${{ vars.LINUX_CI }}
           WINDOWS_CI: ${{ vars.WINDOWS_CI }}
         run: |
-          # With WINDOWS_CI=off the Windows leg is skipped by design, not passed; any other skip is a failure.
-          echo "test-ubuntu: ${{ needs.test-ubuntu.result }}"
+          # With LINUX_CI=off or WINDOWS_CI=off, that satellite is skipped by design;
+          # any other skip is a failure, and test-core can never be skipped.
+          echo "test-core: ${{ needs.test-core.result }}"
+          echo "test-linux: ${{ needs.test-linux.result }}"
           echo "test-windows: ${{ needs.test-windows.result }}"
+          linux_result="${{ needs.test-linux.result }}"
+          if [ "$LINUX_CI" = "off" ] && [ "$linux_result" = "skipped" ]; then
+            linux_result=success
+          fi
           windows_result="${{ needs.test-windows.result }}"
           if [ "$WINDOWS_CI" = "off" ] && [ "$windows_result" = "skipped" ]; then
             windows_result=success
           fi
-          if [ "${{ needs.test-ubuntu.result }}" != "success" ] || [ "$windows_result" != "success" ]; then
+          if [ "${{ needs.test-core.result }}" != "success" ] || [ "$linux_result" != "success" ] || [ "$windows_result" != "success" ]; then
             exit 1
           fi
           echo "Build & test gate satisfied."
@@ -406,6 +576,7 @@ jobs:
   quality-gate:
     name: Quality gate
     needs: check
+    if: vars.LINUX_CI != 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -535,7 +706,7 @@ jobs:
   dotnet-lint:
     name: C# lint integration
     needs: check
-    if: ${{ !(github.event_name == 'pull_request' && !startsWith(github.ref, 'refs/heads/pr-crew/merge-train/') && !startsWith(github.head_ref, 'pr-crew/merge-train/') && needs.check.outputs.dotnet_lint_scope == 'unrelated') }}
+    if: ${{ vars.LINUX_CI != 'off' && !(github.event_name == 'pull_request' && !startsWith(github.ref, 'refs/heads/pr-crew/merge-train/') && !startsWith(github.head_ref, 'pr-crew/merge-train/') && needs.check.outputs.dotnet_lint_scope == 'unrelated') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

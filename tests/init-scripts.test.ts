@@ -124,6 +124,7 @@ const calls = (): string[] => fs.readFileSync(callLog, "utf8").trim().split("\n"
 
 it.skipIf(process.platform === "win32")(
 	"provisions analyzers before building on warm refresh (issue 224)",
+	{ tags: ["OsSpecific"] },
 	() => {
 		installStandardFakes();
 		fs.mkdirSync(path.join(temporaryRoot, ".git"));
@@ -182,80 +183,85 @@ describe("post-clean init contracts", () => {
 	});
 });
 
-describe.skipIf(process.platform === "win32")("bash post-clean init", () => {
-	it("restores dependencies and agent files without building", () => {
-		installStandardFakes();
-		const result = runBashInit();
-		const output = result.stdout + result.stderr;
+describe.skipIf(process.platform === "win32")(
+	"bash post-clean init",
+	{ tags: ["OsSpecific"] },
+	() => {
+		it("restores dependencies and agent files without building", () => {
+			installStandardFakes();
+			const result = runBashInit();
+			const output = result.stdout + result.stderr;
 
-		expect(result.status, output).toBe(0);
-		expect(calls()).toContain("pnpm install --frozen-lockfile --ignore-scripts");
-		expect(calls()).toContain("node scripts/install-analyzers.mjs");
-		expect(calls()).toContain("aislop hook install claude --project");
-		expect(calls()).toContain("schoen-lab-onboard apply auto-memory");
-		expect(calls()).not.toContain("pnpm build");
-		expect(fs.existsSync(path.join(temporaryRoot, "node_modules"))).toBe(true);
-		expect(fs.existsSync(path.join(temporaryRoot, ".claude", "AISLOP.md"))).toBe(true);
-	});
-
-	it("builds only when requested", () => {
-		installStandardFakes();
-		const result = runBashInit(["--build"]);
-
-		expect(result.status, result.stdout + result.stderr).toBe(0);
-		expect(calls()).toContain("pnpm build");
-	});
-
-	it("continues without optional aislop and provisioning tools", () => {
-		installStandardFakes({ aislop: false, provisioner: false });
-		const result = runBashInit();
-		const output = result.stdout + result.stderr;
-
-		expect(result.status, output).toBe(0);
-		expect(output).toContain("Skipping agent instruction files");
-		expect(output).toContain("aislop");
-		expect(calls()).not.toContain("aislop hook install claude --project");
-		expect(calls().some((call) => call.startsWith("schoen-lab"))).toBe(false);
-	});
-
-	it.each([
-		{
-			name: "line-ending-only status",
-			ordinary: 0,
-			cached: 0,
-			status: " M .claude/settings.json",
-			restored: true,
-		},
-		{
-			name: "ordinary content change",
-			ordinary: 1,
-			cached: 0,
-			status: " M .claude/settings.json",
-			restored: false,
-		},
-		{
-			name: "staged content change",
-			ordinary: 0,
-			cached: 1,
-			status: "M  .claude/settings.json",
-			restored: false,
-		},
-		{ name: "clean settings", ordinary: 0, cached: 0, status: "", restored: false },
-	])("guards settings restoration for $name", ({ ordinary, cached, status, restored }) => {
-		installStandardFakes();
-		const result = runBashInit([], {
-			FAKE_GIT_DIFF: String(ordinary),
-			FAKE_GIT_CACHED_DIFF: String(cached),
-			FAKE_GIT_STATUS: status,
+			expect(result.status, output).toBe(0);
+			expect(calls()).toContain("pnpm install --frozen-lockfile --ignore-scripts");
+			expect(calls()).toContain("node scripts/install-analyzers.mjs");
+			expect(calls()).toContain("aislop hook install claude --project");
+			expect(calls()).toContain("schoen-lab-onboard apply auto-memory");
+			expect(calls()).not.toContain("pnpm build");
+			expect(fs.existsSync(path.join(temporaryRoot, "node_modules"))).toBe(true);
+			expect(fs.existsSync(path.join(temporaryRoot, ".claude", "AISLOP.md"))).toBe(true);
 		});
 
-		expect(result.status, result.stdout + result.stderr).toBe(0);
-		expect(calls().some((call) => call.startsWith("git restore "))).toBe(restored);
-	});
-});
+		it("builds only when requested", () => {
+			installStandardFakes();
+			const result = runBashInit(["--build"]);
+
+			expect(result.status, result.stdout + result.stderr).toBe(0);
+			expect(calls()).toContain("pnpm build");
+		});
+
+		it("continues without optional aislop and provisioning tools", () => {
+			installStandardFakes({ aislop: false, provisioner: false });
+			const result = runBashInit();
+			const output = result.stdout + result.stderr;
+
+			expect(result.status, output).toBe(0);
+			expect(output).toContain("Skipping agent instruction files");
+			expect(output).toContain("aislop");
+			expect(calls()).not.toContain("aislop hook install claude --project");
+			expect(calls().some((call) => call.startsWith("schoen-lab"))).toBe(false);
+		});
+
+		it.each([
+			{
+				name: "line-ending-only status",
+				ordinary: 0,
+				cached: 0,
+				status: " M .claude/settings.json",
+				restored: true,
+			},
+			{
+				name: "ordinary content change",
+				ordinary: 1,
+				cached: 0,
+				status: " M .claude/settings.json",
+				restored: false,
+			},
+			{
+				name: "staged content change",
+				ordinary: 0,
+				cached: 1,
+				status: "M  .claude/settings.json",
+				restored: false,
+			},
+			{ name: "clean settings", ordinary: 0, cached: 0, status: "", restored: false },
+		])("guards settings restoration for $name", ({ ordinary, cached, status, restored }) => {
+			installStandardFakes();
+			const result = runBashInit([], {
+				FAKE_GIT_DIFF: String(ordinary),
+				FAKE_GIT_CACHED_DIFF: String(cached),
+				FAKE_GIT_STATUS: status,
+			});
+
+			expect(result.status, result.stdout + result.stderr).toBe(0);
+			expect(calls().some((call) => call.startsWith("git restore "))).toBe(restored);
+		});
+	},
+);
 
 describe.skipIf(process.platform === "win32")(
 	"bash post-clean init with a checkout-backed aislop",
+	{ tags: ["OsSpecific"] },
 	() => {
 		it("builds before the hook step so --build restores agent files", () => {
 			installCheckoutBackedAislop();
@@ -293,30 +299,34 @@ describe.skipIf(process.platform === "win32")(
 );
 
 describe("cmd post-clean init forwarder", () => {
-	windowsIt("forwards arguments and returns the PowerShell exit status", () => {
-		const source = path.join(projectRoot, "init.bat");
-		expect(fs.existsSync(source), "init.bat must exist").toBe(true);
-		fs.copyFileSync(source, path.join(temporaryRoot, "init.bat"));
-		writeFake(
-			"pwsh.cmd",
-			`@echo off
+	windowsIt(
+		"forwards arguments and returns the PowerShell exit status",
+		{ tags: ["OsSpecific"] },
+		() => {
+			const source = path.join(projectRoot, "init.bat");
+			expect(fs.existsSync(source), "init.bat must exist").toBe(true);
+			fs.copyFileSync(source, path.join(temporaryRoot, "init.bat"));
+			writeFake(
+				"pwsh.cmd",
+				`@echo off
 echo %*>>"%FAKE_LOG%"
 exit /b 23`,
-		);
+			);
 
-		// Name the current directory explicitly: cmd does not search it for a bare
-		// name when the inherited environment sets NoDefaultCurrentDirectoryInExePath.
-		const result = spawnSync("cmd.exe", ["/d", "/c", ".\\init.bat", "-Build"], {
-			cwd: temporaryRoot,
-			encoding: "utf8",
-			env: {
-				...process.env,
-				PATH: `${binaryDirectory}${path.delimiter}${process.env.PATH ?? ""}`,
-				FAKE_LOG: callLog,
-			},
-		});
+			// Name the current directory explicitly: cmd does not search it for a bare
+			// name when the inherited environment sets NoDefaultCurrentDirectoryInExePath.
+			const result = spawnSync("cmd.exe", ["/d", "/c", ".\\init.bat", "-Build"], {
+				cwd: temporaryRoot,
+				encoding: "utf8",
+				env: {
+					...process.env,
+					PATH: `${binaryDirectory}${path.delimiter}${process.env.PATH ?? ""}`,
+					FAKE_LOG: callLog,
+				},
+			});
 
-		expect(result.status, result.stdout + result.stderr).toBe(23);
-		expect(calls().join("\n")).toContain("-Build");
-	});
+			expect(result.status, result.stdout + result.stderr).toBe(23);
+			expect(calls().join("\n")).toContain("-Build");
+		},
+	);
 });

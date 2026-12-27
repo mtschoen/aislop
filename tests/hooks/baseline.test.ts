@@ -88,6 +88,7 @@ describe("baseline read/write", () => {
 
 	it.runIf(process.platform !== "win32")(
 		"does not trust a literal-backslash symlink that resolves outside the project",
+		{ tags: ["OsSpecific"] },
 		() => {
 			const outsideFile = path.join(os.tmpdir(), `aislop-baseline-outside-${Date.now()}.ts`);
 			const symlinkPath = path.join(cwd, "src", "probe\\name.ts");

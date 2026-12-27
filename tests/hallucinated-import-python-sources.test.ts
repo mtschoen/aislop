@@ -155,17 +155,22 @@ describe("Python dependency sources", () => {
 		expect(await flaggedImports()).toEqual(["ghostlib"]);
 	});
 
-	it.skipIf(process.platform === "win32")("reads a symlinked requirements file", async () => {
-		writeFile("pyproject.toml", "[tool.ruff]\nline-length = 88\n");
-		writeFile("config/base.txt", "requests\n");
-		fs.symlinkSync(path.join("config", "base.txt"), path.join(tmpDir, "requirements.txt"));
-		writeFile("app/main.py", ["import requests", "import ghostlib"].join("\n"));
+	it.skipIf(process.platform === "win32")(
+		"reads a symlinked requirements file",
+		{ tags: ["OsSpecific"] },
+		async () => {
+			writeFile("pyproject.toml", "[tool.ruff]\nline-length = 88\n");
+			writeFile("config/base.txt", "requests\n");
+			fs.symlinkSync(path.join("config", "base.txt"), path.join(tmpDir, "requirements.txt"));
+			writeFile("app/main.py", ["import requests", "import ghostlib"].join("\n"));
 
-		expect(await flaggedImports()).toEqual(["ghostlib"]);
-	});
+			expect(await flaggedImports()).toEqual(["ghostlib"]);
+		},
+	);
 
 	it.skipIf(process.platform === "win32")(
 		"does not follow a requirements symlink that leaves the project",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			const outside = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-py-link-outside-"));
 			try {

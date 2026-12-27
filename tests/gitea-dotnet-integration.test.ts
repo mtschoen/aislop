@@ -444,7 +444,7 @@ describe("Gitea C# lint PR scope classifier and guard (issue 222)", () => {
 		});
 
 		const gateIndex = checkJob.steps.findIndex(
-			(step: { name?: string }) => step.name === "Require both legs to pass",
+			(step: { name?: string }) => step.name === "Require core and active satellites to pass",
 		);
 		const checkoutIndex = checkJob.steps.findIndex(
 			(step: { id?: string }) => step.id === "checkout_pr",
@@ -476,15 +476,16 @@ describe("Gitea C# lint PR scope classifier and guard (issue 222)", () => {
 			HEAD_SHA: "${{ github.event.pull_request.head.sha }}",
 		});
 
-		// dotnet-lint must still require check to succeed (no always() bypass) and
-		// skip only on non-merge-train pull_request events with scope == 'unrelated'.
+		// dotnet-lint must still require check to succeed (no always() bypass),
+		// respect LINUX_CI != 'off', and skip only on non-merge-train pull_request
+		// events with scope == 'unrelated'.
 		expect(dotnetJob.needs).toBe("check");
 		expect(dotnetJob.if).toBe(
-			"${{ !(github.event_name == 'pull_request' && !startsWith(github.ref, 'refs/heads/pr-crew/merge-train/') && !startsWith(github.head_ref, 'pr-crew/merge-train/') && needs.check.outputs.dotnet_lint_scope == 'unrelated') }}",
+			"${{ vars.LINUX_CI != 'off' && !(github.event_name == 'pull_request' && !startsWith(github.ref, 'refs/heads/pr-crew/merge-train/') && !startsWith(github.head_ref, 'pr-crew/merge-train/') && needs.check.outputs.dotnet_lint_scope == 'unrelated') }}",
 		);
 		expect(dotnetJob.if).not.toContain("always()");
 		expect(qualityGateJob.needs).toBe("check");
-		expect(qualityGateJob.if).toBeUndefined();
+		expect(qualityGateJob.if).toBe("vars.LINUX_CI != 'off'");
 	});
 
 	it.each([

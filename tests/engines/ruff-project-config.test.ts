@@ -55,6 +55,7 @@ const writeProject = (rootDirectory: string): string[] => {
 
 describe.skipIf(process.platform === "win32")(
 	"ruff respects the project's exclude settings",
+	{ tags: ["OsSpecific"] },
 	() => {
 		let tmpDir: string;
 		let argsLog: string;
@@ -128,23 +129,27 @@ const realRuff = resolveToolBinary("ruff");
 const realRuffAvailable =
 	process.platform !== "win32" && path.isAbsolute(realRuff) && fs.existsSync(realRuff);
 
-describe.skipIf(!realRuffAvailable)("ruff format with a real ruff binary", () => {
-	let tmpDir: string;
+describe.skipIf(!realRuffAvailable)(
+	"ruff format with a real ruff binary",
+	{ tags: ["OsSpecific"] },
+	() => {
+		let tmpDir: string;
 
-	beforeEach(() => {
-		tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ruff-real-"));
-	});
+		beforeEach(() => {
+			tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ruff-real-"));
+		});
 
-	afterEach(async () => {
-		await removeFixtureDirectory(tmpDir);
-	});
+		afterEach(async () => {
+			await removeFixtureDirectory(tmpDir);
+		});
 
-	it("matches the project's own ruff on line length, quote style, and excludes", async () => {
-		const files = writeProject(tmpDir);
-		const unformatted = writeFile(tmpDir, "pkg/bad.py", UNFORMATTED);
+		it("matches the project's own ruff on line length, quote style, and excludes", async () => {
+			const files = writeProject(tmpDir);
+			const unformatted = writeFile(tmpDir, "pkg/bad.py", UNFORMATTED);
 
-		const diagnostics = await runRuffFormat(buildContext(tmpDir, [...files, unformatted]));
+			const diagnostics = await runRuffFormat(buildContext(tmpDir, [...files, unformatted]));
 
-		expect(diagnostics.map((diagnostic) => diagnostic.filePath)).toEqual(["pkg/bad.py"]);
-	});
-});
+			expect(diagnostics.map((diagnostic) => diagnostic.filePath)).toEqual(["pkg/bad.py"]);
+		});
+	},
+);

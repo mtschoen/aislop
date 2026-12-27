@@ -19,7 +19,7 @@ import {
 
 registerSyncConsumersFixture();
 
-describe("sync_consumers.sh pin-bump branch handling", () => {
+describe("sync_consumers.sh pin-bump branch handling", { tags: ["OsSpecific"] }, () => {
 	it("appends a pin commit without force when the branch holds fixes, and leaves the PR alone", () => {
 		git(workDir, "checkout", "-q", "-b", BRANCH);
 		commitFile(

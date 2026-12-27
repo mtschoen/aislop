@@ -48,6 +48,7 @@ describe("isToolInstalled", () => {
 
 	it.runIf(process.platform === "win32")(
 		"finds a Windows command through a PATHEXT extension",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			fs.writeFileSync(path.join(pathDirectory, "fixture-tool.cmd"), "@echo off\r\n");
 			vi.stubEnv("PATH", pathDirectory);
@@ -57,18 +58,23 @@ describe("isToolInstalled", () => {
 		},
 	);
 
-	it.runIf(process.platform !== "win32")("requires the execute bit on POSIX", async () => {
-		const toolPath = path.join(pathDirectory, "fixture-tool");
-		fs.writeFileSync(toolPath, "#!/bin/sh\n", { mode: 0o644 });
-		vi.stubEnv("PATH", pathDirectory);
-		expect(await isToolInstalled("fixture-tool")).toBe(false);
+	it.runIf(process.platform !== "win32")(
+		"requires the execute bit on POSIX",
+		{ tags: ["OsSpecific"] },
+		async () => {
+			const toolPath = path.join(pathDirectory, "fixture-tool");
+			fs.writeFileSync(toolPath, "#!/bin/sh\n", { mode: 0o644 });
+			vi.stubEnv("PATH", pathDirectory);
+			expect(await isToolInstalled("fixture-tool")).toBe(false);
 
-		fs.chmodSync(toolPath, 0o755);
-		expect(await isToolInstalled("fixture-tool")).toBe(true);
-	});
+			fs.chmodSync(toolPath, 0o755);
+			expect(await isToolInstalled("fixture-tool")).toBe(true);
+		},
+	);
 
 	it.runIf(process.platform !== "win32" && process.getuid?.() !== 0)(
 		"rejects a POSIX tool with execute permission only for other users",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			const toolPath = path.join(pathDirectory, "fixture-tool");
 			fs.writeFileSync(toolPath, "#!/bin/sh\n");
@@ -79,25 +85,28 @@ describe("isToolInstalled", () => {
 		},
 	);
 
-	it.runIf(process.platform !== "win32").each([
-		["trailing empty entry", ":", true],
-		["empty value", "", true],
-		["unset PATH", undefined, false],
-	] as const)("handles POSIX PATH with %s without spawning", async (_, suffix, installed) => {
-		const previousDirectory = process.cwd();
-		fs.writeFileSync(path.join(pathDirectory, "fixture-tool"), "#!/bin/sh\n", { mode: 0o755 });
-		vi.stubEnv("PATH", suffix === ":" ? `${path.join(pathDirectory, "missing")}:` : suffix);
-		process.chdir(pathDirectory);
-		try {
-			expect(await isToolInstalled("fixture-tool")).toBe(installed);
-			expect(spawnCalls).toEqual([]);
-		} finally {
-			process.chdir(previousDirectory);
-		}
+	describe("POSIX PATH edge cases", { tags: ["OsSpecific"] }, () => {
+		it.runIf(process.platform !== "win32").each([
+			["trailing empty entry", ":", true],
+			["empty value", "", true],
+			["unset PATH", undefined, false],
+		] as const)("handles POSIX PATH with %s without spawning", async (_, suffix, installed) => {
+			const previousDirectory = process.cwd();
+			fs.writeFileSync(path.join(pathDirectory, "fixture-tool"), "#!/bin/sh\n", { mode: 0o755 });
+			vi.stubEnv("PATH", suffix === ":" ? `${path.join(pathDirectory, "missing")}:` : suffix);
+			process.chdir(pathDirectory);
+			try {
+				expect(await isToolInstalled("fixture-tool")).toBe(installed);
+				expect(spawnCalls).toEqual([]);
+			} finally {
+				process.chdir(previousDirectory);
+			}
+		});
 	});
 
 	it.runIf(process.platform !== "win32")(
 		"follows a POSIX PATH symlink before resolving its parent without spawning (PR 260)",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			const toolchain = path.join(pathDirectory, "toolchain");
 			const bin = path.join(toolchain, "bin");

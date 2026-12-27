@@ -13,7 +13,9 @@ import {
 
 registerSyncConsumersFixture();
 
-describe("sync_consumers.sh auto-bump label and guarded auto-merge warnings", () => {
+describe("sync_consumers.sh auto-bump label and guarded auto-merge warnings", {
+	tags: ["OsSpecific"],
+}, () => {
 	const warningFailureCases = (
 		[
 			{ operation: "label-lookup", labelExists: true },

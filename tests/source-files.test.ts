@@ -355,18 +355,22 @@ describe("source file selection", () => {
 		expect(readAislopIgnorePatterns(tmpDir)).toEqual(["legacy", "src/api.generated.ts"]);
 	});
 
-	it.runIf(process.platform !== "win32")("does not follow a symlinked .aislopignore", async () => {
-		const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ignore-outside-"));
-		try {
-			const outsideFile = path.join(outsideDir, "ignore");
-			fs.writeFileSync(outsideFile, "src/**\n", "utf-8");
-			fs.symlinkSync(outsideFile, path.join(tmpDir, ".aislopignore"));
+	it.runIf(process.platform !== "win32")(
+		"does not follow a symlinked .aislopignore",
+		{ tags: ["OsSpecific"] },
+		async () => {
+			const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-ignore-outside-"));
+			try {
+				const outsideFile = path.join(outsideDir, "ignore");
+				fs.writeFileSync(outsideFile, "src/**\n", "utf-8");
+				fs.symlinkSync(outsideFile, path.join(tmpDir, ".aislopignore"));
 
-			expect(readAislopIgnorePatterns(tmpDir)).toEqual([]);
-		} finally {
-			await removeFixtureDirectory(outsideDir);
-		}
-	});
+				expect(readAislopIgnorePatterns(tmpDir)).toEqual([]);
+			} finally {
+				await removeFixtureDirectory(outsideDir);
+			}
+		},
+	);
 
 	it("excludes files matched by .aislopignore patterns", () => {
 		createFile(tmpDir, ".aislopignore", "legacy\nsrc/api.generated.ts\n");

@@ -290,6 +290,7 @@ describe("hallucinated-import regressions — still catches real slop after FP f
 
 	it.runIf(process.platform !== "win32")(
 		"does not trust a nested package manifest symlink",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-package-outside-"));
 			try {
@@ -428,6 +429,7 @@ describe("hallucinated-import regressions — still catches real slop after FP f
 
 	it.runIf(process.platform !== "win32")(
 		"does not treat a symlink to an external file as a local Python module",
+		{ tags: ["OsSpecific"] },
 		async () => {
 			const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-hi-python-link-"));
 			try {

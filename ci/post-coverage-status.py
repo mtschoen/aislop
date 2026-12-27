@@ -23,12 +23,20 @@ def _percent_from_coverage_json(path: str) -> float:
         return float(json.load(handle)["totals"]["percent_covered"])
 
 
+def _format_description(base: str, runner_os: str) -> str:
+    os_label = runner_os.strip()
+    if os_label:
+        return f"{base} ({os_label})"
+    return base
+
+
 def _percent_from_cobertura(patterns: list[str]) -> float:
     paths = [
         path
         for pattern in patterns
         for path in glob.glob(pattern, recursive=True)
-        if "/bin/" not in path and "/obj/" not in path
+        if "/bin/" not in path.replace("\\", "/")
+        and "/obj/" not in path.replace("\\", "/")
     ]
     if not paths:
         raise FileNotFoundError("no Cobertura XML matched")
@@ -79,6 +87,7 @@ def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coverage-json", default="coverage.json")
     parser.add_argument("--cobertura", nargs="+")
+    parser.add_argument("--runner-os", default="")
     parsed_arguments = parser.parse_args(arguments[1:])
 
     try:
@@ -88,12 +97,20 @@ def main(arguments: list[str]) -> int:
             percent = _percent_from_coverage_json(parsed_arguments.coverage_json)
     except (OSError, ValueError, KeyError, TypeError, ElementTree.ParseError) as error:
         print(f"coverage measurement failed: {error}", file=sys.stderr)
-        _post("error", "coverage measurement failed")
+        _post(
+            "error",
+            _format_description(
+                "coverage measurement failed", parsed_arguments.runner_os
+            ),
+        )
         return 0
 
     percent = round(percent, 2)
-    _post("success", f"{percent}% line coverage")
-    print(f"posted pr-crew/coverage success: {percent}% line coverage")
+    description = _format_description(
+        f"{percent}% line coverage", parsed_arguments.runner_os
+    )
+    _post("success", description)
+    print(f"posted pr-crew/coverage success: {description}")
     return 0
 
 
