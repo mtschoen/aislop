@@ -84,6 +84,18 @@ install or incorrectly describe refresh behavior.
 
 ## Internal registry publication
 
+On every `schoen/main` push, [Publish scanner archives](../.gitea/workflows/publish-scanner.yml)
+builds and verifies a moved copy on Linux x64, macOS arm64, and Windows x64.
+Each archive is published at `/api/packages/schoen/generic/aislop/<commit>/<filename>`
+under the full fork commit and can be downloaded anonymously. Reruns for an
+already-published commit compare SHA-256 digests: identical bytes succeed
+quietly, and different bytes fail the job, reporting both digests and leaving
+the published archive unchanged. Publication uses
+a separate `AISLOP_PACKAGE_TOKEN` repository secret with `write:package`
+permission for the `schoen` user package namespace, leaving `AISLOP_SYNC_TOKEN`
+and the pin-bump identity unchanged. Extract the archive and invoke
+`node <extracted>/dist/cli.js`; Node and the C# tools come from the runner.
+
 To publish the fork build as `@schoen/aislop` to the internal Gitea npm registry
 (for consumer repositories installing it as a normal dependency), run
 [`scripts/publish-gitea.ps1`](../scripts/publish-gitea.ps1) from a machine on the
