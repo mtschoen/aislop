@@ -6,6 +6,7 @@ on:
   pull_request:
     branches: [schoen/main]
     paths:
+      - global.json
       - .gitea/workflows/publish-scanner.yml
       - scripts/build-scanner-archive.mjs
       - tests/build-scanner-archive.test.ts
@@ -51,6 +52,14 @@ jobs:
 
       - name: Verify host Node
         run: node ci/verify-node-version.mjs
+
+      - name: Verify pinned .NET SDK
+        run: |
+          if [ ! -f global.json ]; then
+            echo "Missing root global.json; cannot select the .NET SDK." >&2
+            exit 1
+          fi
+          dotnet --version
 
       - name: Build and verify relocated scanner
         id: build

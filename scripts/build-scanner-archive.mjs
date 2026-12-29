@@ -230,6 +230,7 @@ async function verifyArchive(archive, directory, source, commit) {
 	for (const file of fs.readdirSync(fixtureSource).filter((name) => name !== "bin" && name !== "obj")) {
 		fs.cpSync(path.join(fixtureSource, file), path.join(fixture, file), { recursive: true });
 	}
+	fs.copyFileSync(path.join(source, "global.json"), path.join(fixture, "global.json"));
 	run("dotnet", ["restore", "Sample.csproj", "--locked-mode"], fixture);
 	run("dotnet", ["build", "Sample.csproj", "--no-restore"], fixture);
 	const env = { ...process.env, AISLOP_NO_TELEMETRY: "1" };

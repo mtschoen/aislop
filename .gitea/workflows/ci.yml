@@ -728,7 +728,12 @@ jobs:
 
       # The .NET SDK, jb, and roslynator come from the fleet Linux image (schoen-lab#4135).
       - name: Print baked .NET SDK and analyzer versions
+        shell: bash
         run: |
+          if [ ! -f global.json ]; then
+            echo "Missing root global.json; cannot select the .NET SDK." >&2
+            exit 1
+          fi
           dotnet --version
           jb inspectcode --version
           roslynator --version
@@ -874,7 +879,9 @@ jobs:
           set -eu
           cli="$PWD/dist/cli.js"
           fixture="$PWD/tests/fixtures/dotnet/format-style-project"
+          sdk_pin="$PWD/global.json"
           cd "$(mktemp -d)"
+          cp "$sdk_pin" global.json
           cp -R "$fixture" Member
           cp -R "$fixture" Outside
           cp -R "$fixture/.aislop" .

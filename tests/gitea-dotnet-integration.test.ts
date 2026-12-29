@@ -511,6 +511,7 @@ describe("Gitea C# lint PR scope classifier and guard (issue 222)", () => {
 		{ name: "formatter engine source", paths: ["src/engines/format/csharp.ts"] },
 		{ name: "bundled JB settings", paths: ["tools/jb/aislop.DotSettings"] },
 		{ name: "dotnet fixture", paths: ["tests/fixtures/dotnet/sample-project/Bad.cs"] },
+		{ name: ".NET SDK pin", paths: ["global.json"] },
 		{ name: "package manifest", paths: ["package.json"] },
 		{ name: "lockfile", paths: ["pnpm-lock.yaml"] },
 		{ name: "Gitea workflow", paths: [".gitea/workflows/ci.yml"] },
