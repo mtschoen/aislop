@@ -1,8 +1,10 @@
+import path from "node:path";
 import { describe, expect } from "vitest";
 import {
 	ARCHIVE_DIGESTS,
 	ARCHIVE_FILES,
 	BRANCH,
+	bareDir,
 	bareGit,
 	commitFile,
 	git,
@@ -11,6 +13,7 @@ import {
 	itWithoutRepositories,
 	NEW_PIN,
 	registerSyncConsumersFixture,
+	root,
 	runSync,
 	workDir,
 } from "./helpers/sync-consumers-harness.js";
@@ -90,5 +93,52 @@ describe("consumer archive digests (issue 330)", { tags: ["OsSpecific"] }, () =>
 		expect(result.status).toBe(1);
 		expect(result.output).toContain("local commit failed");
 		expect(hasBranch(BRANCH)).toBe(false);
+	});
+
+	it("force-adds both pin files when a consumer .gitignore ignores .aislop/fork-archive-digests", () => {
+		commitFile(
+			".gitignore",
+			"**/.aislop/*\n!**/.aislop/config.yml\n!**/.aislop/fork-commit\n",
+			"chore: ignore .aislop contents except config and fork-commit",
+		);
+		git(workDir, "push", "-q", "origin", "main");
+
+		const result = runSync({ prCreateStatus: 201 });
+
+		expect(result.status).toBe(0);
+		expect(bareGit("log", "-1", "--format=", "--name-only", BRANCH)).toBe(
+			".aislop/fork-archive-digests\n.aislop/fork-commit",
+		);
+		expect(bareGit("rev-list", "--count", `main..${BRANCH}`)).toBe("1");
+		expect(bareGit("show", `${BRANCH}:.aislop/fork-commit`)).toBe(NEW_PIN);
+		expect(bareGit("cat-file", "blob", `${BRANCH}:.aislop/fork-archive-digests`)).toBe(
+			ARCHIVE_DIGESTS.trimEnd(),
+		);
+		expect(bareGit("cat-file", "-s", `${BRANCH}:.aislop/fork-archive-digests`)).toBe(
+			String(ARCHIVE_DIGESTS.length),
+		);
+	});
+
+	it("exits nonzero after printing the full summary when one of two consumers fails", () => {
+		const secondBare = path.join(root, "remote", "consumer-two.git");
+		git(root, "clone", "-q", "--bare", bareDir, secondBare);
+		commitFile(".aislop/fork-archive-digests/README", "not a manifest\n", "chore: seed directory");
+		git(workDir, "push", "-q", "origin", "main");
+
+		const result = runSync({ prCreateStatus: 201, twoConsumers: true });
+
+		expect(result.status).toBe(1);
+		const failedRow =
+			result.output.split("\n").find((line) => /^consumer\s+failed\s+/.test(line)) ?? "";
+		const updatedRow =
+			result.output.split("\n").find((line) => /^consumer-two\s+updated\s+/.test(line)) ?? "";
+		expect(failedRow).toContain("local commit failed");
+		expect(updatedRow).toContain("path=rebuild: PR opened");
+		expect(result.output).toContain("1 of 2 attempted");
+		expect(hasBranch(BRANCH)).toBe(false);
+		expect(git(secondBare, "show", `${BRANCH}:.aislop/fork-commit`)).toBe(NEW_PIN);
+		expect(git(secondBare, "cat-file", "blob", `${BRANCH}:.aislop/fork-archive-digests`)).toBe(
+			ARCHIVE_DIGESTS.trimEnd(),
+		);
 	});
 });

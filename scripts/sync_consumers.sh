@@ -364,7 +364,7 @@ update_consumer() {
 		mkdir -p .aislop || exit 1
 		printf '%s\n' "$NEW_SHA" >.aislop/fork-commit || exit 1
 		cat "$SCRATCH/fork-archive-digests" >.aislop/fork-archive-digests || exit 1
-		git add .aislop/fork-commit .aislop/fork-archive-digests || exit 1
+		git add -f -- .aislop/fork-commit .aislop/fork-archive-digests || exit 1
 		if [ "$path" = "append" ] && git diff --cached --quiet; then
 			exit 3
 		fi
@@ -510,8 +510,8 @@ for row in "${SUMMARY[@]}"; do
 	echo "$row"
 done
 
-if [ "$attempted" -gt 0 ] && [ "$failed" -eq "$attempted" ]; then
-	echo "sync_consumers.sh: every attempted repo ($attempted) failed" >&2
+if [ "$failed" -gt 0 ]; then
+	echo "sync_consumers.sh: $failed of $attempted attempted repos failed" >&2
 	exit 1
 fi
 
