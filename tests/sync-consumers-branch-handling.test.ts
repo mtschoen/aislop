@@ -45,19 +45,34 @@ describe("sync_consumers.sh pin-bump branch handling", { tags: ["OsSpecific"] },
 		expect(result.requests).not.toContain("PATCH");
 	});
 
-	it("treats a commit that touches the pin and another file as a fix", () => {
+	it("treats a commit touching both pin files and a third file as a fix (issue 330)", () => {
 		git(workDir, "checkout", "-q", "-b", BRANCH);
 		fs.mkdirSync(path.join(workDir, ".aislop"), { recursive: true });
 		fs.writeFileSync(path.join(workDir, ".aislop", "fork-commit"), `${"c".repeat(40)}\n`);
+		fs.writeFileSync(path.join(workDir, ".aislop", "fork-archive-digests"), "stale digests\n");
 		commitFile("src/fix.txt", "mixed\n", "fix: pin plus a source change");
 		pushBranch();
 		const mixedTip = bareGit("rev-parse", BRANCH);
 
 		const result = runSync();
 
+		expect(result.status).toBe(0);
 		expect(result.output).toContain("path=append");
 		expect(bareGit("rev-parse", `${BRANCH}^`)).toBe(mixedTip);
 		expect(result.requests).not.toContain("PATCH");
+	});
+
+	it("rebuilds a branch touching only the two pin files (issue 330)", () => {
+		git(workDir, "checkout", "-q", "-b", BRANCH);
+		fs.writeFileSync(path.join(workDir, ".aislop", "fork-commit"), `${"c".repeat(40)}\n`);
+		commitFile(".aislop/fork-archive-digests", "stale digests\n", "chore: previous bump");
+		pushBranch();
+
+		const result = runSync();
+
+		expect(result.status).toBe(0);
+		expect(result.output).toContain("path=rebuild");
+		expect(bareGit("rev-parse", `${BRANCH}^`)).toBe(bareGit("rev-parse", "main"));
 	});
 
 	it.each([

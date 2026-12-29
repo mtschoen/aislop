@@ -41,11 +41,10 @@ is absent. It runs on Linux, macOS and Windows under Git Bash. It runs
 analyzer installer and `pnpm build` (tsdown), then asserts that the `.commit` field in
 `dist/build-info.json` matches `git rev-parse HEAD` before exiting.
 
-Nothing refreshes a machine install on its own.
-[`sync-consumers.yml`](../.gitea/workflows/sync-consumers.yml) bumps consumer
-repository pins (`.aislop/fork-commit`) and touches nothing else, so a checkout
-moves only when someone runs the script above. A wrapper or note claiming
-otherwise is wrong. A stale shared install once left runtime hooks grading
+Nothing refreshes a machine install on its own. Consumer sync updates only
+`.aislop/fork-commit` and `.aislop/fork-archive-digests` in consumer repositories,
+so a local checkout moves only when someone runs the script above. A stale
+shared install once left runtime hooks grading
 against an old rule set while CI enforced the pinned one. Consumer CI was
 unaffected because every consumer gate builds the fork at its pinned commit in
 an ephemeral workspace. `aislop doctor` reports this comparison as its `Fork pin`
@@ -95,6 +94,12 @@ a separate `AISLOP_PACKAGE_TOKEN` repository secret with `write:package`
 permission for the `schoen` user package namespace, leaving `AISLOP_SYNC_TOKEN`
 and the pin-bump identity unchanged. Extract the archive and invoke
 `node <extracted>/dist/cli.js`; Node and the C# tools come from the runner.
+
+Only after all three archives publish does the workflow download them anonymously
+and bump the consumer pin and SHA-256 digests in a single commit. The standalone
+[`sync-consumers.yml`](../.gitea/workflows/sync-consumers.yml) remains available
+via `workflow_dispatch` to retry or backfill for an already-published commit.
+If any archive is unavailable or empty, sync stops before listing consumers.
 
 To publish the fork build as `@schoen/aislop` to the internal Gitea npm registry
 (for consumer repositories installing it as a normal dependency), run

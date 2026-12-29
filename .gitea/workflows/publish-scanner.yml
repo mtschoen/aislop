@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: publish-scanner-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   archive:
     name: Archive (${{ matrix.target }})
@@ -58,3 +62,20 @@ jobs:
           AISLOP_PACKAGE_TOKEN: ${{ secrets.AISLOP_PACKAGE_TOKEN }}
           SCANNER_ARCHIVE: ${{ steps.build.outputs.archive }}
         run: node scripts/build-scanner-archive.mjs publish "$SCANNER_TARGET" "$SCANNER_ARCHIVE"
+
+  sync-consumers:
+    name: Bump consumer repo pins and archive digests
+    needs: archive
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/schoen/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Sync consumers to the published fork commit
+        env:
+          GITEA_TOKEN: ${{ secrets.AISLOP_SYNC_TOKEN }}
+        run: bash scripts/sync_consumers.sh "${{ github.sha }}"

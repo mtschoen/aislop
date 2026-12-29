@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Fan out an aislop fork-commit pin bump to every consumer repository on the
-# fleet Gitea instance. Invoked by .gitea/workflows/sync-consumers.yml after
-# a push to schoen/main.
+# Fan out an aislop fork pin and archive digests to every consumer repository
+# on the fleet Gitea instance. Invoked by publish-scanner.yml after all three
+# archives publish, or manually by sync-consumers.yml.
 #
 # Required one-time setup (not performed by this script): create an Actions
 # secret named AISLOP_SYNC_TOKEN on this repository holding a Gitea personal
@@ -13,7 +13,8 @@
 # Convention: a consumer repo opts in by carrying a file
 # .aislop/fork-commit on its default branch containing exactly the 40-char
 # sha of the aislop fork commit its CI is pinned to. A repo without that
-# file is not a consumer and is skipped silently.
+# file is not a consumer and is skipped silently. A bump writes the pin and
+# .aislop/fork-archive-digests together, after downloading all three archives.
 #
 # When the pin-bump branch is absent or holds only pin-bump commits,
 # update_consumer rebuilds it from the default branch and force-pushes; an
@@ -38,7 +39,8 @@
 # Usage: sync_consumers.sh <new-sha>
 # Required env: GITEA_TOKEN
 # Optional env: GITEA_URL (default https://gitea.fleet.sticktoitive.net),
-#               GITEA_OWNER (default schoen), SELF_REPO (default aislop)
+#               GITEA_OWNER (default schoen), SELF_REPO (default aislop),
+#               ARCHIVE_PACKAGE (default aislop)
 
 set -u
 set -o pipefail
@@ -47,14 +49,21 @@ NEW_SHA="${1:?usage: sync_consumers.sh <new-sha>}"
 GITEA_URL="${GITEA_URL:-https://gitea.fleet.sticktoitive.net}"
 GITEA_OWNER="${GITEA_OWNER:-schoen}"
 SELF_REPO="${SELF_REPO:-aislop}"
+ARCHIVE_PACKAGE="${ARCHIVE_PACKAGE:-aislop}"
+# Filename order is also the on-disk digest manifest order.
+ARCHIVE_FILES=(aislop-darwin-arm64.tar.gz aislop-linux-x64.tar.gz aislop-windows-x64.zip)
 : "${GITEA_TOKEN:?GITEA_TOKEN env var is required}"
 
-for tool in curl git jq base64; do
+for tool in curl git jq base64 cmp; do
 	if ! command -v "$tool" >/dev/null 2>&1; then
 		echo "sync_consumers.sh: required tool '$tool' not found on PATH" >&2
 		exit 1
 	fi
 done
+if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
+	echo "sync_consumers.sh: required tool 'sha256sum' or 'shasum' not found on PATH" >&2
+	exit 1
+fi
 
 SCRIPT_DIRECTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./auto_bump_pull_request.sh
@@ -62,7 +71,7 @@ source "$SCRIPT_DIRECTORY/auto_bump_pull_request.sh"
 
 BRANCH="chore/aislop-pin-bump"
 SHORT_SHA="${NEW_SHA:0:12}"
-SCRATCH="$(mktemp -d)"
+SCRATCH="$(mktemp -d)" || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT
 
 auth_header="Authorization: token $GITEA_TOKEN"
@@ -111,6 +120,42 @@ resolve_owner_uid() {
 	printf '%s' "$body" | jq -r '.id // empty'
 }
 
+sha256_file() {
+	local output digest
+	if command -v sha256sum >/dev/null 2>&1; then
+		output="$(sha256sum <"$1")" || return 1
+	else
+		output="$(shasum -a 256 <"$1")" || return 1
+	fi
+	digest="$(printf '%s' "${output%% *}" | tr 'A-F' 'a-f')"
+	[[ "$digest" =~ ^[0-9a-f]{64}$ ]] || return 1
+	printf '%s' "$digest"
+}
+
+fetch_archive_digests() {
+	local filename archive status digest error
+	local package_url="$GITEA_URL/api/packages/$GITEA_OWNER/generic/$ARCHIVE_PACKAGE/$NEW_SHA"
+	for filename in "${ARCHIVE_FILES[@]}"; do
+		archive="$SCRATCH/$filename"
+		# No API token or user curl configuration on the anonymous read path.
+		if ! status="$(curl -q -sS -o "$archive" -w '%{http_code}' "$package_url/$filename")"; then
+			error="transport failure"
+		elif [ "$status" != 200 ]; then
+			error="HTTP $status"
+		elif [ ! -s "$archive" ]; then
+			error="empty response (HTTP $status)"
+		elif ! digest="$(sha256_file "$archive")"; then
+			error="SHA-256 failed after HTTP $status"
+		else
+			printf '%s  %s\n' "$digest" "$filename" >>"$SCRATCH/fork-archive-digests" || return 1
+			rm -f "$archive" || return 1
+			continue
+		fi
+		printf 'sync_consumers.sh: archive %s for %s: %s\n' "$filename" "$NEW_SHA" "$error" >&2
+		return 1
+	done
+}
+
 list_consumer_candidates() {
 	# Print "name<TAB>default_branch<TAB>clone_url" for every repo owned by
 	# GITEA_OWNER, paginating repos/search until a short page is returned.
@@ -149,6 +194,20 @@ fetch_current_pin() {
 		return 1
 	fi
 	jq -r '.content' "$body_file" | tr -d '\n' | base64 -d | tr -d '[:space:]'
+}
+
+consumer_digests_match() {
+	# 0: same bytes; 1: missing or different; 2: could not read/compare.
+	local repo="$1" branch="$2" status
+	local body_file="$SCRATCH/contents.json" decoded="$SCRATCH/current-digests"
+	status="$(curl -sS -o "$body_file" -w '%{http_code}' -H "$auth_header" \
+		"$GITEA_URL/api/v1/repos/$GITEA_OWNER/$repo/contents/.aislop/fork-archive-digests?ref=$branch")" || return 2
+	case "$status" in
+	404) return 1 ;;
+	200) jq -er '.content | strings' "$body_file" | tr -d '\n' | base64 -d >"$decoded" || return 2 ;;
+	*) return 2 ;;
+	esac
+	cmp -s "$decoded" "$SCRATCH/fork-archive-digests"
 }
 
 find_open_pull_request_number() {
@@ -218,18 +277,24 @@ branch_has_only_pin_commits() {
 	# branch_has_only_pin_commits <repo_dir> <default_branch>
 	# Returns 0 when every commit reachable from origin/BRANCH but not from
 	# origin/<default_branch> is a plain (non-merge) commit touching only
-	# .aislop/fork-commit, or when there is no such commit. Returns 1 when
-	# anything else is on the branch, 2 if history cannot be read.
+	# .aislop/fork-commit and/or .aislop/fork-archive-digests, or when there is
+	# no such commit. Returns 1 for other commits, 2 for unreadable history.
 	local repo_dir="$1" default_branch="$2"
 	local range="origin/$default_branch..origin/$BRANCH"
-	local merges commits commit files
+	local merges commits commit files file
 
 	merges="$(git -C "$repo_dir" rev-list --min-parents=2 "$range")" || return 2
 	[ -n "$merges" ] && return 1
 	commits="$(git -C "$repo_dir" rev-list "$range")" || return 2
 	for commit in $commits; do
-		files="$(git -C "$repo_dir" diff-tree --no-commit-id --name-only -r --root "$commit")" || return 2
-		[ "$files" = ".aislop/fork-commit" ] || return 1
+		files="$(git -C "$repo_dir" diff-tree --no-commit-id --name-only --no-renames -r --root "$commit")" || return 2
+		[ -n "$files" ] || return 1
+		while IFS= read -r file; do
+			case "$file" in
+			.aislop/fork-commit | .aislop/fork-archive-digests) ;;
+			*) return 1 ;;
+			esac
+		done <<<"$files"
 	done
 	return 0
 }
@@ -290,13 +355,16 @@ update_consumer() {
 		git config user.name "$BOT_LOGIN"
 		git config user.email "$BOT_EMAIL"
 		if [ "$path" = "append" ]; then
-			git checkout --quiet -B "$BRANCH" "origin/$BRANCH"
+			git checkout --quiet -B "$BRANCH" "origin/$BRANCH" || exit 1
 		else
-			git checkout --quiet -B "$BRANCH" "origin/$branch"
+			git checkout --quiet -B "$BRANCH" "origin/$branch" || exit 1
 		fi
-		mkdir -p .aislop
-		printf '%s\n' "$NEW_SHA" >.aislop/fork-commit
-		git add .aislop/fork-commit
+		# Do not follow links from a consumer checkout when writing pin files.
+		[[ ! -L .aislop && ! -L .aislop/fork-commit && ! -L .aislop/fork-archive-digests ]] || exit 1
+		mkdir -p .aislop || exit 1
+		printf '%s\n' "$NEW_SHA" >.aislop/fork-commit || exit 1
+		cat "$SCRATCH/fork-archive-digests" >.aislop/fork-archive-digests || exit 1
+		git add .aislop/fork-commit .aislop/fork-archive-digests || exit 1
 		if [ "$path" = "append" ] && git diff --cached --quiet; then
 			exit 3
 		fi
@@ -326,7 +394,7 @@ update_consumer() {
 
 	local pr_title pr_body_text pr_body pr_status pr_response label_id
 	pr_title="chore: bump aislop fork pin to $SHORT_SHA"
-	pr_body_text="Automated update of .aislop/fork-commit to $NEW_SHA by sync-consumers."
+	pr_body_text="Automated update of .aislop/fork-commit to $NEW_SHA and .aislop/fork-archive-digests to its published archive digests."
 	label_id="$(ensure_auto_bump_label_id "$repo")" || label_id=""
 	if [ -n "$label_id" ]; then
 		pr_body="$(jq -cn --arg title "$pr_title" --arg head "$BRANCH" --arg base "$branch" --arg body "$pr_body_text" --argjson label_id "$label_id" '{title: $title, head: $head, base: $base, body: $body, labels: [$label_id]}')"
@@ -390,8 +458,17 @@ process_repo() {
 		return 0
 	fi
 	if [ "$current_sha" = "$NEW_SHA" ]; then
-		record "$repo" "skipped" "already pinned to $SHORT_SHA"
-		return 0
+		consumer_digests_match "$repo" "$branch"
+		case $? in
+		0) record "$repo" "skipped" "already pinned to $SHORT_SHA with matching archive digests"; return 0 ;;
+		1) ;;
+		*)
+			attempted=$((attempted + 1))
+			failed=$((failed + 1))
+			record "$repo" "failed" "could not read .aislop/fork-archive-digests"
+			return 0
+			;;
+		esac
 	fi
 
 	attempted=$((attempted + 1))
@@ -409,6 +486,8 @@ if ! resolve_bot_identity; then
 	echo "sync_consumers.sh: could not read the token owner's login and email from $GITEA_URL/api/v1/user; refusing to author bump commits without an identity Gitea can attribute" >&2
 	exit 1
 fi
+
+fetch_archive_digests || exit 1
 
 if ! candidates="$(list_consumer_candidates)"; then
 	echo "sync_consumers.sh: failed to list consumer candidate repositories from Gitea" >&2

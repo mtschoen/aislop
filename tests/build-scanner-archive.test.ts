@@ -3,11 +3,28 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parse } from "yaml";
 import { publishArchive, validateStage } from "../scripts/build-scanner-archive.mjs";
 import { readManifest } from "../scripts/install-analyzers.mjs";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const commit = "a".repeat(40);
+
+describe("consumer sync workflow ordering (issue 330)", () => {
+	it("syncs after publication only for pushes to the fork integration branch", () => {
+		const workflow = parse(fs.readFileSync(".gitea/workflows/publish-scanner.yml", "utf8"));
+		expect(workflow.on.push.branches).toEqual(["schoen/main"]);
+		expect(workflow.jobs["sync-consumers"]).toMatchObject({
+			needs: "archive",
+			if: "success() && github.event_name == 'push' && github.ref == 'refs/heads/schoen/main'",
+		});
+	});
+
+	it("retains only manual dispatch in the standalone workflow", () => {
+		const workflow = parse(fs.readFileSync(".gitea/workflows/sync-consumers.yml", "utf8"));
+		expect(Object.keys(workflow.on)).toEqual(["workflow_dispatch"]);
+	});
+});
 
 describe("scanner archive payload", () => {
 	const manifest = readManifest();

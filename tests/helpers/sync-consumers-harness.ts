@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -34,6 +35,14 @@ export const itWithoutRepositories = it.extend({ seedRepositories: false });
 const SCRIPT = path.resolve("scripts/sync_consumers.sh");
 export const OLD_PIN = "a".repeat(40);
 export const NEW_PIN = "b".repeat(40);
+export const ARCHIVE_FILES = [
+	"aislop-darwin-arm64.tar.gz",
+	"aislop-linux-x64.tar.gz",
+	"aislop-windows-x64.zip",
+] as const;
+export const ARCHIVE_DIGESTS = ARCHIVE_FILES.map(
+	(file) => `${createHash("sha256").update(`fixture bytes for ${file}`).digest("hex")}  ${file}\n`,
+).join("");
 export const BRANCH = "chore/aislop-pin-bump";
 const HAND_EDITED_TITLE = "fix: hand-edited title";
 
@@ -119,6 +128,9 @@ interface ConcurrentRefUpdate {
 }
 
 interface RunSyncOptions {
+	currentPin?: string;
+	currentDigests?: string;
+	archiveFailure?: { file: string; mode: "404" | "transport" | "empty" };
 	prCreateStatus?: number;
 	labelExists?: boolean;
 	twoConsumers?: boolean;
@@ -179,7 +191,12 @@ export const runSync = (options: RunSyncOptions = {}): SyncResult => {
 			GITEA_URL: "http://gitea.test",
 			SELF_REPO: "not-a-consumer",
 			FAKE_REQUEST_LOG: requestLog,
-			FAKE_OLD_PIN_CONTENT: Buffer.from(`${OLD_PIN}\n`).toString("base64"),
+			FAKE_PIN_CONTENT: Buffer.from(`${options.currentPin ?? OLD_PIN}\n`).toString("base64"),
+			FAKE_DIGEST_CONTENT: Buffer.from(options.currentDigests ?? "").toString("base64"),
+			FAKE_ARCHIVE_PIN: NEW_PIN,
+			FAKE_ARCHIVE_FILES: ARCHIVE_FILES.join(" "),
+			FAKE_ARCHIVE_FAILURE_FILE: options.archiveFailure?.file ?? "",
+			FAKE_ARCHIVE_FAILURE_MODE: options.archiveFailure?.mode ?? "",
 			FAKE_PR_TITLE: HAND_EDITED_TITLE,
 			FAKE_PR_CREATE_STATUS: String(options.prCreateStatus ?? 409),
 			FAKE_USER_STATUS: String(options.userStatus ?? 200),

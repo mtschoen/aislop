@@ -10,13 +10,14 @@ import path from "node:path";
 // site runs it inside $(...), and it only returns, so it never ends the script.
 export const FAKE_CURL_FUNCTION = String.raw`curl() {
 	local method=GET out="" write_format="" url="" data="" status=200 failure=0 body=""
+	local auth=no file
 	while [ $# -gt 0 ]; do
 		case "$1" in
 		-X) method="$2"; shift 2 ;;
 		-o) out="$2"; shift 2 ;;
 		-w) write_format="$2"; shift 2 ;;
 		--data-binary) data="$2"; shift 2 ;;
-		-H) shift 2 ;;
+		-H|--header) case "$2" in [Aa]uthorization:*) auth=yes ;; esac; shift 2 ;;
 		-*) shift ;;
 		*) url="$1"; shift ;;
 		esac
@@ -46,7 +47,29 @@ export const FAKE_CURL_FUNCTION = String.raw`curl() {
 				body='{"data":[{"name":"consumer","default_branch":"main","clone_url":"http://gitea.test/schoen/consumer.git"}]}'
 			fi
 			;;
-		"GET "*/contents/.aislop/fork-commit*) body="{\"content\":\"$FAKE_OLD_PIN_CONTENT\"}" ;;
+		"GET "*/contents/.aislop/fork-commit*) body="{\"content\":\"$FAKE_PIN_CONTENT\"}" ;;
+		"GET "*/contents/.aislop/fork-archive-digests*)
+			if [ -n "$FAKE_DIGEST_CONTENT" ]; then
+				body="{\"content\":\"$FAKE_DIGEST_CONTENT\"}"
+			else
+				status=404
+			fi
+			;;
+		"GET http://gitea.test/api/packages/schoen/generic/aislop/$FAKE_ARCHIVE_PIN/"*)
+			file="$(basename "$url")"
+			printf 'archive %s authorization=%s\n' "$file" "$auth" >>"$FAKE_REQUEST_LOG"
+			case " $FAKE_ARCHIVE_FILES " in
+			*" $file "*) body="fixture bytes for $file" ;;
+			*) status=404 ;;
+			esac
+			if [ "$file" = "$FAKE_ARCHIVE_FAILURE_FILE" ]; then
+				case "$FAKE_ARCHIVE_FAILURE_MODE" in
+				404) status=404 ;;
+				transport) return 7 ;;
+				empty) body="" ;;
+				esac
+			fi
+			;;
 		"GET "*/pulls?state=open*) body="[{\"number\":7,\"title\":\"$FAKE_PR_TITLE\",\"head\":{\"ref\":\"chore/aislop-pin-bump\"},\"base\":{\"ref\":\"main\"}}]" ;;
 		"POST "*/pulls) status="$FAKE_PR_CREATE_STATUS"; body='{"number":7,"html_url":"http://gitea.test/schoen/consumer/pulls/7"}' ;;
 		"GET "*/labels\?*) if [ "$FAKE_LABEL_EXISTS" = "1" ]; then body='[{"id":9,"name":"auto-bump"}]'; else body='[{"id":5,"name":"bug"}]'; fi ;;

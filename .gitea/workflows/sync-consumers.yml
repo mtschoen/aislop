@@ -1,7 +1,7 @@
-# Keeps every consumer repo's aislop fork pin in sync with schoen/main.
-# Convention: a consumer repo carries .aislop/fork-commit (one line, the
-# 40-char fork commit sha its CI is pinned to). This workflow bumps that pin
-# everywhere on every push.
+# Manually syncs consumer pins and digests for an already-published commit.
+# Automatic sync runs in publish-scanner.yml after all three archives publish.
+# Dispatch on schoen/main to backfill or retry; this workflow does not build
+# archives and fails before listing consumers if an archive is unavailable.
 #
 # Scope: consumer pins only. The aislop command each fleet machine puts on
 # PATH resolves to a per-user checkout at ~/aislop, owned, installed, and
@@ -21,8 +21,8 @@
 # ~/aislop on each, reached through a thin wrapper (scripts/wrappers/) that
 # honors an AISLOP_HOME override.
 #
-# Gitea only, never github.com: the push that triggers this workflow lands
-# on Gitea. The GitHub mirror can lag behind it by hundreds of commits (seen
+# Gitea only, never github.com: the scanner archives are published on Gitea.
+# The GitHub mirror can lag behind it by hundreds of commits (seen
 # 361 commits behind on 2026-08-22), so a clone or install that only
 # resolves a sha through github.com (e.g. `github:mtschoen/aislop#<sha>`)
 # can silently fail to find it, or worse, silently resolve to a stale
@@ -35,8 +35,6 @@
 # workflow is meant to update. This workflow does not and cannot create
 # that secret or that collaborator grant itself.
 on:
-  push:
-    branches: [schoen/main]
   workflow_dispatch:
 
 concurrency:
@@ -47,11 +45,14 @@ permissions:
 
 jobs:
   fan-out:
-    name: Bump consumer repo pins
+    name: Bump consumer repo pins and archive digests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Sync consumer repos to the new fork pin
         env:
