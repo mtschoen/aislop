@@ -59,7 +59,7 @@ export const getArchitectureCandidateFiles = (
 			return false;
 		}
 		if (matchesInclude && !matchesInclude(relativePath)) return false;
-		if (matchesExclude && matchesExclude(relativePath)) return false;
+		if (matchesExclude?.(relativePath)) return false;
 		return true;
 	});
 };

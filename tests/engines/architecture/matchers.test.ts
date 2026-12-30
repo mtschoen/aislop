@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getArchitectureCandidateFiles } from "../../../src/engines/architecture/file-scope.js";
 import { architectureEngine } from "../../../src/engines/architecture/index.js";
 import { checkRules } from "../../../src/engines/architecture/matchers.js";
 import type { ArchitectureRule } from "../../../src/engines/architecture/rule-loader.js";
@@ -44,6 +45,40 @@ beforeEach(() => {
 afterEach(async () => {
 	vi.restoreAllMocks();
 	await removeFixtureDirectory(temporaryDirectory);
+});
+
+describe("architecture candidate files", () => {
+	it.each([
+		{
+			name: "omitted excludes",
+			scope: {},
+			expected: ["src/core.ts", "src/internal/helper.ts", "src/legacy.ts"],
+		},
+		{
+			name: "empty excludes",
+			scope: { excludePatterns: [] },
+			expected: ["src/core.ts", "src/internal/helper.ts", "src/legacy.ts"],
+		},
+		{
+			name: "directory and file globs",
+			scope: { excludePatterns: ["src/internal/**", "src/leg*.ts"] },
+			expected: ["src/core.ts"],
+		},
+	])("selects candidate paths with $name", ({ scope, expected }) => {
+		const trackedArtifactFiles = [
+			writeSource("src/core.ts", "export {};\n"),
+			writeSource("src/internal/helper.ts", "export {};\n"),
+			writeSource("src/legacy.ts", "export {};\n"),
+		];
+
+		const candidates = getArchitectureCandidateFiles({
+			...contextFor(),
+			trackedArtifactFiles,
+			...scope,
+		});
+
+		expect(candidates.map(({ relativePath }) => relativePath)).toEqual(expected);
+	});
 });
 
 describe("architecture rule matchers", () => {
