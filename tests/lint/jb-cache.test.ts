@@ -26,7 +26,7 @@ vi.mock("../../src/utils/subprocess.js", async (importOriginal) => {
 const baseInputs = (rootDirectory: string): JbCacheInputs => ({
 	rootDirectory,
 	target: "App.sln",
-	jbIdentity: "JetBrains Inspect Code 2026.2|1:2",
+	jbIdentity: "2026.2.3.1",
 	settingsContent: "<settings/>",
 	severityFloor: "SUGGESTION",
 	projectScope: "App;App.Tests",
@@ -50,8 +50,33 @@ describe("computeJbCacheKey", () => {
 		expect(computeJbCacheKey(baseInputs(root), "")).toBe(computeJbCacheKey(baseInputs(root), ""));
 	});
 
+	it("keeps the same cache key after a same-version launcher timestamp change", async () => {
+		const launcher = path.resolve(root, "jb");
+		fs.writeFileSync(launcher, "fixture launcher");
+		const probe = async (_command: string, args: string[]) => ({
+			exitCode: 0,
+			stdout:
+				args[1] === "--help"
+					? "JetBrains Inspect Code 2026.2\nUsage: jb inspectcode\n"
+					: "JetBrains Inspect Code 2026.2\nVersion: 2026.2.3.1\n",
+		});
+		const identityAt = async (timestamp: Date) => {
+			fs.utimesSync(launcher, timestamp, timestamp);
+			const identity = await resolveJbIdentity(launcher, root, probe);
+			if (identity === null) throw new Error("Expected a persistent jb identity");
+			return { identity, mtime: fs.statSync(launcher).mtimeMs };
+		};
+		const first = await identityAt(new Date("2026-01-01T00:00:00Z"));
+		const second = await identityAt(new Date("2026-01-02T00:00:00Z"));
+		expect(first.mtime).not.toBe(second.mtime);
+		const inputs = baseInputs(root);
+		expect(computeJbCacheKey({ ...inputs, jbIdentity: first.identity }, "1")).toBe(
+			computeJbCacheKey({ ...inputs, jbIdentity: second.identity }, "1"),
+		);
+	});
+
 	it.each<[string, Partial<JbCacheInputs>]>([
-		["jb version", { jbIdentity: "JetBrains Inspect Code 2026.3|1:2" }],
+		["jb build version", { jbIdentity: "2026.2.3.2" }],
 		["settings content", { settingsContent: "<settings changed/>" }],
 		["severity floor", { severityFloor: "WARNING" }],
 		["project list", { projectScope: "App" }],
@@ -315,20 +340,32 @@ describe("openJbCacheSession", () => {
 });
 
 describe("resolveJbIdentity", () => {
-	it("returns the banner line with the launcher fingerprint", async () => {
+	it("returns the full version from stdout, ignoring the banner and runtime metadata", async () => {
 		const identity = await resolveJbIdentity("jb", process.cwd(), async () => ({
-			stdout: "\nJetBrains Inspect Code 2026.2\nmore",
+			exitCode: 0,
+			stdout:
+				"JetBrains Inspect Code 2026.2\r\nRuntime: .NET 10.0.1\r\nVersion: 2026.2.3.1-eap.2\r\n",
 		}));
-		expect(identity).toMatch(/^JetBrains Inspect Code 2026\.2\|/);
+		expect(identity).toBe("2026.2.3.1-eap.2");
 	});
 
-	it("returns null when jb cannot print its banner", async () => {
+	it.each([
+		["no explicit version", "JetBrains Inspect Code 2026.2.3.1\nRuntime: .NET 10.0.1", 0],
+		["a malformed version", "Version: 2026.2.3.1 unexpected text", 0],
+		["a version on the next line", "Version:\n2026.2.3.1", 0],
+		["a failed probe with version output", "Version: 2026.2.3.1", 1],
+	])("returns null for %s", async (_name, stdout, exitCode) => {
+		expect(
+			await resolveJbIdentity("jb", process.cwd(), async () => ({ stdout, exitCode })),
+		).toBeNull();
+	});
+
+	it("returns null when the probe throws", async () => {
 		expect(
 			await resolveJbIdentity("jb", process.cwd(), async () => {
 				throw new Error("spawn jb ENOENT");
 			}),
 		).toBeNull();
-		expect(await resolveJbIdentity("jb", process.cwd(), async () => ({ stdout: "" }))).toBeNull();
 	});
 });
 
@@ -371,8 +408,8 @@ describe("runJbLint with a persistent cache", () => {
 	});
 
 	const succeedWithReport = async (_command: string, args: string[]) => {
-		if (args[1] === "--help")
-			return { stdout: "JetBrains Inspect Code 2026.2\n", stderr: "", exitCode: 0 };
+		if (args[1] === "--version")
+			return { stdout: "Version: 2026.2.3.1\n", stderr: "", exitCode: 0 };
 		const output = args.find((value) => value.startsWith("--output=")) as string;
 		fs.writeFileSync(
 			output.slice("--output=".length),
@@ -400,7 +437,7 @@ describe("runJbLint with a persistent cache", () => {
 				: undefined,
 		);
 		expect(
-			runSubprocessMock.mock.calls.find((call) => call[1][1] === "--help")?.[2],
+			runSubprocessMock.mock.calls.find((call) => call[1][1] === "--version")?.[2],
 		).not.toHaveProperty("inheritedFd");
 	});
 
@@ -414,7 +451,7 @@ describe("runJbLint with a persistent cache", () => {
 			fs.writeFileSync(marker, "x");
 			runSubprocessMock.mockClear();
 			runSubprocessMock.mockImplementation(async (command: string, args: string[]) => {
-				if (args[1] === "--help") return succeedWithReport(command, args);
+				if (args[1] === "--version") return succeedWithReport(command, args);
 				throw new SubprocessTimeoutError("InspectCode timed out", "", "");
 			});
 			const result = await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
@@ -474,7 +511,7 @@ describe("runJbLint with a persistent cache", () => {
 
 	it("discards findings from a complete report with an analyzer load error only on stderr", async () => {
 		runSubprocessMock.mockImplementation(async (command: string, args: string[]) => {
-			if (args[1] === "--help") return succeedWithReport(command, args);
+			if (args[1] === "--version") return succeedWithReport(command, args);
 			const output = args.find((value) => value.startsWith("--output=")) as string;
 			fs.writeFileSync(
 				output.slice("--output=".length),
@@ -576,8 +613,8 @@ describe("runJbLint with a persistent cache", () => {
 
 	it("does not rerun when a cold persistent run fails", async () => {
 		runSubprocessMock.mockImplementation(async (_command: string, args: string[]) => {
-			if (args[1] === "--help")
-				return { stdout: "JetBrains Inspect Code 2026.2\n", stderr: "", exitCode: 0 };
+			if (args[1] === "--version")
+				return { stdout: "Version: 2026.2.3.1\n", stderr: "", exitCode: 0 };
 			throw new Error("jb crashed");
 		});
 		const result = await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
@@ -587,10 +624,10 @@ describe("runJbLint with a persistent cache", () => {
 
 	it.each([
 		{
-			input: "the jb banner is unavailable",
+			input: "the jb version is unavailable",
 			prepare: () => {
 				runSubprocessMock.mockImplementation(async (command: string, args: string[]) => {
-					if (args[1] === "--help") throw new Error("spawn jb ENOENT");
+					if (args[1] === "--version") throw new Error("spawn jb ENOENT");
 					return succeedWithReport(command, args);
 				});
 			},

@@ -254,27 +254,7 @@ export const openJbCacheSession = (
 	return session;
 };
 
-const findJbLauncher = (command: string): string | null => {
-	if (path.isAbsolute(command)) return command;
-	const extensions = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
-	for (const directory of (process.env.PATH ?? "").split(path.delimiter)) {
-		if (!directory) continue;
-		for (const extension of extensions) {
-			const candidate = path.join(directory, command + extension);
-			try {
-				if (fs.statSync(candidate).isFile()) return candidate;
-			} catch {
-				// Not here; keep looking.
-			}
-		}
-	}
-	return null;
-};
-
-/** The jb tool version as far as the command line shows it: the banner line of
- *  `jb inspectcode --help` plus the launcher's size and modification time (a tool
- *  reinstall or upgrade changes them even when the banner stays at `2026.2`).
- *  Null when the banner cannot be read, which disables the persistent cache. */
+/** Full version reported by InspectCode, or null to disable the persistent cache. */
 export const resolveJbIdentity = async (
 	jb: string,
 	rootDirectory: string,
@@ -282,18 +262,17 @@ export const resolveJbIdentity = async (
 		command: string,
 		args: string[],
 		options: { cwd: string; timeout: number },
-	) => Promise<{ stdout: string }>,
+	) => Promise<{ stdout: string; exitCode: number | null }>,
 ): Promise<string | null> => {
 	try {
-		const result = await run(jb, ["inspectcode", "--help"], {
+		const result = await run(jb, ["inspectcode", "--version"], {
 			cwd: rootDirectory,
 			timeout: 60_000,
 		});
-		const banner = result.stdout.split(/\r?\n/).find((line) => line.trim().length > 0);
-		if (!banner) return null;
-		const launcher = findJbLauncher(jb);
-		const stats = launcher ? fs.statSync(launcher) : null;
-		return `${banner.trim()}|${stats ? `${stats.size}:${stats.mtimeMs}` : "unknown"}`;
+		if (result.exitCode !== 0) return null;
+		const version =
+			/^[\t ]*Version:[\t ]*(\d+(?:\.\d+){2,}(?:-[\w-]+(?:\.[\w-]+)*)?(?:\+[\w-]+(?:\.[\w-]+)*)?)[\t ]*$/m;
+		return version.exec(result.stdout)?.[1] ?? null;
 	} catch {
 		return null;
 	}
