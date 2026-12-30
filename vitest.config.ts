@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
 	test: {
 		include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
+		setupFiles: ["tests/helpers/isolate-jb-cache-env.ts"],
 		tags: [{ name: "OsSpecific" }],
 		// Matches the CI per-test limit (VITEST_TEST_TIMEOUT_MS in .gitea/workflows/ci.yml):
 		// spawn-heavy cases take over 30 s on a loaded Windows host (issue 212).

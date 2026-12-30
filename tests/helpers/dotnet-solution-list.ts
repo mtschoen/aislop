@@ -7,6 +7,21 @@ type SubprocessFunction = (
 	options?: { cwd?: string },
 ) => Promise<{ stdout: string; stderr: string; exitCode: number | null }>;
 
+/** Extract the report output path from analyzer arguments or throw if absent. */
+export const requiredOutputPath = (argumentsList: string[]): string => {
+	const prefix = "--output=";
+	const equals = argumentsList.find((argument) => argument.startsWith(prefix));
+	if (equals !== undefined) {
+		const value = equals.slice(prefix.length);
+		if (value.length > 0) return value;
+	}
+	const flagIndex = argumentsList.indexOf("--output");
+	if (flagIndex !== -1 && flagIndex + 1 < argumentsList.length && argumentsList[flagIndex + 1]) {
+		return argumentsList[flagIndex + 1];
+	}
+	throw new Error(`Missing --output path in arguments: ${argumentsList.join(" ")}`);
+};
+
 /** Console excerpts for existing successful analyzer fixture doubles. */
 export const projectEvidenceOutput = (command: string, target: string): string => {
 	const projects = /\.slnx?$/.test(target)

@@ -6,6 +6,7 @@ import { DEFAULT_CONFIG } from "../src/config/defaults.js";
 import { runDotnetLint } from "../src/engines/lint/dotnet.js";
 import { runJbLint } from "../src/engines/lint/jb.js";
 import type { EngineContext } from "../src/engines/types.js";
+import { requiredOutputPath } from "./helpers/dotnet-solution-list.js";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
@@ -92,11 +93,8 @@ describe.each(["jb inspectcode", "roslynator"] as const)(
 								stderr: "",
 								exitCode: 0,
 							};
-				const output =
-					arguments_.find((argument) => argument.startsWith("--output="))?.slice(9) ??
-					arguments_[arguments_.indexOf("--output") + 1];
 				fs.writeFileSync(
-					output,
+					requiredOutputPath(arguments_),
 					command === "jb" ? "<Report><Issues /></Report>" : "<Roslynator />",
 				);
 				return { stdout, stderr: "", exitCode: 0 };

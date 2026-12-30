@@ -15,6 +15,7 @@ import {
 	SUBPROCESS_SHUTDOWN_GRACE_MS,
 	SubprocessTimeoutError,
 } from "../src/utils/subprocess.js";
+import { requiredOutputPath } from "./helpers/dotnet-solution-list.js";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 const { subprocess, realSubprocessRef } = vi.hoisted(() => ({
@@ -267,11 +268,12 @@ describe("MSBuild-loading C# passes of one scan", () => {
 				throw new SubprocessTimeoutError(`Command timed out: ${label}`, "", "", terminate.promise);
 			}
 			terminate.resolve();
-			const output =
-				arguments_.find((argument) => argument.startsWith("--output="))?.slice(9) ??
-				arguments_[arguments_.indexOf("--output") + 1];
-			if (command === "jb") fs.writeFileSync(output, "<Report><Issues /></Report>");
-			if (command === "roslynator") fs.writeFileSync(output, "<Roslynator />");
+			if (command === "jb") {
+				fs.writeFileSync(requiredOutputPath(arguments_), "<Report><Issues /></Report>");
+			}
+			if (command === "roslynator") {
+				fs.writeFileSync(requiredOutputPath(arguments_), "<Roslynator />");
+			}
 			return { stdout: "Analyze 'App' 1/1\nInspecting App.csproj", stderr: "", exitCode: 0 };
 		});
 	});

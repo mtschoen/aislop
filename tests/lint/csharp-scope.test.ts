@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "../../src/config/defaults.js";
 import { lintEngine } from "../../src/engines/lint/index.js";
 import type { EngineContext, EngineResult } from "../../src/engines/types.js";
-import { projectEvidenceOutput } from "../helpers/dotnet-solution-list.js";
+import { projectEvidenceOutput, requiredOutputPath } from "../helpers/dotnet-solution-list.js";
 import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { subprocess } = vi.hoisted(() => ({ subprocess: vi.fn() }));
@@ -23,11 +23,6 @@ vi.mock("../../src/utils/tooling.js", async (importOriginal) => ({
 }));
 
 const SCOPE_REASON = "no C# source or project file in the selected scope";
-
-const outputFlag = (arguments_: string[]): string => {
-	const equals = arguments_.find((value) => value.startsWith("--output="));
-	return equals ? equals.slice("--output=".length) : arguments_[arguments_.indexOf("--output") + 1];
-};
 
 const roslynatorReport = (files: string[]): string =>
 	`<Roslynator>${files
@@ -68,7 +63,7 @@ describe("C# lint passes under a scoped scan", () => {
 							path.join(root, "App", "Changed.cs"),
 							path.join(root, "App", "Untouched.cs"),
 						]);
-			fs.writeFileSync(outputFlag(arguments_), report);
+			fs.writeFileSync(requiredOutputPath(arguments_), report);
 			return { stdout: projectEvidenceOutput(command, arguments_[1]), stderr: "", exitCode: 0 };
 		});
 
@@ -229,7 +224,7 @@ describe("C# lint passes under a scoped scan", () => {
 		fs.rmSync(path.join(root, "App.sln"));
 		subprocess.mockImplementation(async (command: string, arguments_: string[]) => {
 			fs.writeFileSync(
-				outputFlag(arguments_),
+				requiredOutputPath(arguments_),
 				command === "jb" ? jbReport("App", ["Changed.cs", "Untouched.cs"]) : "<Roslynator />",
 			);
 			return { stdout: projectEvidenceOutput(command, arguments_[1]), stderr: "", exitCode: 0 };

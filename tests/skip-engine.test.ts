@@ -10,6 +10,7 @@ import {
 	SKIPPABLE_ENGINES,
 } from "../src/engines/lint/skippable-engines.js";
 import type { EngineTiming } from "../src/engines/timing.js";
+import { requiredOutputPath } from "./helpers/dotnet-solution-list.js";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 import { makeStandaloneTempDir } from "./helpers/standalone-temp.js";
 
@@ -85,11 +86,6 @@ const JB_REPORT = [
 	"</Report>",
 ].join("");
 const SECRET = 'export const api_key = "abcdefghijklmnopqrstuvwxyz0";\n';
-
-const outputFlag = (arguments_: string[]): string => {
-	const equals = arguments_.find((value) => value.startsWith("--output="));
-	return equals ? equals.slice("--output=".length) : arguments_[arguments_.indexOf("--output") + 1];
-};
 
 interface Execution {
 	tool: string;
@@ -171,7 +167,10 @@ describe("--skip-engine at the CI boundary", () => {
 			if (command !== "jb" && command !== "roslynator") {
 				return { stdout: "", stderr: "", exitCode: 0 };
 			}
-			fs.writeFileSync(outputFlag(arguments_), command === "jb" ? JB_REPORT : "<Roslynator />");
+			fs.writeFileSync(
+				requiredOutputPath(arguments_),
+				command === "jb" ? JB_REPORT : "<Roslynator />",
+			);
 			const { projectEvidenceOutput } = await import("./helpers/dotnet-solution-list.js");
 			return { stdout: projectEvidenceOutput(command, arguments_[1]), stderr: "", exitCode: 0 };
 		});
@@ -286,7 +285,10 @@ describe("--skip-engine at the CI boundary", () => {
 			if (command !== "jb" && command !== "roslynator") {
 				return { stdout: "", stderr: "", exitCode: 0 };
 			}
-			fs.writeFileSync(outputFlag(arguments_), command === "jb" ? reportWithCpp : "<Roslynator />");
+			fs.writeFileSync(
+				requiredOutputPath(arguments_),
+				command === "jb" ? reportWithCpp : "<Roslynator />",
+			);
 			const { projectEvidenceOutput } = await import("./helpers/dotnet-solution-list.js");
 			return { stdout: projectEvidenceOutput(command, arguments_[1]), stderr: "", exitCode: 0 };
 		});

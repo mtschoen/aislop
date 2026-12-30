@@ -14,7 +14,7 @@ import { lintEngine } from "../src/engines/lint/index.js";
 import type { EngineContext, EngineResult } from "../src/engines/types.js";
 import { buildJsonOutput } from "../src/output/json.js";
 import { buildSarifLog } from "../src/output/sarif.js";
-import { projectEvidenceOutput } from "./helpers/dotnet-solution-list.js";
+import { projectEvidenceOutput, requiredOutputPath } from "./helpers/dotnet-solution-list.js";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 
 // Kept together for execution-record, serialization, and indexed-resolution regression fixtures.
@@ -35,11 +35,6 @@ vi.mock("../src/utils/tooling.js", async (importOriginal) => ({
 
 const JB_REPORT =
 	'<Report><Issues><Project Name="DisplayName"></Project><Project Name="Two"></Project><Project Name="App"></Project><Project Name="CppApp"></Project></Issues></Report>';
-
-const outputFlag = (arguments_: string[]): string => {
-	const equals = arguments_.find((value) => value.startsWith("--output="));
-	return equals ? equals.slice("--output=".length) : arguments_[arguments_.indexOf("--output") + 1];
-};
 
 const createProject = (root: string, directory: string, projectFile: string) => {
 	fs.mkdirSync(path.join(root, directory, "obj"), { recursive: true });
@@ -91,7 +86,10 @@ describe("C# pass execution record", () => {
 			},
 		};
 		subprocess.mockImplementation(async (command: string, arguments_: string[]) => {
-			fs.writeFileSync(outputFlag(arguments_), command === "jb" ? JB_REPORT : "<Roslynator />");
+			fs.writeFileSync(
+				requiredOutputPath(arguments_),
+				command === "jb" ? JB_REPORT : "<Roslynator />",
+			);
 			return { stdout: projectEvidenceOutput(command, arguments_[1]), stderr: "", exitCode: 0 };
 		});
 		vi.spyOn(console, "error").mockImplementation(() => {});
@@ -194,7 +192,10 @@ describe("C# pass execution record", () => {
 			if (fs.existsSync(path.join(root, "App.slnx"))) fs.unlinkSync(path.join(root, "App.slnx"));
 			fs.writeFileSync(path.join(root, solutionFilename), getSolutionContent(root));
 			subprocess.mockImplementation(async (command: string, arguments_: string[]) => {
-				fs.writeFileSync(outputFlag(arguments_), command === "jb" ? jbReportXml : "<Roslynator />");
+				fs.writeFileSync(
+					requiredOutputPath(arguments_),
+					command === "jb" ? jbReportXml : "<Roslynator />",
+				);
 				return { stdout: projectEvidenceOutput(command, arguments_[1]), stderr: "", exitCode: 0 };
 			});
 
@@ -372,9 +373,9 @@ describe("C# pass execution record", () => {
 		const runWithJb = async (jbOutput: string | null, exitCode: number | null = 0) => {
 			subprocess.mockImplementation(async (command: string, arguments_: string[]) => {
 				if (command === "jb") {
-					if (jbOutput !== null) fs.writeFileSync(outputFlag(arguments_), jbOutput);
+					if (jbOutput !== null) fs.writeFileSync(requiredOutputPath(arguments_), jbOutput);
 				} else {
-					fs.writeFileSync(outputFlag(arguments_), "<Roslynator />");
+					fs.writeFileSync(requiredOutputPath(arguments_), "<Roslynator />");
 				}
 				return {
 					stdout: projectEvidenceOutput(command, arguments_[1]),
@@ -485,7 +486,7 @@ describe("C# pass execution record", () => {
 		fs.unlinkSync(path.join(root, "App.sln"));
 		subprocess.mockImplementation(async (command: string, arguments_: string[]) => {
 			if (command !== "jb") {
-				fs.writeFileSync(outputFlag(arguments_), "<Roslynator />");
+				fs.writeFileSync(requiredOutputPath(arguments_), "<Roslynator />");
 				return { stdout: projectEvidenceOutput(command, arguments_[1]), stderr: "", exitCode: 0 };
 			}
 			const target = arguments_[1].replace(/\\/g, "/");
@@ -493,7 +494,7 @@ describe("C# pass execution record", () => {
 				return { stdout: "", stderr: "boom", exitCode: 1 };
 			}
 			fs.writeFileSync(
-				outputFlag(arguments_),
+				requiredOutputPath(arguments_),
 				'<Report><Issues><Project Name="App"></Project></Issues></Report>',
 			);
 			return { stdout: "", stderr: "", exitCode: 0 };
@@ -606,7 +607,7 @@ describe("C# pass execution record", () => {
 
 			subprocess.mockImplementation(async (command: string, arguments_: string[]) => {
 				fs.writeFileSync(
-					outputFlag(arguments_),
+					requiredOutputPath(arguments_),
 					command === "jb"
 						? '<Report><Issues><Project Name="App"></Project></Issues></Report>'
 						: "<Roslynator />",

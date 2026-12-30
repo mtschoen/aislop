@@ -11,6 +11,7 @@ import {
 	runJbLint,
 } from "../../src/engines/lint/jb.js";
 import type { EngineContext } from "../../src/engines/types.js";
+import { requiredOutputPath } from "../helpers/dotnet-solution-list.js";
 import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { runSubprocessMock, probeMock } = vi.hoisted(() => ({
@@ -475,5 +476,13 @@ describe("runJbLint .vcxproj skip", () => {
 		probeMock.mockReturnValue(true);
 		await runJbLint(ctx(tmpDir), { includeCsharp: true, includeCpp: false });
 		expect(path.basename(runSubprocessMock.mock.calls[0][1][1] as string)).toBe("App.sln");
+	});
+});
+
+describe("requiredOutputPath", () => {
+	it("extracts --output=<path> and --output <path> and throws when absent", () => {
+		expect(requiredOutputPath(["inspectcode", "--output=/tmp/report.xml"])).toBe("/tmp/report.xml");
+		expect(requiredOutputPath(["analyze", "--output", "/tmp/report.xml"])).toBe("/tmp/report.xml");
+		expect(() => requiredOutputPath(["inspectcode", "--version"])).toThrow(/--output/);
 	});
 });
