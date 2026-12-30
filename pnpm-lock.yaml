@@ -255,8 +255,8 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0
       tar:
-        specifier: ^8.1.0
-        version: 8.1.0
+        specifier: ^8.2.3
+        version: 8.2.3
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2029,8 +2029,8 @@ packages:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
 
-  tar@8.1.0:
-    resolution: {integrity: sha512-0QsCa04wk0hddEWM4hSNMtgewhgvFTW+KzMKJzsSIGO2/snEWyaD9s72p9Is8SXHvbd6sxjInzzT39/yxOWTTw==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   terminal-size@4.0.1:
@@ -3731,7 +3731,7 @@ snapshots:
 
   tagged-tag@1.0.0: {}
 
-  tar@8.1.0: {}
+  tar@8.2.3: {}
 
   terminal-size@4.0.1: {}
 
