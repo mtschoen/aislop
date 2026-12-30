@@ -2,11 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { detectSwallowedExceptions } from "../src/engines/ai-slop/exceptions.js";
 import {
 	createGoDroppedErrorCheck,
-	type GoPackageSources,
-} from "../src/engines/ai-slop/go-dropped-errors.js";
+	detectSwallowedExceptions,
+} from "../src/engines/ai-slop/exceptions.js";
+import type { GoPackageSources } from "../src/engines/ai-slop/go-dropped-errors.js";
 import type { EngineContext } from "../src/engines/types.js";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
 

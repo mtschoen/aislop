@@ -1,8 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { maskComments, maskStringsAndComments } from "../../utils/source-masker.js";
+import { maskStringsAndComments } from "../../utils/source-masker.js";
 
-const NOLINT_RE = /\/\/\s*nolint(?::([\w,-]+))?/g;
 const PACKAGE_RE = /^package\s+(\w+)/m;
 const NON_ERROR_BASIC_TYPES = new Set([
 	"bool",
@@ -416,48 +415,15 @@ const isShadowed = (scope: string, name: string): boolean => {
 	return false;
 };
 
-const isCommentText = (line: string, commentMaskedLine: string, index: number): boolean =>
-	line[index] !== commentMaskedLine[index];
-
-const startsLineComment = (line: string, commentMaskedLine: string, index: number): boolean => {
-	if (commentMaskedLine.slice(index, index + 2).trim() !== "") return false;
-	let previous = index - 1;
-	while (previous >= 0 && /\s/.test(line[previous])) previous -= 1;
-	if (previous < 0) return true;
-	if (line.slice(previous - 1, previous + 1) === "*/") return true;
-	return !isCommentText(line, commentMaskedLine, previous);
-};
-
-const hasNolintErrcheck = (line: string, commentMaskedLine: string): boolean => {
-	for (const match of line.matchAll(NOLINT_RE)) {
-		if (!startsLineComment(line, commentMaskedLine, match.index)) continue;
-		if (!match[1]) return true;
-		if (match[1].split(",").some((linter) => linter === "errcheck" || linter === "all")) {
-			return true;
-		}
-	}
-	return false;
-};
-
-const lineAt = (source: string, index: number): string => {
-	const start = source.lastIndexOf("\n", index) + 1;
-	const end = source.indexOf("\n", index);
-	return source.slice(start, end === -1 ? undefined : end);
-};
-
-export const createGoDroppedErrorCheck = (
+export const createGoDroppedErrorResolutionCheck = (
 	content: string,
 	filePath: string,
 	cache: GoPackageSources,
 ): ((matchIndex: number, functionName: string) => boolean) => {
 	const masked = maskGo(content);
-	const commentMasked = maskComments(content, ".go");
 	const ownPackage = packageName(masked);
 	const ownSignatures = declaredLastResults(masked, filePath);
 	return (matchIndex, functionName) => {
-		if (hasNolintErrcheck(lineAt(content, matchIndex), lineAt(commentMasked, matchIndex))) {
-			return false;
-		}
 		if (isShadowed(enclosingScopeBefore(masked, matchIndex), functionName)) return true;
 		const siblings = packageSources(filePath, cache).get(ownPackage)?.get(functionName) ?? [];
 		const results = [
