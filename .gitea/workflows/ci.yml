@@ -749,6 +749,8 @@ jobs:
           node --input-type=commonjs <<'NODE'
           const assert = require("node:assert/strict");
           const fs = require("node:fs");
+          const os = require("node:os");
+          const path = require("node:path");
           const { spawnSync } = require("node:child_process");
 
           const projectRoot = "tests/fixtures/dotnet/sample-project";
@@ -756,10 +758,10 @@ jobs:
           const assetsFile = `${projectRoot}/obj/project.assets.json`;
           const tools = ["jb inspectcode", "roslynator"];
 
-          const run = (phase, command, arguments_) => {
+          const run = (phase, command, arguments_, env) => {
             console.log(`\n[${phase}] ${command} ${arguments_.join(" ")}`);
-            const result = spawnSync(command, arguments_, { encoding: "utf8" });
-            if (result.stdout) process.stdout.write(result.stdout);
+            const result = spawnSync(command, arguments_, { encoding: "utf8", env });
+            if (!env && result.stdout) process.stdout.write(result.stdout);
             if (result.stderr) process.stderr.write(result.stderr);
             console.log(`\n[${phase}] exit status: ${result.status}; signal: ${result.signal ?? "none"}`);
             assert.ifError(result.error);
@@ -768,13 +770,8 @@ jobs:
             return result;
           };
 
-          const scan = (phase) => {
-            const result = run(phase, process.execPath, [
-              "dist/cli.js",
-              "scan",
-              projectRoot,
-              "--json",
-            ]);
+          const scan = (phase, env) => {
+            const result = run(phase, process.execPath, ["dist/cli.js", "scan", projectRoot, "--json"], env);
             assert.equal(typeof result.stdout, "string", `${phase}: missing stdout`);
             assert.ok(result.stdout.trim(), `${phase}: empty JSON report`);
             let report;
@@ -833,7 +830,10 @@ jobs:
           };
 
           assert.equal(fs.existsSync(assetsFile), false, `${assetsFile} must be absent before the negative control`);
-          const negative = scan("pre-restore");
+          const scanEnv = { ...process.env };
+          delete scanEnv.AISLOP_JB_CACHES_HOME;
+          delete scanEnv.AISLOP_JB_CACHE_EPOCH;
+          const negative = scan("pre-restore", scanEnv);
           assert.equal(negative.result.status, 1, "unrestored scan must exit 1");
           assert.equal(negative.report.schemaVersion, "2");
           const negativeLint = negative.report.engines?.lint;
@@ -868,9 +868,40 @@ jobs:
           assert.equal(build.status, 0, "dotnet build failed");
           assert.equal(fs.existsSync(assetsFile), true, `${assetsFile} missing after restore`);
 
-          const positive = scan("post-build");
-          validatePositive(positive.result, positive.report);
-          console.log("[post-build] both analyzers ran Sample.csproj and emitted AsyncFixer03 and bundled IDISP001");
+          const cacheHome = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), "jb-parity-"));
+          scanEnv.AISLOP_JB_CACHES_HOME = cacheHome;
+          const keptKey = () => {
+            const directories = fs.readdirSync(cacheHome, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+            assert.ok(directories.length === 1 && fs.readdirSync(path.join(cacheHome, directories[0].name)).length > 0,
+              "expected one populated jb cache key");
+            return directories[0].name;
+          };
+          const inspect = (phase) => {
+            const { result, report } = scan(`post-build ${phase}`, scanEnv);
+            validatePositive(result, report);
+            assert.ok(!/AISLOP_JB_CACHES_HOME ignored:|scanning with private caches|rerunning once cold|rerunning in private caches/.test(result.stderr),
+              `${phase}: InspectCode cache bypass or retry`);
+            const findings = report.diagnostics
+              .filter(({ engine, rule }) => engine === "lint" && rule.startsWith("jb/"))
+              .map(({ rule, filePath, line, severity }) => JSON.stringify([rule, filePath, line, severity])).sort();
+            console.log(`[${phase}] ${findings.length} jb findings`);
+            assert.ok(findings.includes(JSON.stringify(["jb/UnusedVariable", "Bad.cs", 22, "warning"])),
+              `${phase}: missing jb/UnusedVariable warning at Bad.cs:22`);
+            const { status, targets, analyzedProjects, excludedProjects } =
+              report.engines.lint.executions.find(({ tool }) => tool === "jb inspectcode");
+            return { findings, coverage: [status, targets.sort(), analyzedProjects.sort(), excludedProjects.sort()] };
+          };
+          try {
+            const cold = inspect("cold");
+            const key = keptKey();
+            const warm = inspect("warm");
+            assert.ok(keptKey() === key, "InspectCode cache key changed");
+            assert.ok(JSON.stringify(cold.coverage) === JSON.stringify(warm.coverage), "InspectCode project coverage differs");
+            assert.ok(JSON.stringify(cold.findings) === JSON.stringify(warm.findings), "InspectCode findings differ");
+            console.log("[post-build] InspectCode cache reuse, project coverage and findings parity passed");
+          } finally {
+            fs.rmSync(cacheHome, { recursive: true, force: true });
+          }
           NODE
 
       - name: Verify C# formatter solution scope and failure status

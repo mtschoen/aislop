@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import fs from "node:fs";
+import { posix as path } from "node:path";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
@@ -13,6 +14,10 @@ const expectedFindings = [
 ];
 const [expectedFinding, bundledFinding] = expectedFindings;
 const skippedAdvisory = { engine: "lint", rule: "dotnet/projects-skipped" };
+const sentinel = { ...expectedFinding, rule: "jb/UnusedVariable", line: 22, severity: "warning" };
+const otherFinding = { ...sentinel, rule: "jb/RedundantAssignment" };
+const diagnostics = [...expectedFindings, sentinel, otherFinding, otherFinding];
+const cacheHome = "/fake/tmp/jb-parity";
 
 type ReportOptions = {
 	diagnostics?: unknown;
@@ -38,6 +43,8 @@ type HarnessOptions = {
 	negative?: ResultOptions;
 	positive?: ResultOptions;
 	restore?: ResultOptions;
+	warm?: ResultOptions;
+	warmKey?: string;
 };
 
 const execution = (tool: string, overrides: Record<string, unknown> = {}) => ({
@@ -61,7 +68,7 @@ const report = (options: ReportOptions = {}) => ({
 		},
 		...options.engines,
 	},
-	diagnostics: options.diagnostics === undefined ? expectedFindings : options.diagnostics,
+	diagnostics: options.diagnostics === undefined ? diagnostics : options.diagnostics,
 });
 
 const unrestoredReport = (options: ReportOptions = {}) =>
@@ -104,13 +111,22 @@ const processResult = (options: ResultOptions, defaultReport: unknown, defaultSt
 const executeWorkflow = (program: string, options: HarnessOptions = {}) => {
 	let assetsPresent = options.assetsInitiallyPresent ?? false;
 	const events: string[] = [];
+	let key = "";
 	let stdout = "";
 	let stderr = "";
-	const scanCommand = `${projectRoot} --json`;
+	const scanCommand = `/fake/node dist/cli.js scan ${projectRoot} --json`;
 	const requireFake = (identifier: string) => {
 		if (identifier === "node:assert/strict") return assert;
+		if (identifier === "node:os") return { tmpdir: () => "/fake/tmp" };
+		if (identifier === "node:path") return path;
 		if (identifier === "node:fs") {
 			return {
+				mkdtempSync: () => cacheHome,
+				readdirSync: (directory: string) =>
+					directory === cacheHome
+						? [key].filter(Boolean).map((name) => ({ name, isDirectory: () => true }))
+						: ["cache-data"],
+				rmSync: (directory: string) => expect(directory).toBe(cacheHome),
 				existsSync: (filePath: string) => {
 					expect(filePath).toBe(assetsPath);
 					events.push(`assets:${assetsPresent}`);
@@ -120,13 +136,20 @@ const executeWorkflow = (program: string, options: HarnessOptions = {}) => {
 		}
 		if (identifier === "node:child_process") {
 			return {
-				spawnSync: (command: string, arguments_: string[]) => {
+				spawnSync: (
+					command: string,
+					arguments_: string[],
+					{ env }: { env?: NodeJS.ProcessEnv },
+				) => {
 					const invocation = `${command} ${arguments_.join(" ")}`;
-					if (invocation.includes(scanCommand)) {
+					if (invocation === scanCommand) {
 						events.push(`scan:${assetsPresent ? "restored" : "unrestored"}`);
-						return assetsPresent
-							? processResult(options.positive ?? {}, report(), 1)
-							: processResult(options.negative ?? {}, unrestoredReport(), 1);
+						expect(env?.AISLOP_JB_CACHES_HOME).toBe(assetsPresent ? cacheHome : undefined);
+						expect(env?.AISLOP_JB_CACHE_EPOCH).toBeUndefined();
+						if (!assetsPresent) return processResult(options.negative ?? {}, unrestoredReport(), 1);
+						const phase = key ? "warm" : "positive";
+						key = key ? (options.warmKey ?? key) : "kept-key";
+						return processResult(options[phase] ?? {}, report(), 1);
 					}
 					if (command === "dotnet" && arguments_[0] === "restore") {
 						events.push(invocation);
@@ -148,6 +171,7 @@ const executeWorkflow = (program: string, options: HarnessOptions = {}) => {
 	};
 	const processFake = {
 		execPath: "/fake/node",
+		env: { AISLOP_JB_CACHES_HOME: "/fake/shared", AISLOP_JB_CACHE_EPOCH: "stale" },
 		stdout: {
 			write: (chunk: unknown) => {
 				stdout += String(chunk);
@@ -192,8 +216,11 @@ describe("Gitea C# lint integration gate", () => {
 		expect(step.run).toContain("jb inspectcode --version");
 	});
 
-	it.each([0, 1])("runs the real negative-then-positive flow with scan exit %s", (status) => {
-		const result = executeWorkflow(embeddedProgram(), { positive: { status } });
+	it.each([0, 1])("checks cold/warm jb parity with scan exit %s (issue 339)", (status) => {
+		const result = executeWorkflow(embeddedProgram(), {
+			positive: { status },
+			warm: { status, report: report({ diagnostics: diagnostics.toReversed() }) },
+		});
 		expect(result.events).toEqual([
 			"assets:false",
 			"scan:unrestored",
@@ -201,9 +228,32 @@ describe("Gitea C# lint integration gate", () => {
 			`dotnet build ${projectRoot}/Sample.csproj --no-restore`,
 			"assets:true",
 			"scan:restored",
+			"scan:restored",
 		]);
 		expect(result.stdout).toContain("pre-restore");
 		expect(result.stdout).toContain("post-build");
+	});
+
+	const noJb = { report: report({ diagnostics: expectedFindings }) };
+	const changedFinding = report({
+		diagnostics: [...expectedFindings, sentinel, otherFinding, { ...otherFinding, line: 23 }],
+	});
+	const changedCoverage = report({
+		executions: [
+			execution("jb inspectcode", { excludedProjects: ["Other.csproj"] }),
+			execution("roslynator"),
+		],
+	});
+	it.each<[string, HarnessOptions, RegExp]>([
+		["equal counts but different tuple", { warm: { report: changedFinding } }, /findings differ/],
+		["two empty jb sets", { positive: noJb, warm: noJb }, /missing jb\/UnusedVariable/],
+		["warm fallback", { warm: { stderr: "scanning with private caches" } }, /warm.*cache/],
+		["warm cold retry", { warm: { stderr: "rerunning once cold" } }, /warm.*cache/],
+		["missing kept key", { warmKey: "" }, /populated.*key/],
+		["changed kept key", { warmKey: "new-key" }, /cache key changed/],
+		["changed coverage", { warm: { report: changedCoverage } }, /coverage differs/],
+	])("rejects parity with %s (issue 339)", (_name, options, message) => {
+		expectWorkflowFailure(options, message);
 	});
 
 	it.each([
