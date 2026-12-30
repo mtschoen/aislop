@@ -1,6 +1,9 @@
+import childProcess from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runJbLint } from "../../src/engines/lint/jb.js";
 import {
@@ -10,6 +13,7 @@ import {
 	resolveJbIdentity,
 } from "../../src/engines/lint/jb-cache.js";
 import type { EngineContext } from "../../src/engines/types.js";
+import { SubprocessTimeoutError } from "../../src/utils/subprocess.js";
 import { removeFixtureDirectory } from "../helpers/remove-fixture-directory.js";
 
 const { runSubprocessMock } = vi.hoisted(() => ({ runSubprocessMock: vi.fn() }));
@@ -165,15 +169,80 @@ describe("openJbCacheSession", () => {
 		third.close();
 	});
 
-	it("treats an existing empty or abandoned lock as contention without removing it", () => {
+	it.skipIf(process.platform !== "linux")(
+		"reclaims the same persistent cache after SIGKILL (#341)",
+		{ tags: ["OsSpecific"] },
+		async ({ onTestFinished }) => {
+			const cacheModule = new URL("../../src/engines/lint/jb-cache.ts", import.meta.url);
+			const owner = childProcess.spawn(
+				process.execPath,
+				[
+					"--experimental-strip-types",
+					"--input-type=module",
+					"-e",
+					`import { writeFileSync } from "node:fs";
+					import { registerHooks } from "node:module";
+					registerHooks({ resolve(specifier, context, next) {
+						return next(specifier.replace(/\\.js$/, ".ts"), context);
+					} });
+					const { openJbCacheSession } = await import(${JSON.stringify(cacheModule.href)});
+					const session = openJbCacheSession(${JSON.stringify(baseInputs(root))}, process.env);
+					writeFileSync(session.cachesHome + "/model.bin", "from owner");
+					console.log(JSON.stringify({ path: session.cachesHome, persistent: session.persistent }));
+					process.stdin.resume();`,
+				],
+				{ env: { ...process.env, ...environment() }, stdio: ["pipe", "pipe", "inherit"] },
+			);
+			const closed = once(owner, "close");
+			onTestFinished(async () => {
+				owner.kill("SIGKILL");
+				await closed;
+			});
+			const lines = createInterface({ input: owner.stdout });
+			const ready = await lines[Symbol.asyncIterator]().next();
+			lines.close();
+			if (ready.done) throw new Error("Cache owner exited without announcing readiness");
+			const initial = JSON.parse(ready.value);
+			expect(initial.persistent).toBe(true);
+			const contender = openJbCacheSession(baseInputs(root), environment());
+			try {
+				expect(contender.persistent).toBe(false);
+				expect(contender.cachesHome).not.toBe(initial.path);
+				expect(contender.notice).toContain("in use by another aislop run");
+			} finally {
+				contender.close();
+			}
+			owner.kill("SIGKILL");
+			expect(await closed).toEqual([null, "SIGKILL"]);
+			const recovered = openJbCacheSession(baseInputs(root), environment());
+			try {
+				expect(recovered.persistent).toBe(true);
+				expect(recovered.cachesHome).toBe(initial.path);
+				expect(recovered.restored).toBe(true);
+				expect(fs.readFileSync(path.join(recovered.cachesHome, "model.bin"), "utf8")).toBe(
+					"from owner",
+				);
+			} finally {
+				recovered.close();
+			}
+		},
+	);
+
+	it("handles an existing abandoned sidecar according to the platform protocol", () => {
 		const first = openJbCacheSession(baseInputs(root), environment());
 		fs.writeFileSync(path.join(first.cachesHome, "model.bin"), "x");
 		const lockPath = `${first.cachesHome}.lock`;
 		first.close();
 		fs.writeFileSync(lockPath, "");
 		const second = openJbCacheSession(baseInputs(root), environment());
-		expect(second.persistent).toBe(false);
-		expect(second.notice).toContain("AISLOP_JB_CACHE_EPOCH");
+		if (process.platform === "linux") {
+			expect(second.persistent).toBe(true);
+			expect(second.restored).toBe(true);
+			expect(second.cachesHome).toBe(first.cachesHome);
+		} else {
+			expect(second.persistent).toBe(false);
+			expect(second.notice).toContain("AISLOP_JB_CACHE_EPOCH");
+		}
 		expect(fs.existsSync(lockPath)).toBe(true);
 		expect(fs.readdirSync(first.cachesHome)).toContain("model.bin");
 		second.close();
@@ -216,6 +285,32 @@ describe("openJbCacheSession", () => {
 		expect(session.persistent).toBe(false);
 		expect(session.notice).toContain("jb version could not be determined");
 		session.close();
+	});
+
+	it.skipIf(process.platform !== "linux").each([
+		["unavailable", { error: new Error("spawnSync flock ENOENT"), status: null }, "ENOENT"],
+		["failed", { status: 74, stderr: "lock operation failed" }, "lock operation failed"],
+	] as const)("falls back privately when flock is %s", (_name, result, reason) => {
+		const flock = vi.spyOn(childProcess, "spawnSync").mockReturnValue({
+			pid: 0,
+			output: [],
+			stdout: "",
+			stderr: "",
+			signal: null,
+			...result,
+		});
+		try {
+			const session = openJbCacheSession(baseInputs(root), environment());
+			try {
+				expect(session.persistent).toBe(false);
+				expect(session.notice).toContain(reason);
+				expect(session.lockFd).toBeUndefined();
+			} finally {
+				session.close();
+			}
+		} finally {
+			flock.mockRestore();
+		}
 	});
 });
 
@@ -286,7 +381,7 @@ describe("runJbLint with a persistent cache", () => {
 		return { stdout: "", stderr: "", exitCode: 0 };
 	};
 
-	it("passes the keyed caches directory, keeps it, and never adds --no-build", async () => {
+	it("passes keyed caches and the Linux lock only to the writer, with a private report and build enabled", async () => {
 		runSubprocessMock.mockImplementation(succeedWithReport);
 		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
 		const [args] = inspections();
@@ -294,12 +389,47 @@ describe("runJbLint with a persistent cache", () => {
 		expect(path.dirname(caches)).toBe(path.resolve(cachesRoot));
 		expect(fs.existsSync(caches)).toBe(true);
 		expect(args).not.toContain("--no-build");
-		expect(fs.existsSync(`${caches}.lock`)).toBe(false);
+		expect(args).not.toContain(`--output=${path.join(caches, "report.xml")}`);
+		const writerOptions = runSubprocessMock.mock.calls.find((call) => call[1] === args)?.[2];
+		expect(writerOptions?.inheritedFd).toEqual(
+			process.platform === "linux" ? expect.any(Number) : undefined,
+		);
+		expect(writerOptions?.env).toEqual(
+			process.platform === "linux"
+				? { UseSharedCompilation: "false", MSBUILDDISABLENODEREUSE: "1" }
+				: undefined,
+		);
+		expect(
+			runSubprocessMock.mock.calls.find((call) => call[1][1] === "--help")?.[2],
+		).not.toHaveProperty("inheritedFd");
 	});
 
-	it("inspects with private caches and leaves no lock when the keyed cache cannot be read", async () => {
+	it.skipIf(process.platform !== "linux")(
+		"leaves a restored Linux cache intact if InspectCode times out",
+		async () => {
+			runSubprocessMock.mockImplementation(succeedWithReport);
+			await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+			const caches = cachesArgument(inspections()[0]);
+			const marker = path.join(caches, "model.bin");
+			fs.writeFileSync(marker, "x");
+			runSubprocessMock.mockClear();
+			runSubprocessMock.mockImplementation(async (command: string, args: string[]) => {
+				if (args[1] === "--help") return succeedWithReport(command, args);
+				throw new SubprocessTimeoutError("InspectCode timed out", "", "");
+			});
+			const result = await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+			expect(result.failures[0]?.reason).toBe("InspectCode timed out");
+			expect(inspections()).toHaveLength(1);
+			expect(fs.readFileSync(marker, "utf8")).toBe("x");
+		},
+	);
+
+	it("uses private caches and releases ownership when the keyed cache cannot be read", async ({
+		onTestFinished,
+	}) => {
 		// Outside the scanned tree, so the cache-key walk does not list the keyed directory itself.
 		const externalCachesRoot = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-jbcaches-"));
+		onTestFinished(() => removeFixtureDirectory(externalCachesRoot));
 		vi.stubEnv("AISLOP_JB_CACHES_HOME", externalCachesRoot);
 		runSubprocessMock.mockImplementation(succeedWithReport);
 		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
@@ -325,8 +455,12 @@ describe("runJbLint with a persistent cache", () => {
 		expect(unreadableReads).toBeGreaterThan(0);
 		const [args] = inspections();
 		expect(path.dirname(cachesArgument(args))).not.toBe(path.resolve(externalCachesRoot));
-		expect(fs.existsSync(`${keyedDirectory}.lock`)).toBe(false);
-		await removeFixtureDirectory(externalCachesRoot);
+		expect(
+			runSubprocessMock.mock.calls.find((call) => call[1] === args)?.[2].inheritedFd,
+		).toBeUndefined();
+		runSubprocessMock.mockClear();
+		await runJbLint(context(root), { includeCsharp: true, includeCpp: false });
+		expect(cachesArgument(inspections()[0])).toBe(keyedDirectory);
 	});
 
 	it("does not use the persistent cache for a C++-only inspection", async () => {
@@ -497,7 +631,7 @@ describe("runJbLint with a persistent cache", () => {
 						typeof target === "string" &&
 						path.dirname(target) === cachesRoot &&
 						target.endsWith(".lock") &&
-						flags === "wx"
+						flags === (process.platform === "linux" ? "a" : "wx")
 					) {
 						throw Object.assign(new Error("EACCES: lock create denied"), { code: "EACCES" });
 					}

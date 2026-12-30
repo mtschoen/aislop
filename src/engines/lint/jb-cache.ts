@@ -1,7 +1,9 @@
+import childProcess from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { findExecutableOnPath } from "../../utils/executable-on-path.js";
 
 // Fork-only module: the opt-in persistent `--caches-home` for jb inspectcode.
 //
@@ -44,6 +46,8 @@ export interface JbCacheSession {
 	restored: boolean;
 	/** Human-readable reason a requested persistent cache was not used, if any. */
 	notice?: string;
+	/** Inherit on the persistent Linux writer so it keeps the lock if the scanner dies. */
+	lockFd?: number;
 	/** Empty the keyed directory (degraded-model guard); a no-op when not persistent. */
 	discard: () => void;
 	/** Remove temporaries and release the lock. */
@@ -109,12 +113,36 @@ const removeQuietly = (target: string, recursive = true): void => {
 // the keyed directory so wiping the caches never removes it. Any existing lock
 // is treated as contention rather than unlinked automatically, so a concurrent
 // initializer between file creation and pid write can never be evicted.
-const acquireLock = (lockPath: string): number | undefined => {
+const acquireExclusiveFile = (lockPath: string): number | undefined => {
 	try {
 		return fs.openSync(lockPath, "wx");
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === "EEXIST") return undefined;
 		throw error;
+	}
+};
+
+const FLOCK_CONTENTION = 75;
+
+const acquireLinuxLock = (lockPath: string): number | undefined => {
+	const flock = findExecutableOnPath("flock");
+	if (!flock) throw new Error("flock executable not found on PATH");
+	const fd = fs.openSync(lockPath, "a");
+	let acquired = false;
+	try {
+		const result = childProcess.spawnSync(flock, ["-n", "-E", String(FLOCK_CONTENTION), "3"], {
+			stdio: ["ignore", "ignore", "pipe", fd],
+			encoding: "utf8",
+		});
+		if (result.error) throw result.error;
+		if (result.status === FLOCK_CONTENTION) return undefined;
+		if (result.status !== 0) {
+			throw new Error(`flock failed (${result.signal ?? result.status}): ${result.stderr.trim()}`);
+		}
+		acquired = true;
+		return fd;
+	} finally {
+		if (!acquired) fs.closeSync(fd);
 	}
 };
 
@@ -154,31 +182,44 @@ export const openJbCacheSession = (
 	const cachesRoot = path.resolve(configured);
 	const keyedDirectory = path.join(cachesRoot, key);
 	const lockPath = path.join(cachesRoot, `${key}.lock`);
+	const linux = process.platform === "linux";
 	let lock: number | undefined;
 	let restored = false;
 	let reportDirectory: string | undefined;
+	const releaseLock = () => {
+		if (lock === undefined) return;
+		const fd = lock;
+		lock = undefined;
+		// Close our copy, not the shared open file description's lock.
+		if (linux) fs.closeSync(fd);
+		else removeQuietly(lockPath, false);
+	};
 	try {
 		fs.mkdirSync(cachesRoot, { recursive: true });
-		lock = acquireLock(lockPath);
+		lock = linux ? acquireLinuxLock(lockPath) : acquireExclusiveFile(lockPath);
 		if (lock !== undefined) {
-			try {
-				fs.writeFileSync(lock, String(process.pid));
-			} finally {
-				fs.closeSync(lock);
+			if (!linux) {
+				try {
+					fs.writeFileSync(lock, String(process.pid));
+				} finally {
+					fs.closeSync(lock);
+				}
 			}
 			restored = fs.existsSync(keyedDirectory) && fs.readdirSync(keyedDirectory).length > 0;
 			fs.mkdirSync(keyedDirectory, { recursive: true });
 			reportDirectory = fs.mkdtempSync(path.join(os.tmpdir(), TEMPORARY_PREFIX));
 		}
 	} catch (error) {
-		if (lock !== undefined) removeQuietly(lockPath, false);
+		releaseLock();
 		return openTemporarySession(
 			`persistent jb caches ${keyedDirectory} could not be opened (${error instanceof Error ? error.message : String(error)}); scanning with private caches`,
 		);
 	}
 	if (reportDirectory === undefined) {
 		return openTemporarySession(
-			`persistent jb caches ${key} are locked (in use by another aislop run, or left behind by a crashed run); scanning with private caches (delete ${lockPath} or change ${JB_CACHE_EPOCH_VARIABLE} to reset)`,
+			linux
+				? `persistent jb caches ${key} are locked (in use by another aislop run or its InspectCode process); scanning with private caches`
+				: `persistent jb caches ${key} are locked (in use by another aislop run, or left behind by a crashed run); scanning with private caches (delete ${lockPath} when idle or change ${JB_CACHE_EPOCH_VARIABLE} to reset)`,
 		);
 	}
 	let fallbackDirectory: string | null = null;
@@ -187,6 +228,7 @@ export const openJbCacheSession = (
 		reportDirectory,
 		persistent: true,
 		restored,
+		lockFd: linux ? lock : undefined,
 		discard: () => {
 			try {
 				fs.rmSync(keyedDirectory, { recursive: true, force: true });
@@ -206,13 +248,13 @@ export const openJbCacheSession = (
 		close: () => {
 			removeQuietly(reportDirectory);
 			if (fallbackDirectory) removeQuietly(fallbackDirectory);
-			fs.rmSync(lockPath, { force: true });
+			releaseLock();
 		},
 	};
 	return session;
 };
 
-const findExecutableOnPath = (command: string): string | null => {
+const findJbLauncher = (command: string): string | null => {
 	if (path.isAbsolute(command)) return command;
 	const extensions = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
 	for (const directory of (process.env.PATH ?? "").split(path.delimiter)) {
@@ -249,7 +291,7 @@ export const resolveJbIdentity = async (
 		});
 		const banner = result.stdout.split(/\r?\n/).find((line) => line.trim().length > 0);
 		if (!banner) return null;
-		const launcher = findExecutableOnPath(jb);
+		const launcher = findJbLauncher(jb);
 		const stats = launcher ? fs.statSync(launcher) : null;
 		return `${banner.trim()}|${stats ? `${stats.size}:${stats.mtimeMs}` : "unknown"}`;
 	} catch {

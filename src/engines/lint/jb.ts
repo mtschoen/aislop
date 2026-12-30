@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_CONFIG } from "../../config/defaults.js";
 import { projectRelativePosix } from "../../utils/paths.js";
-import { runSubprocess } from "../../utils/subprocess.js";
+import { runSubprocess, SubprocessTimeoutError } from "../../utils/subprocess.js";
 import { resolveBundledJbSettings, resolveToolBinary } from "../../utils/tooling.js";
 import { findJbTargets, projectsSkippedNotice } from "../dotnet-targets.js";
 import { runEngineMsbuildPass } from "../msbuild-serial.js";
@@ -196,6 +196,7 @@ const analyzeJbTarget = async (
 		includeCpp,
 		target,
 	} = request;
+	const inheritedFd = session.persistent ? session.lockFd : undefined;
 	try {
 		const outputPath = path.join(session.reportDirectory, "report.xml");
 		// Remove any prior attempt's report so a failed cold retry cannot inherit it.
@@ -229,7 +230,13 @@ const analyzeJbTarget = async (
 		}
 		// jb is slow (solution-wide, with build): lint.jbTimeout, ten minutes by default.
 		const timeout = context.config.lint.jbTimeout ?? DEFAULT_CONFIG.lint.jbTimeout;
-		const runJb = () => runSubprocess(jb, args, { cwd: context.rootDirectory, timeout });
+		// Reusable build servers could inherit the lock and keep it after InspectCode exits.
+		const env =
+			inheritedFd === undefined
+				? undefined
+				: { UseSharedCompilation: "false", MSBUILDDISABLENODEREUSE: "1" };
+		const runJb = () =>
+			runSubprocess(jb, args, { cwd: context.rootDirectory, timeout, env, inheritedFd });
 		// The C# inspection builds the solution through MSBuild; C++ with --no-build does not.
 		const result = includeCsharp
 			? await runEngineMsbuildPass(context, "jb inspectcode", target, runJb)
@@ -263,6 +270,8 @@ const analyzeJbTarget = async (
 			stderr: result.stderr,
 		};
 	} catch (error) {
+		// Shutdown grace can expire before the writer stops. Do not wipe its cache on timeout.
+		if (inheritedFd !== undefined && error instanceof SubprocessTimeoutError) throw error;
 		return {
 			diagnostics: [],
 			failures: includeCsharp ? [targetFailure(context, request, error)] : [],

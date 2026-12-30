@@ -288,6 +288,8 @@ export const runSubprocess = (
 		cwd?: string;
 		timeout?: number;
 		env?: Record<string, string>;
+		/** Parent file descriptor to inherit as fd 3; the caller retains ownership. */
+		inheritedFd?: number;
 	} = {},
 ): Promise<SubprocessResult> => {
 	return new Promise((resolve, reject) => {
@@ -305,7 +307,12 @@ export const runSubprocess = (
 		const child = childProcess.spawn(command, args, {
 			cwd: options.cwd,
 			env: { ...process.env, ...options.env },
-			stdio: ["ignore", capture.outFd, capture.errFd],
+			stdio: [
+				"ignore",
+				capture.outFd,
+				capture.errFd,
+				...(options.inheritedFd === undefined ? [] : [options.inheritedFd]),
+			],
 			windowsHide: true,
 			// Makes the child a process-group leader on POSIX so a timeout can
 			// signal the whole group via a negative pid, not just this process.
