@@ -1,20 +1,33 @@
+import type { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { launchAgent, printPrompt } from "../src/commands/fix-code.js";
 import type { Diagnostic } from "../src/engines/types.js";
+import { log } from "../src/ui/logger.js";
 import { removeFixtureDirectory } from "./helpers/remove-fixture-directory.js";
+
+const { spawnSyncMock } = vi.hoisted(() => ({ spawnSyncMock: vi.fn<typeof spawnSync>() }));
+
+vi.mock("node:child_process", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("node:child_process")>();
+	return { ...actual, default: { ...actual, spawnSync: spawnSyncMock }, spawnSync: spawnSyncMock };
+});
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 let tmpDir: string;
 
 beforeEach(() => {
+	spawnSyncMock.mockReset().mockImplementation((command) => {
+		throw new Error(`Unexpected spawnSync call: ${command}`);
+	});
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-fix-code-test-"));
 });
 
 afterEach(async () => {
+	vi.restoreAllMocks();
 	await removeFixtureDirectory(tmpDir);
 });
 
@@ -157,18 +170,48 @@ describe("printPrompt", () => {
 // ─── launchAgent ──────────────────────────────────────────────────────────────
 
 describe("launchAgent", () => {
+	beforeEach(() => {
+		vi.spyOn(log, "error").mockImplementation(() => undefined);
+		vi.spyOn(log, "muted").mockImplementation(() => undefined);
+		vi.spyOn(log, "success").mockImplementation(() => undefined);
+		vi.spyOn(log, "raw").mockImplementation(() => undefined);
+	});
+
 	it("reports no issues when diagnostics are empty", () => {
-		// Should not throw
 		launchAgent("claude", tmpDir, [], 100);
+
+		expect(log.success).toHaveBeenCalledWith("No remaining issues - nothing to hand off.");
+		expect(spawnSyncMock).not.toHaveBeenCalled();
 	});
 
 	it("reports error for unknown agent name", () => {
-		// Should not throw, just log error
 		launchAgent("nonexistent-agent", tmpDir, [makeDiagnostic()], 50);
+
+		expect(log.error).toHaveBeenCalledWith("Unknown agent: nonexistent-agent");
+		expect(log.muted).toHaveBeenCalledWith(expect.stringContaining("Supported:"));
+		expect(spawnSyncMock).not.toHaveBeenCalled();
 	});
 
-	it("reports error when agent binary is not installed", () => {
-		// kimi is unlikely to be installed in test env
+	it("reports error when agent binary is not installed (#331)", () => {
+		spawnSyncMock.mockReturnValueOnce({
+			pid: 0,
+			output: [],
+			stdout: "",
+			stderr: "",
+			status: 1,
+			signal: null,
+		});
+
 		launchAgent("kimi", tmpDir, [makeDiagnostic()], 50);
+
+		expect(spawnSyncMock).toHaveBeenCalledExactlyOnceWith(
+			process.platform === "win32" ? "where" : "which",
+			["kimi"],
+			{ encoding: "utf-8" },
+		);
+		expect(spawnSyncMock.mock.calls.some(([command]) => command === "kimi")).toBe(false);
+		expect(log.error).toHaveBeenCalledWith("kimi is not installed or not in PATH.");
+		expect(log.muted).toHaveBeenCalledWith(expect.stringContaining("fix -p"));
+		expect(log.raw).not.toHaveBeenCalled();
 	});
 });
