@@ -150,6 +150,9 @@ const exportKeywordRange = (
 	return { start: exportKeyword.getStart(sourceFile), end };
 };
 
+const MATCH_RESULT_TYPE = "match";
+const SKIP_RESULT_TYPE = "skip";
+
 const removalFor = (
 	sourceFile: ts.SourceFile,
 	statement: ts.Statement,
@@ -159,9 +162,13 @@ const removalFor = (
 	if (!isReferencedOutside(sourceFile, statement, decl.name)) return null;
 	const range = exportKeywordRange(sourceFile, statement, content);
 	if (!range) {
-		return { type: "skip", reason: "still referenced in its own file", declaration: decl };
+		return {
+			type: SKIP_RESULT_TYPE,
+			reason: "still referenced in its own file",
+			declaration: decl,
+		};
 	}
-	return { type: "match", removal: { ...range, declaration: decl } };
+	return { type: MATCH_RESULT_TYPE, removal: { ...range, declaration: decl } };
 };
 
 const declaredNames = (statement: ts.Statement): string[] => {
@@ -197,12 +204,12 @@ const kindOfStatement = (node: ts.Statement): UnusedKind | null => {
 };
 
 export interface MatchResult {
-	type: "match";
+	type: typeof MATCH_RESULT_TYPE;
 	removal: PendingRemoval;
 }
 
 export interface SkipResult {
-	type: "skip";
+	type: typeof SKIP_RESULT_TYPE;
 	reason: string;
 	declaration: UnusedDeclaration;
 }
@@ -227,7 +234,7 @@ export const matchStatement = (
 		declaredNames(statement).includes(decl.name) &&
 		isDeclaredMoreThanOnce(sourceFile, decl.name)
 	) {
-		return { type: "skip", reason: "merged declaration", declaration: decl };
+		return { type: SKIP_RESULT_TYPE, reason: "merged declaration", declaration: decl };
 	}
 
 	// Match by name + location. We deliberately do NOT gate on `decl.kind`
@@ -249,7 +256,7 @@ export const matchStatement = (
 
 		if (varDecls.length > 1) {
 			return {
-				type: "skip",
+				type: SKIP_RESULT_TYPE,
 				reason: "multi-declaration variable statement",
 				declaration: decl,
 			};
@@ -260,14 +267,14 @@ export const matchStatement = (
 
 		if (initializerHasSideEffects(match.initializer)) {
 			return {
-				type: "skip",
+				type: SKIP_RESULT_TYPE,
 				reason: "initializer may have side effects",
 				declaration: decl,
 			};
 		}
 
 		const range = computeRemovalRange(sourceFile, statement, content);
-		return { type: "match", removal: { ...range, declaration: decl } };
+		return { type: MATCH_RESULT_TYPE, removal: { ...range, declaration: decl } };
 	}
 
 	if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
@@ -277,7 +284,7 @@ export const matchStatement = (
 		const referenced = removalFor(sourceFile, statement, content, decl);
 		if (referenced) return referenced;
 		const range = computeRemovalRange(sourceFile, statement, content);
-		return { type: "match", removal: { ...range, declaration: decl } };
+		return { type: MATCH_RESULT_TYPE, removal: { ...range, declaration: decl } };
 	}
 
 	if (
@@ -290,7 +297,7 @@ export const matchStatement = (
 		const referenced = removalFor(sourceFile, statement, content, decl);
 		if (referenced) return referenced;
 		const range = computeRemovalRange(sourceFile, statement, content);
-		return { type: "match", removal: { ...range, declaration: decl } };
+		return { type: MATCH_RESULT_TYPE, removal: { ...range, declaration: decl } };
 	}
 
 	return NONE_RESULT;

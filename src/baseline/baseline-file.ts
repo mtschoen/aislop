@@ -3,6 +3,7 @@ import path from "node:path";
 import type { EngineName } from "../engines/types.js";
 
 export const BASELINE_VERSION = 1;
+const BASELINE_INVALID = "invalid";
 const DEFAULT_BASELINE_PATH = ".aislop/ci-baseline.json";
 const HOOK_BASELINE_PATH = ".aislop/baseline.json";
 
@@ -22,7 +23,7 @@ export interface Baseline {
 export type BaselineLoad =
 	| { kind: "ok"; baseline: Baseline }
 	| { kind: "missing" }
-	| { kind: "invalid"; reason: string };
+	| { kind: typeof BASELINE_INVALID; reason: string };
 
 const compareEntries = (a: BaselineEntry, b: BaselineEntry): number =>
 	a.file.localeCompare(b.file) ||
@@ -66,23 +67,25 @@ const parseBaseline = (raw: string): BaselineLoad => {
 	try {
 		parsed = JSON.parse(raw);
 	} catch {
-		return { kind: "invalid", reason: "not valid JSON" };
+		return { kind: BASELINE_INVALID, reason: "not valid JSON" };
 	}
-	if (!parsed || typeof parsed !== "object") return { kind: "invalid", reason: "not an object" };
+	if (!parsed || typeof parsed !== "object") {
+		return { kind: BASELINE_INVALID, reason: "not an object" };
+	}
 	const { version, entries, schema } = parsed as {
 		version?: unknown;
 		entries?: unknown;
 		schema?: unknown;
 	};
 	if (typeof schema === "string" && schema.startsWith("aislop.baseline")) {
-		return { kind: "invalid", reason: "it is the hook score baseline, not a CI baseline" };
+		return { kind: BASELINE_INVALID, reason: "it is the hook score baseline, not a CI baseline" };
 	}
 	if (version !== BASELINE_VERSION) {
-		return { kind: "invalid", reason: `unsupported version ${String(version)}` };
+		return { kind: BASELINE_INVALID, reason: `unsupported version ${String(version)}` };
 	}
 	if (!Array.isArray(entries) || !entries.every(isEntry)) {
 		return {
-			kind: "invalid",
+			kind: BASELINE_INVALID,
 			reason: "entries must be a list of rule/engine/file/fingerprint/count",
 		};
 	}

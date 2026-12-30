@@ -18,6 +18,7 @@ interface HomeCommand {
 // Named so the rows below repeat a constant rather than the "Run" / "Learn"
 // group-column literals (ai-slop/repeated-magic-literal).
 const GROUP_RUN = "Run" as const;
+const GROUP_SETUP = "Setup" as const;
 const GROUP_LEARN = "Learn" as const;
 
 const HOME_COMMANDS: HomeCommand[] = [
@@ -34,21 +35,21 @@ const HOME_COMMANDS: HomeCommand[] = [
 	},
 	{ command: "aislop ci", summary: "Run the quality gate for CI", group: GROUP_RUN },
 	{ command: "aislop doctor", summary: "Check which engines can run here", group: GROUP_RUN },
-	{ command: "aislop init", summary: "Create config and optional CI workflow", group: "Setup" },
+	{ command: "aislop init", summary: "Create config and optional CI workflow", group: GROUP_SETUP },
 	{
 		command: "aislop baseline write",
 		summary: "Accept current findings so ci fails only on new ones",
-		group: "Setup",
+		group: GROUP_SETUP,
 	},
 	{
 		command: "aislop scaffold component",
 		summary: "Generate a C++ component translation unit (experimental)",
-		group: "Setup",
+		group: GROUP_SETUP,
 	},
 	{
 		command: "aislop hook install",
 		summary: "Run aislop after coding-agent edits",
-		group: "Setup",
+		group: GROUP_SETUP,
 	},
 	{ command: "aislop rules", summary: "Explain every rule and fix mode", group: GROUP_LEARN },
 	{ command: "aislop trend", summary: "Show local score history", group: GROUP_LEARN },
@@ -62,7 +63,7 @@ const HOME_COMMANDS: HomeCommand[] = [
 	{ command: "aislop version", summary: "Print the installed version", group: "Utility" },
 ];
 
-const GROUPS: HomeCommand["group"][] = ["Run", "Setup", "Learn", "Utility"];
+const GROUPS: HomeCommand["group"][] = ["Run", GROUP_SETUP, "Learn", "Utility"];
 const COMMAND_PROMPT = ">";
 
 interface HomeRenderInput {
