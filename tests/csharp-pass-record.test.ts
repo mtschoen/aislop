@@ -371,7 +371,11 @@ describe("C# pass execution record", () => {
 
 	describe("clean and scoped jb solution reports", () => {
 		const CLEAN_REPORT = "<Report><IssueTypes /><Issues /></Report>";
-		const runWithJb = async (jbOutput: string | null, exitCode: number | null = 0) => {
+		const runWithJb = async (
+			jbOutput: string | null,
+			exitCode: number | null = 0,
+			jbStdout?: string,
+		) => {
 			subprocess.mockImplementation(async (command: string, arguments_: string[]) => {
 				if (command === "jb") {
 					if (jbOutput !== null) fs.writeFileSync(requiredOutputPath(arguments_), jbOutput);
@@ -379,7 +383,9 @@ describe("C# pass execution record", () => {
 					fs.writeFileSync(requiredOutputPath(arguments_), "<Roslynator />");
 				}
 				return {
-					stdout: projectEvidenceOutput(command, arguments_[1]),
+					stdout:
+						(command === "jb" ? jbStdout : undefined) ??
+						projectEvidenceOutput(command, arguments_[1]),
 					stderr: "",
 					exitCode: command === "jb" ? exitCode : 0,
 				};
@@ -435,8 +441,9 @@ describe("C# pass execution record", () => {
 		);
 
 		it.each([
-			["T*o;Display*", ["One/One.csproj", "Two/Two.csproj"]],
-			["One", []],
+			["T*o;O*e", ["One/One.csproj", "Two/Two.csproj"]],
+			["T*o;One", ["One/One.csproj", "Two/Two.csproj"]],
+			["One", ["One/One.csproj"]],
 		])(
 			"records the intersection of the --project scope %s and the solution members",
 			async (jbProjects, analyzedProjects) => {
@@ -446,6 +453,46 @@ describe("C# pass execution record", () => {
 					status: "ran",
 					analyzedProjects,
 				});
+			},
+		);
+
+		it.each([
+			["Agents*", "", /AgentSessionsCLI\/AgentSessionsCLI\.csproj.*"AgentS\*"/],
+			["Agents.Core*;AgentS*", "Inspecting AgentSessionsCLI.csproj\n", undefined],
+			["Agents.Core*;Sessions", "", /match no project: "Sessions"/],
+		])(
+			"records the renamed solution member under %s (issue 357)",
+			async (jbProjects, extraEvidence, reason) => {
+				createProject(root, "Agents.Core", "Agents.Core.csproj");
+				createProject(root, "AgentSessionsCLI", "AgentSessionsCLI.csproj");
+				fs.writeFileSync(
+					path.join(root, "App.sln"),
+					[
+						'Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Agents.Core", "Agents.Core\\Agents.Core.csproj", "{11111111-1111-1111-1111-111111111111}"\nEndProject',
+						'Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sessions", "AgentSessionsCLI\\AgentSessionsCLI.csproj", "{22222222-2222-2222-2222-222222222222}"\nEndProject',
+					].join("\n"),
+				);
+				context.config.lint.csharp = {
+					...context.config.lint.csharp!,
+					roslynator: false,
+					jbProjects,
+				};
+				const result = await runWithJb(
+					CLEAN_REPORT,
+					0,
+					`${extraEvidence}Inspecting Agents.Core.csproj`,
+				);
+				expect(toolRecord(result, "jb inspectcode")).toMatchObject(
+					reason
+						? { status: "failed", reason: expect.stringMatching(reason) }
+						: {
+								status: "ran",
+								analyzedProjects: [
+									"AgentSessionsCLI/AgentSessionsCLI.csproj",
+									"Agents.Core/Agents.Core.csproj",
+								],
+							},
+				);
 			},
 		);
 
@@ -463,7 +510,7 @@ describe("C# pass execution record", () => {
 			);
 
 			it.each([
-				["beside a matching pattern", "tw*;Display*", 0],
+				["beside a matching pattern", "tw*;One", 0],
 				["when jb writes no report", "tw*", 3],
 			])("fails naming a case-only match %s", async (_label, jbProjects, exitCode) => {
 				const result = await runWithScope(jbProjects, exitCode);
@@ -475,13 +522,13 @@ describe("C# pass execution record", () => {
 				expect(toolRecord(result, "jb inspectcode")?.status).toBe("failed");
 			});
 
-			it("fails a case-only match on a solution display name", async () => {
-				const result = await runWithScope("display*;Two");
+			it("suggests the file basename spelling for a renamed solution member", async () => {
+				const result = await runWithScope("on*;Two");
 				expect(result.failures).toEqual([
 					{
 						tool: "jb inspectcode",
 						target: "App.sln",
-						reason: expect.stringMatching(/One\/One\.csproj.*"display\*".*"Display\*"/),
+						reason: expect.stringMatching(/One\/One\.csproj.*"on\*".*"On\*"/),
 					},
 				]);
 			});
@@ -496,7 +543,7 @@ describe("C# pass execution record", () => {
 
 			it("accepts a case-only match on an excluded project", async () => {
 				context.excludePatterns = ["Two/**"];
-				expect((await runWithScope("tw*;Display*")).failures ?? []).toEqual([]);
+				expect((await runWithScope("tw*;One")).failures ?? []).toEqual([]);
 			});
 
 			it("accepts a case-only match on a gitignored project", async () => {
@@ -507,7 +554,7 @@ describe("C# pass execution record", () => {
 					solution,
 					fs.readFileSync(solution, "utf-8").replace("Two\\Two.csproj", "Gone\\Two.csproj"),
 				);
-				expect((await runWithScope("tw*;Display*")).failures ?? []).toEqual([]);
+				expect((await runWithScope("tw*;One")).failures ?? []).toEqual([]);
 			});
 
 			it("accepts a case-only match on a C++ project in a C#-only pass", async () => {
@@ -518,6 +565,9 @@ describe("C# pass execution record", () => {
 				["Nothing*", "Nothing*"],
 				["Two;Nothing", "Nothing"],
 				["Two;T?o", "T?o"],
+				["Two;Display*", "Display*"],
+				["Two;DisplayName", "DisplayName"],
+				["Two;display*", "display*"],
 			])(
 				"fails %s, which jb accepts although a pattern matches nothing",
 				async (scope, pattern) => {

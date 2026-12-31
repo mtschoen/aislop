@@ -1,16 +1,16 @@
 import type { SolutionProject } from "../solution-projects.js";
 
-// jb's --project is a ';'-separated list of patterns over project names. Observed
-// with jb 2026.3.0.2 on Windows: '*' matches any run and makes the whole pattern
-// case-sensitive, a pattern without '*' is a project name in any case, '?' is an
-// ordinary character, and spaces around a pattern count.
+// jb's --project matches project file basenames without extensions, not solution
+// display names (observed with jb 2026.3.0.2 on Windows). Patterns are separated by
+// ';': '*' makes a pattern case-sensitive, plain names match in any case, '?' is
+// literal, and spaces count. Aislop matches wildcard patterns against the full basename.
 
-type NamedProject = Pick<SolutionProject, "name" | "basename" | "relativePath">;
+type NamedProject = Pick<SolutionProject, "basename" | "relativePath">;
 
 export interface CaseOnlyMatch<Project extends NamedProject = NamedProject> {
 	project: Project;
 	pattern: string;
-	/** The pattern with its literal parts cased like the project name. */
+	/** The pattern with its literal parts cased like the project file basename. */
 	spelling: string;
 }
 
@@ -42,15 +42,11 @@ export const findCaseOnlyMatches = <Project extends NamedProject>(
 	projectScope: string | undefined,
 ): CaseOnlyMatch<Project>[] =>
 	projects
-		.filter(
-			(project) =>
-				!projectNameInScope(project.name, projectScope) &&
-				!projectNameInScope(project.basename, projectScope),
-		)
+		.filter((project) => !projectNameInScope(project.basename, projectScope))
 		.flatMap((project) =>
 			splitPatterns(projectScope).flatMap((pattern) => {
 				const anyCase = patternToRegExp(pattern, "i");
-				const match = anyCase.exec(project.basename) ?? anyCase.exec(project.name);
+				const match = anyCase.exec(project.basename);
 				return match ? [{ project, pattern, spelling: match.slice(1).join("*") }] : [];
 			}),
 		);
@@ -62,5 +58,5 @@ export const findUnmatchedPatterns = (
 ): string[] =>
 	splitPatterns(projectScope).filter((pattern) => {
 		const anyCase = patternToRegExp(pattern, "i");
-		return !projects.some(({ name, basename }) => anyCase.test(name) || anyCase.test(basename));
+		return !projects.some(({ basename }) => anyCase.test(basename));
 	});

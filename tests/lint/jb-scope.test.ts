@@ -8,6 +8,7 @@ import {
 const PROJECTS = [
 	{ name: "Agents.Core", basename: "Agents.Core", relativePath: "Agents.Core/Agents.Core.csproj" },
 	{ name: "Sessions", basename: "AgentSessionsCLI", relativePath: "Cli/AgentSessionsCLI.csproj" },
+	{ name: "RenamedDisplay", basename: "Worker", relativePath: "Src/Worker.csproj" },
 ];
 
 // Every row was observed with jb 2026.3.0.2 on Windows.
@@ -34,15 +35,9 @@ describe("projectNameInScope", () => {
 });
 
 describe("findCaseOnlyMatches", () => {
-	it("names the project, the pattern and the spelling jb needs", () => {
-		expect(findCaseOnlyMatches(PROJECTS, "Agents*")).toEqual([
+	it.each(["Agents*", "Agents*;Sessions"])("suggests a basename correction for %s", (scope) => {
+		expect(findCaseOnlyMatches(PROJECTS, scope)).toEqual([
 			{ project: PROJECTS[1], pattern: "Agents*", spelling: "AgentS*" },
-		]);
-	});
-
-	it("matches a display name that differs from the file name", () => {
-		expect(findCaseOnlyMatches(PROJECTS, "sess*")).toEqual([
-			{ project: PROJECTS[1], pattern: "sess*", spelling: "Sess*" },
 		]);
 	});
 
@@ -54,7 +49,8 @@ describe("findCaseOnlyMatches", () => {
 
 	it.each([
 		["another pattern selects the project", "Agents*;AgentSessionsCLI"],
-		["the display name is in scope", "Agents*;Sessions"],
+		["the pattern matches only the display-name prefix Sessions", "sess*"],
+		["the pattern matches only the display-name prefix RenamedDisplay", "renamed*"],
 		["nothing differs in case", "Agents.*"],
 		["the scope is unset", undefined],
 	])("reports nothing when %s", (_label, scope) => {
@@ -65,8 +61,11 @@ describe("findCaseOnlyMatches", () => {
 describe("findUnmatchedPatterns", () => {
 	it("lists the patterns that match no project in any case", () => {
 		expect(
-			findUnmatchedPatterns(PROJECTS, "Typo*;Agents.Core;agents*;Agents?Core;Sessions;;Nope"),
-		).toEqual(["Typo*", "Agents?Core", "Nope"]);
+			findUnmatchedPatterns(
+				PROJECTS,
+				"Typo*;Agents.Core;agents*;Agents?Core;Sessions;RenamedDisplay;Renamed*;;Nope",
+			),
+		).toEqual(["Typo*", "Agents?Core", "Sessions", "RenamedDisplay", "Renamed*", "Nope"]);
 	});
 
 	it("lists nothing without a scope", () => {

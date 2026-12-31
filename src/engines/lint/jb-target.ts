@@ -3,12 +3,7 @@ import path from "node:path";
 import { projectRelativePosix } from "../../utils/paths.js";
 import { APP_VERSION } from "../../version.js";
 import type { AnalyzerExecution, AnalyzerRunResult, EngineContext } from "../types.js";
-import {
-	type CsharpProjectInventory,
-	getSolutionIndex,
-	isSolutionTarget,
-	toRelative,
-} from "./csharp-execution.js";
+import { type CsharpProjectInventory, isSolutionTarget, toRelative } from "./csharp-execution.js";
 import { checkSolutionProjectEvidence, parseJbProjectEvidence } from "./csharp-project-evidence.js";
 import type { JbParseOptions, JbSeverity } from "./jb.js";
 import { type JbCacheInputs, type JbCacheSession, openJbCacheSession } from "./jb-cache.js";
@@ -81,7 +76,6 @@ const inspectJbTarget = async (
 	const analyzedProjects: string[] = [];
 	if (failures.length === 0) {
 		if (isSolutionTarget(target)) {
-			const solution = getSolutionIndex(csharpInventory, target);
 			if (includeCsharp) {
 				const coverage = await checkSolutionProjectEvidence(
 					{
@@ -92,11 +86,10 @@ const inspectJbTarget = async (
 						excludePatterns: context.excludePatterns,
 						requireRestoreEvidence: context.config.lint.csharp?.projectEvaluation === true,
 						inScope: (projectPath) =>
-							(
-								solution.byPath.get(projectPath)?.map((project) => project.name) ?? [
-									path.posix.basename(projectPath, path.posix.extname(projectPath)),
-								]
-							).some((name) => projectNameInScope(name, projectScope)),
+							projectNameInScope(
+								path.posix.basename(projectPath, path.posix.extname(projectPath)),
+								projectScope,
+							),
 					},
 					parseJbProjectEvidence(result.stdout ?? ""),
 				);
