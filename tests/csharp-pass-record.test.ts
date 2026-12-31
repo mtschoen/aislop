@@ -460,8 +460,17 @@ describe("C# pass execution record", () => {
 			["Agents*", "", /AgentSessionsCLI\/AgentSessionsCLI\.csproj.*"AgentS\*"/],
 			["Agents.Core*;AgentS*", "Inspecting AgentSessionsCLI.csproj\n", undefined],
 			["Agents.Core*;Sessions", "", /match no project: "Sessions"/],
+			["Agents.Core*;Sess*", "Inspecting AgentSessionsCLI.csproj\n", undefined],
+			["Agents.Core*;*Sess", "Inspecting AgentSessionsCLI.csproj\n", undefined],
+			["Agents.Core*;sess*", "", /AgentSessionsCLI\/AgentSessionsCLI\.csproj.*"Sess\*"/],
+			["Agents.Core*;Sess", "", /match no project: "Sess"/],
+			[
+				"Agents.Core*;Sess*;Nope*",
+				"Inspecting AgentSessionsCLI.csproj\n",
+				/match no project: "Nope\*"/,
+			],
 		])(
-			"records the renamed solution member under %s (issue 357)",
+			"records the renamed solution member under %s (issues 357, 359)",
 			async (jbProjects, extraEvidence, reason) => {
 				createProject(root, "Agents.Core", "Agents.Core.csproj");
 				createProject(root, "AgentSessionsCLI", "AgentSessionsCLI.csproj");

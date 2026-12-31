@@ -1,9 +1,10 @@
 import type { SolutionProject } from "../solution-projects.js";
 
 // jb's --project matches project file basenames without extensions, not solution
-// display names (observed with jb 2026.3.0.2 on Windows). Patterns are separated by
-// ';': '*' makes a pattern case-sensitive, plain names match in any case, '?' is
-// literal, and spaces count. Aislop matches wildcard patterns against the full basename.
+// display names (observed with jb 2026.3.x). Patterns are separated by ';': plain
+// names match the full basename case-insensitively, '*' patterns match any basename
+// fragment case-sensitively, and spaces count. Aislop treats regex metacharacters
+// (including '.' and '?') as literals.
 
 type NamedProject = Pick<SolutionProject, "basename" | "relativePath">;
 
@@ -20,15 +21,14 @@ const splitPatterns = (projectScope: string | undefined): string[] =>
 const escapeRegExpCharacters = (text: string): string =>
 	text.replace(/[.+?^${}()|[\]\\]/g, String.raw`\$&`);
 
-// Each literal part is a capture group.
-const patternToRegExp = (pattern: string, flags: "" | "i"): RegExp =>
-	new RegExp(
-		`^${pattern
-			.split("*")
-			.map((part) => `(${escapeRegExpCharacters(part)})`)
-			.join(".*")}$`,
-		flags,
-	);
+// Each literal part is a capture group; '*' patterns match any basename fragment.
+const patternToRegExp = (pattern: string, flags: "" | "i"): RegExp => {
+	const body = pattern
+		.split("*")
+		.map((part) => `(${escapeRegExpCharacters(part)})`)
+		.join(".*");
+	return new RegExp(pattern.includes("*") ? body : `^${body}$`, flags);
+};
 
 const matchesPattern = (name: string, pattern: string): boolean =>
 	patternToRegExp(pattern, pattern.includes("*") ? "" : "i").test(name);
