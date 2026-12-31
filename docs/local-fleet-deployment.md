@@ -108,3 +108,22 @@ internal network. Bump `version` in `package.json` first; the registry rejects a
 already-published version. Publication still requires explicit task permission.
 Verify installation in a clean temporary environment before reporting a
 published package as working.
+
+## GitHub mirror and pull requests opened there
+
+The Gitea repository is canonical. `mtschoen/aislop` on GitHub is kept in sync
+by a Gitea push mirror with `git push --mirror` semantics, so a branch that
+exists only on GitHub is deleted at the next sync and GitHub closes any pull
+request whose head was that branch, without a comment.
+
+[`mirror-pruned-pr.yml`](../.github/workflows/mirror-pruned-pr.yml) is a
+fork-only GitHub workflow that reacts to the branch deletion and comments on
+the closed pull request: why it closed, that its commits stay fetchable at
+`refs/pull/<number>/head`, and that a pull request opened from a personal fork
+is not pruned. `on: delete` workflows run from the default branch, so the file
+must be on `schoen/main` to take effect.
+
+The workflow only explains the close. Bringing the pull request to Gitea is a
+manual step: fetch `refs/pull/<number>/head`, push it to Gitea under the same
+branch name (which also stops the prune), and open the Gitea pull request with
+a `## Problem` section linking the GitHub one.

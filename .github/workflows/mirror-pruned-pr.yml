@@ -1,0 +1,90 @@
+# Fork-only workflow (not part of upstream scanaislop/aislop).
+#
+# The Gitea push mirror runs with `git push --mirror` semantics, so any branch
+# that exists only on GitHub is pruned on the next sync, and GitHub silently
+# closes the PR whose head branch just disappeared. This workflow reacts to
+# that branch deletion (`on: delete`) rather than `pull_request: closed`,
+# because a `pull_request` event is not reliably queued once the PR's head
+# branch is already gone by the time GitHub would process the closure.
+name: Mirror pruned PR comment
+
+on:
+  delete:
+
+permissions:
+  pull-requests: write
+  contents: read
+
+concurrency:
+  group: mirror-pruned-pr-${{ github.event.ref }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    # Gitea Actions also scans .github/workflows; the server_url guard keeps
+    # this GitHub-only job from ever running on a Gitea runner.
+    if: github.server_url == 'https://github.com' && github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DELETED_REF: ${{ github.event.ref }}
+      REPO_OWNER: ${{ github.repository_owner }}
+    steps:
+      - name: Find and comment on PRs closed by the mirror prune
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          window_seconds=1800
+          now_epoch=$(date -u +%s)
+
+          prs_json=$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --head "$DELETED_REF" \
+            --json number,state,mergedAt,closedAt,headRefName,headRepositoryOwner)
+
+          mapfile -t pr_numbers < <(echo "$prs_json" | jq -r \
+            --arg ref "$DELETED_REF" \
+            --arg owner "$REPO_OWNER" \
+            --argjson now "$now_epoch" \
+            --argjson window "$window_seconds" '
+            .[] | select(
+              .headRefName == $ref
+              and .headRepositoryOwner.login == $owner
+              and .mergedAt == null
+              and (
+                .state == "OPEN"
+                or (.closedAt != null and (($now - (.closedAt | fromdateiso8601)) <= $window))
+              )
+            ) | .number
+          ')
+
+          if [ "${#pr_numbers[@]}" -eq 0 ]; then
+            echo "No eligible PRs found for deleted branch $DELETED_REF"
+            exit 0
+          fi
+
+          comment_file=$(mktemp)
+          trap 'rm -f "$comment_file"' EXIT
+
+          for pr_number in "${pr_numbers[@]}"; do
+            already_commented=$(gh pr view "$pr_number" --repo "$GITHUB_REPOSITORY" --json comments \
+              --jq '[.comments[].body | select(contains("<!-- mirror-pruned-pr -->"))] | length')
+
+            if [ "$already_commented" -gt 0 ]; then
+              echo "PR #$pr_number already has the mirror-prune comment, skipping"
+              continue
+            fi
+
+            cat > "$comment_file" <<EOF
+          <!-- mirror-pruned-pr -->
+          This pull request was closed automatically, not by a person.
+
+          \`$GITHUB_REPOSITORY\` on GitHub is a push mirror of this fork's canonical repository, which lives on a self-hosted Gitea. Every mirror sync runs with \`git push --mirror\` semantics, so any branch that exists only on GitHub is pruned on the next sync. The mirror deleted the branch \`$DELETED_REF\`, and GitHub closed this PR because its head branch was gone.
+
+          Nothing is lost: the commits are still reachable at \`refs/pull/$pr_number/head\` (for example \`git fetch origin refs/pull/$pr_number/head:pr-$pr_number\`). The maintainer re-homes GitHub PRs on the canonical repository by hand, and links back here from the resulting fix.
+
+          To avoid this next time, push the branch to your own fork and open the PR from the fork. Fork branches are not touched by the mirror sync, so the PR stays open until it is reviewed.
+          EOF
+
+            gh pr comment "$pr_number" --repo "$GITHUB_REPOSITORY" --body-file "$comment_file"
+            echo "Commented on PR #$pr_number"
+          done
