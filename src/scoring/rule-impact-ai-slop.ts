@@ -174,6 +174,9 @@ export const AI_SLOP_RULE_SCORE_IMPACTS: Record<string, RuleScoreImpact> = {
 	"ai-slop/csharp-string-concat-in-loop": maintainability(
 		"Repeated string += in a loop is O(n^2) allocation churn; a StringBuilder is the fix.",
 	),
+	"ai-slop/csharp-stringly-dictionary-literal": maintainability(
+		"A string-keyed table of nested or positional values hides its row shape; a typed row class is the fix.",
+	),
 
 	"ai-slop/cpp-not-implemented": standard(
 		"Stubs that throw or assert 'not implemented' usually indicate unfinished behavior.",

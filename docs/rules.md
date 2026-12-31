@@ -322,6 +322,7 @@ The rules that make aislop unique. These catch the patterns AI assistants leave 
 | `ai-slop/csharp-index-loop` | warning | C# index `for` loop over `.Length`/`.Count` that reads more clearly as `foreach` |
 | `ai-slop/csharp-if-ladder` | warning | C# chain of 4+ if/else-if branches comparing one value against constants (a `switch` in disguise) |
 | `ai-slop/csharp-string-concat-in-loop` | warning | C# string built with `+=` inside a loop (O(n^2) reallocation; use a `StringBuilder`) |
+| `ai-slop/csharp-stringly-dictionary-literal` | warning | C# hard-coded lookup table written as a `Dictionary<string, ...>` initializer with string-literal keys and nested or positional values (see the bounds below the table) |
 | `ai-slop/cpp-not-implemented` | warning | C++ stub throws `std::logic_error("not implemented")` or `assert(false && "not implemented")` |
 | `ai-slop/cpp-using-namespace-std-in-header` | warning | `using namespace std;` at header scope leaks into every translation unit that includes the header |
 | `ai-slop/cpp-c-style-cast` | warning | C-style cast in C++ code; prefer `static_cast` / `reinterpret_cast` for explicitness |
@@ -654,6 +655,60 @@ shapes are reported that a compiler would resolve the other way. Suppress them i
   assertion is reported; suppress it in place with a reason.
 - **Go's plain `if` assertions.** `if time.Since(start) > limit { t.Fatal(...) }` is not
   reported, because only the testify-style assertion helpers are listed.
+
+### String-keyed dictionary literals (`ai-slop/csharp-stringly-dictionary-literal`)
+
+Decided on the bundled C# tree-sitter tree. The question is closed: is this a
+`Dictionary`, `SortedDictionary`, `ConcurrentDictionary` or `SortedList` creation
+whose key type is spelled `string` or `String` (optionally `System.`-qualified or
+`?`-suffixed), whose value type is structured, and whose initializer block holds at
+least one entry keyed by a string literal, either `["key"] = value` or
+`{ "key", value }`? A structured value type is one of:
+
+- a dictionary (nested): `Dictionary`, `SortedDictionary`, `ConcurrentDictionary`,
+  `SortedList`, `IDictionary` or `IReadOnlyDictionary`;
+- an array or a tuple written as `(A, B)` (positional);
+- a sequence (positional): `List`, `IList`, `IReadOnlyList`, `IEnumerable`,
+  `ICollection`, `IReadOnlyCollection`, `HashSet` or `ImmutableArray`.
+
+The finding names the literal-key count and which of these the values are. One
+finding per outermost such literal, on the line where the creation starts (the
+declaration line for a target-typed form), so a dictionary literal inside a
+reported one adds nothing. A structured literal inside an unreported one (for
+example `Dictionary<string, object>`) is reported. The fix is a small typed row
+class (named fields, one row per entry), a `TryFind`-style lookup, and named
+constants for names matched in more than one place.
+
+Recognized creation shapes: `new Dictionary<string, V> { ... }` anywhere (field,
+local, `return`, argument), and a target-typed `new() { ... }` or `new(args) { ... }`
+initializing a field, local or property declared as such a dictionary (the `new`
+may be on the next line).
+
+Deliberate non-detections:
+
+- Any other value type: `string`, `int`, an enum, a class or record, `object`, a
+  delegate, and so on. A flat map such as environment variables or command-line verb
+  to enum has no row to type, so the fix does not apply.
+- A nullable value type (`int[]?`, `List<int>?`, `(int, int)?`), and a sequence or
+  dictionary type outside the lists above (`Queue<T>`, `Tuple<...>`,
+  `ValueTuple<...>`, a user-defined collection, a
+  using-alias).
+- An empty dictionary, with or without constructor arguments, or an empty `{ }`
+  initializer: it is filled at runtime, not a hard-coded table.
+- Keys that are not string literals: constants, `nameof(...)`, variables,
+  concatenations and interpolated strings. A literal inside a value is not a key.
+  Mixed literal and non-literal keys count only the literal ones.
+- Non-string key types (enum, `int`, `char`, `Type`, ...).
+- A using-alias for the dictionary type or for `string`, a user-defined subclass,
+  `IDictionary` / `IReadOnlyDictionary` declarations, and a target-typed `new()` in
+  an assignment, argument or `return` (the type there needs name resolution).
+- Dictionary initializers built with `ImmutableDictionary.CreateRange`, collection
+  expressions or `Add` calls: only initializer blocks are read.
+- Paths that `isNonProductionPath` marks (`fixtures/`, `examples/`, `scripts/`,
+  `docs/`, ...). A `Tests/` or `*Tests.cs` file is scanned like production code;
+  suppress a deliberate test table with
+  `// aislop-ignore-next-line ai-slop/csharp-stringly-dictionary-literal -- reason`.
+- When the bundled C# grammar is unavailable the rule reports nothing.
 
 ### Non-ASCII punctuation (`ai-slop/em-dash`, `ai-slop/smart-punctuation`)
 

@@ -20,6 +20,7 @@ import {
 	pushFinding,
 	scanLineMatches,
 } from "./csharp-shared.js";
+import { flagStringlyDictionaryLiterals } from "./csharp-stringly-dictionary.js";
 import { isNonProductionPath } from "./non-production-paths.js";
 
 const CSHARP_EXTENSIONS = new Set([".cs"]);
@@ -380,6 +381,9 @@ export const detectCSharpPatterns = async (context: EngineContext): Promise<Diag
 		flagIndexLoop(source.code, relPath, diagnostics);
 		flagIfLadder(source.code, relPath, diagnostics);
 		flagStringConcatInLoop(source, relPath, diagnostics);
+		if (!isNonProductionPath(relPath)) {
+			await flagStringlyDictionaryLiterals(content, relPath, diagnostics);
+		}
 	}
 
 	return diagnostics;
