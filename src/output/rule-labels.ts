@@ -69,6 +69,8 @@ const RULE_LABELS: Record<string, string> = {
 	"ai-slop/csharp-index-loop": "Index for-loop better as foreach",
 	"ai-slop/csharp-if-ladder": "if/else-if ladder better as switch",
 	"ai-slop/csharp-string-concat-in-loop": "String += in a loop (use StringBuilder)",
+	"ai-slop/csharp-stringly-dictionary-literal":
+		"String-keyed dictionary literal used as a lookup table",
 	"ai-slop/cpp-not-implemented": "C++ stub throws/asserts not-implemented",
 	"ai-slop/cpp-using-namespace-std-in-header": "using namespace std in a header",
 	"ai-slop/cpp-c-style-cast": "C-style cast in C++ code",
