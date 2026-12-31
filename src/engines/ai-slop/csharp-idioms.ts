@@ -110,7 +110,7 @@ export const flagLinqCount = (
 // Index `for` loop walking `.Length`/`.Count` with the same counter throughout -
 // the canonical shape that reads more clearly as `foreach`.
 const INDEX_FOR_RE =
-	/\bfor\s*\(\s*(?:int|long|uint|nint|var)\s+(\w+)\s*=\s*0\s*;\s*\1\s*<\s*[A-Za-z_][\w.]*\.(?:Length|Count)\b[^;]*;\s*\1\s*(?:\+\+|\+=\s*1)/;
+	/\bfor\s*\(\s*(?:int|long|uint|nint|var)\s+(\w+)\s*=\s*0\s*;\s*\1\s*<\s*([A-Za-z_][\w.]*)\.(?:Length|Count)\b[^;]*;\s*\1\s*(?:\+\+|\+=\s*1)/;
 
 // Body of the `for` loop starting on `forLineIndex`, whether a `{ }` block or a single
 // braceless statement. The header's own parentheses (e.g. a `.Count()` call) are matched
@@ -137,19 +137,25 @@ const extractLoopBody = (lines: readonly string[], forLineIndex: number): string
 	return semicolon === -1 ? content.slice(i) : content.slice(i, semicolon + 1);
 };
 
-// True when the loop counter is only ever a `collection[index]` subscript - the shape a
-// `foreach` expresses more clearly. If the index is used for anything else (a nested
-// `j = i + 1` look-ahead, arithmetic, logging, an argument), `foreach` cannot express it,
-// so the loop is left alone. Mirrors the rule's own "if the index itself is used, ignore
-// this" guidance, which the line-only match could not honor.
+// True when the loop counter is only ever a `collection[index]` subscript on the SAME collection
+// expression as the loop bound (`keys` in `keys.Length`) - the shape a `foreach` expresses more
+// clearly. If the index is used for anything else (a nested `j = i + 1` look-ahead, arithmetic,
+// logging, an argument) or also subscripts a different receiver (`values[i]` in a parallel-array
+// loop), `foreach` cannot express it, so the loop is left alone. Mirrors the rule's own "if the
+// index itself is used, ignore this" guidance, which the line-only match could not honor.
 const indexUsedOnlyForElementAccess = (
 	lines: readonly string[],
 	forLineIndex: number,
 	indexName: string,
+	collection: string,
 ): boolean => {
 	const body = extractLoopBody(lines, forLineIndex);
 	if (body === null) return true;
-	const withoutSubscripts = body.replace(new RegExp(`\\[\\s*${indexName}\\s*\\]`, "g"), "");
+	const escaped = collection.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const withoutSubscripts = body.replace(
+		new RegExp(`(?<![\\w.])${escaped}\\s*\\[\\s*${indexName}\\s*\\]`, "g"),
+		"",
+	);
 	return !new RegExp(`\\b${indexName}\\b`).test(withoutSubscripts);
 };
 
@@ -166,7 +172,7 @@ export const flagIndexLoop = (
 		"ai-slop/csharp-index-loop",
 		"Index `for` loop over `.Length`/`.Count` is usually clearer as `foreach`.",
 		"Use `foreach (var item in collection)` when you don't need the index. If the index itself is used, ignore this.",
-		(match, i) => indexUsedOnlyForElementAccess(lines, i, match[1]),
+		(match, i) => indexUsedOnlyForElementAccess(lines, i, match[1], match[2]),
 	);
 };
 

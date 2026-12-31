@@ -163,6 +163,62 @@ describe("csharp-patterns: sync-over-async", () => {
 		const diags = await detectCSharpPatterns(ctx(root));
 		expect(diags.some((d) => d.rule === "ai-slop/csharp-sync-over-async")).toBe(false);
 	});
+
+	it("does NOT flag a nested enum compare (UnityWebRequest.Result.Success)", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { if (request.result != UnityWebRequest.Result.Success) Fail(); } }');
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-sync-over-async")).toBe(false);
+	});
+
+	it("does NOT flag Foo.Result.Bar (PascalCase type before, member access after)", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { var x = Foo.Result.Bar; } }');
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-sync-over-async")).toBe(false);
+	});
+
+	it("flags task.Result", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { var x = task.Result; } }');
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-sync-over-async")).toBe(true);
+	});
+
+	it("flags _task.Result.Value", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { var x = _task.Result.Value; } }');
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-sync-over-async")).toBe(true);
+	});
+
+	it("flags this.task.Result", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { var x = this.task.Result; } }');
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-sync-over-async")).toBe(true);
+	});
+
+	it("flags GetDataAsync().Result.Value", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { var x = GetDataAsync().Result.Value; } }');
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-sync-over-async")).toBe(true);
+	});
+
+	it("residual false positive: bare nested type use Foo.Result is still flagged", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { var x = Foo.Result; } }');
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-sync-over-async")).toBe(true);
+	});
+
+	it("residual false negative: PascalCase task property MyTask.Result.Value is not flagged", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { var x = MyTask.Result.Value; } }');
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-sync-over-async")).toBe(false);
+	});
 });
 
 describe("csharp-patterns: suppressed-warning", () => {
@@ -536,6 +592,27 @@ describe("csharp-patterns: index loop vs foreach", () => {
 			"A.cs",
 			"class A { void M() { for (int i = 0; i < arr.Length; i++) { Log(i); Use(arr[i]); } } }",
 		);
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-index-loop")).toBe(false);
+	});
+
+	it("does NOT flag a parallel-array loop (keys[i], values[i])", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { for (var i = 0; i < keys.Length; i++) Set(keys[i], values[i]); } }');
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-index-loop")).toBe(false);
+	});
+
+	it("flags a single-collection loop with a member receiver (this.items[i])", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { for (var i = 0; i < this.items.Count; i++) Use(this.items[i]); } }');
+		const diags = await detectCSharpPatterns(ctx(root));
+		expect(diags.some((d) => d.rule === "ai-slop/csharp-index-loop")).toBe(true);
+	});
+
+	it("does NOT flag when the loop bound is one collection but the subscript is another", async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "aislop-csp-"));
+		write(root, "A.cs", 'class A { void M() { for (int i = 0; i < a.Length; i++) { Use(b[i]); } } }');
 		const diags = await detectCSharpPatterns(ctx(root));
 		expect(diags.some((d) => d.rule === "ai-slop/csharp-index-loop")).toBe(false);
 	});

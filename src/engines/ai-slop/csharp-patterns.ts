@@ -31,8 +31,13 @@ const ASYNC_VOID_RE = /\basync\s+void\s+(\w+)\s*\(/;
 const EVENT_HANDLER_NAME_RE = /^(?:On[A-Z]|.*Handler$|.*_\w+$)/;
 const EVENT_ARGS_RE = /\bEventArgs\b/;
 
+// `.Result` is skipped only when a PascalCase identifier precedes it AND a member access follows
+// it (`UnityWebRequest.Result.Success`, `Foo.Result.Bar`): that shape is a nested type/enum, not
+// `Task.Result`. Regex-only, so residual cases: a PascalCase property holding a task and then
+// dereferenced (`MyTask.Result.Value`) is a false negative; a nested type's bare use
+// (`var r = Foo.Result;`) is a false positive.
 const SYNC_OVER_ASYNC_RE =
-	/\.(?:Result\b|Wait\s*\(\s*\)|GetAwaiter\s*\(\s*\)\s*\.\s*GetResult\s*\(\s*\))/;
+	/(?:(?<!\b[A-Z]\w*)\.Result\b|(?<=\b[A-Z]\w*)\.Result\b(?!\s*\.\s*[A-Za-z_])|\.(?:Wait\s*\(\s*\)|GetAwaiter\s*\(\s*\)\s*\.\s*GetResult\s*\(\s*\)))/;
 
 const SYNC_INTENT_LOOKBACK = 2;
 
