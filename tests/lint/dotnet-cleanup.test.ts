@@ -43,7 +43,11 @@ describe("runDotnetLint report cleanup", () => {
 			config: {
 				quality: DEFAULT_CONFIG.quality,
 				security: DEFAULT_CONFIG.security,
-				lint: DEFAULT_CONFIG.lint,
+				// Code style off: this test is about report cleanup, not SDK discovery.
+				lint: {
+					...DEFAULT_CONFIG.lint,
+					csharp: { ...DEFAULT_CONFIG.lint.csharp, codeStyle: false },
+				},
 			},
 		};
 

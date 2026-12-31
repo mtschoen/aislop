@@ -40,10 +40,14 @@ const asSeverity = (raw: string | null): JbSeverity =>
 // Regex parse (no XML dependency, matching dotnet.ts). Builds a TypeId->Severity
 // map from <IssueType> tags, then maps each <Issue> tag to a Diagnostic.
 // Per-language floors and exclude sets are applied by the "Cpp" prefix test.
+// jb writes File relative to the inspected solution's directory. That equals the
+// scan root for a discovered root .sln, but not for lint.csharp.solution, so the
+// caller passes the solution's directory as reportDirectory.
 export const parseJbXml = (
 	xml: string,
 	rootDirectory: string,
 	options: JbParseOptions,
+	reportDirectory: string = rootDirectory,
 ): Diagnostic[] => {
 	try {
 		const severityByType = new Map<string, JbSeverity>();
@@ -73,7 +77,11 @@ export const parseJbXml = (
 			// jb reports File with backslash separators regardless of host OS, and on
 			// Linux path.sep never matches them, so normalize before relativizing to
 			// keep diagnostic paths forward-slashed on every OS.
-			const relative = projectRelativePosix(rootDirectory, file.replace(/\\/g, "/"));
+			const forwardSlashed = file.replace(/\\/g, "/");
+			const absolute = path.isAbsolute(forwardSlashed)
+				? forwardSlashed
+				: path.resolve(reportDirectory, forwardSlashed);
+			const relative = projectRelativePosix(rootDirectory, absolute);
 			const lineRaw = attribute(tag, "Line");
 			result.push({
 				filePath: relative,
@@ -101,6 +109,9 @@ interface CsharpLintConfig {
 	jbSeverityFloor: JbSeverity;
 	jbExcludeTypes: string[];
 	jbProjects?: string;
+	solution?: string;
+	codeStyle: boolean;
+	codeStyleSeverityFloor: "error" | "warning" | "info";
 }
 
 const CSHARP_LINT_DEFAULTS: CsharpLintConfig = {
@@ -109,6 +120,8 @@ const CSHARP_LINT_DEFAULTS: CsharpLintConfig = {
 	roslynator: true,
 	jbSeverityFloor: "WARNING",
 	jbExcludeTypes: ["InconsistentNaming"],
+	codeStyle: true,
+	codeStyleSeverityFloor: "warning",
 };
 
 export const resolveCsharpLintConfig = (context: EngineContext): CsharpLintConfig => {
@@ -121,6 +134,9 @@ export const resolveCsharpLintConfig = (context: EngineContext): CsharpLintConfi
 		jbSeverityFloor: raw.jbSeverityFloor,
 		jbExcludeTypes: raw.jbExcludeTypes,
 		jbProjects: raw.jbProjects,
+		solution: raw.solution,
+		codeStyle: raw.codeStyle ?? true,
+		codeStyleSeverityFloor: raw.codeStyleSeverityFloor ?? "warning",
 	};
 };
 
@@ -172,7 +188,8 @@ const analyzeJbTarget = async (
 			return [];
 		}
 		if (!reportLooksComplete(xml)) return [];
-		return parseJbXml(xml, context.rootDirectory, parseOptions);
+		const reportDirectory = /\.slnx?$/.test(target) ? path.dirname(target) : context.rootDirectory;
+		return parseJbXml(xml, context.rootDirectory, parseOptions, reportDirectory);
 	} catch {
 		return [];
 	} finally {

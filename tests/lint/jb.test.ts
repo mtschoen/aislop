@@ -42,6 +42,17 @@ describe("parseJbXml", () => {
 		expect(redundant?.fixable).toBe(false);
 	});
 
+	it("resolves File against the solution directory when it is not the scan root", () => {
+		const xml = [
+			'<Report><IssueTypes><IssueType Id="InvalidXmlDocComment" Severity="WARNING" /></IssueTypes>',
+			'<Issues><Project Name="Pkg.Editor">',
+			'<Issue TypeId="InvalidXmlDocComment" File="..\\..\\repo\\Packages\\pkg\\Editor\\Find.cs" Line="16" Message="Parameter has no matching param tag" />',
+			"</Project></Issues></Report>",
+		].join("");
+		const diags = parseJbXml(xml, "/work/repo", opts(), "/work/hosts/Host");
+		expect(diags.map((d) => [d.filePath, d.line])).toEqual([["Packages/pkg/Editor/Find.cs", 16]]);
+	});
+
 	it("normalizes backslash file paths to forward slashes", () => {
 		const diags = parseJbXml(fixture(), "/repo", opts());
 		expect(diags[0].filePath).toBe("src/App/Service.cs");
@@ -161,6 +172,8 @@ describe("resolveCsharpLintConfig", () => {
 			roslynator: true,
 			jbSeverityFloor: "WARNING",
 			jbExcludeTypes: ["InconsistentNaming"],
+			codeStyle: true,
+			codeStyleSeverityFloor: "warning",
 		});
 	});
 });

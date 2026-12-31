@@ -95,7 +95,9 @@
 					"jbSeverityFloor": "WARNING",
 					"jbExcludeTypes": [
 						"InconsistentNaming"
-					]
+					],
+					"codeStyle": true,
+					"codeStyleSeverityFloor": "warning"
 				},
 				"cpp": {
 					"cppcheck": true,
@@ -131,7 +133,9 @@
 						"jbSeverityFloor": "WARNING",
 						"jbExcludeTypes": [
 							"InconsistentNaming"
-						]
+						],
+						"codeStyle": true,
+						"codeStyleSeverityFloor": "warning"
 					},
 					"type": "object",
 					"properties": {
@@ -168,6 +172,22 @@
 						},
 						"jbProjects": {
 							"type": "string"
+						},
+						"solution": {
+							"type": "string"
+						},
+						"codeStyle": {
+							"default": true,
+							"type": "boolean"
+						},
+						"codeStyleSeverityFloor": {
+							"default": "warning",
+							"type": "string",
+							"enum": [
+								"error",
+								"warning",
+								"info"
+							]
 						}
 					}
 				},

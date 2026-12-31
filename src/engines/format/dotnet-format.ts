@@ -5,7 +5,11 @@ import { normalizeExcludePatterns } from "../../utils/exclude.js";
 import { expandBraceLists } from "../../utils/globs.js";
 import { toPosix } from "../../utils/paths.js";
 import { runSubprocess } from "../../utils/subprocess.js";
-import { findDotnetTargets } from "../dotnet-targets.js";
+import {
+	findDiscoveredDotnetTargets,
+	findDotnetTargets,
+	keepRepoOwnedDiagnostics,
+} from "../dotnet-targets.js";
 import type { Diagnostic, EngineContext } from "../types.js";
 
 // `dotnet format whitespace --verify-no-changes --report <file>` writes a JSON
@@ -173,7 +177,7 @@ export const runDotnetFormat = async (context: EngineContext): Promise<Diagnosti
 			diagnostics.push(diagnostic);
 		}
 	}
-	return diagnostics;
+	return keepRepoOwnedDiagnostics(diagnostics, context.rootDirectory);
 };
 
 // Unlike the check pass, this one rewrites files, so it takes the exclude list
@@ -192,7 +196,7 @@ export const fixDotnetFormat = async (
 			`dotnet format cannot be scoped to the configured exclude patterns: ${scope.unsupportedPatterns.join(", ")}`,
 		);
 	}
-	const { targets } = findDotnetTargets(context);
+	const { targets } = findDiscoveredDotnetTargets(context);
 	for (const target of targets) {
 		const result = await runSubprocess(
 			"dotnet",

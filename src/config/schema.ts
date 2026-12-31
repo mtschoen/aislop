@@ -68,6 +68,15 @@ const CsharpLintSchema = z.object({
 	jbSeverityFloor: z.enum(["ERROR", "WARNING", "SUGGESTION", "HINT"]).default("WARNING"),
 	jbExcludeTypes: z.array(z.string()).default(() => ["InconsistentNaming"]),
 	jbProjects: z.string().optional(),
+	/**
+	 * Solution to analyze instead of the one discovered at the scan root. Used as
+	 * given: a generated solution (Unity, CMake) is gitignored, sits below the
+	 * root and has no restore evidence, so discovery would otherwise skip it.
+	 */
+	solution: z.string().optional(),
+	/** Load the .NET SDK code-style analyzers so .editorconfig IDE rules report. */
+	codeStyle: z.boolean().default(true),
+	codeStyleSeverityFloor: z.enum(["error", "warning", "info"]).default("warning"),
 });
 
 const CppLintSchema = z.object({
@@ -97,6 +106,8 @@ const LintConfigSchema = z.object({
 		roslynator: true,
 		jbSeverityFloor: "WARNING" as const,
 		jbExcludeTypes: ["InconsistentNaming"],
+		codeStyle: true,
+		codeStyleSeverityFloor: "warning" as const,
 	})),
 	cpp: CppLintSchema.default(() => ({
 		cppcheck: true,
@@ -205,6 +216,8 @@ const AislopConfigSchema = z.object({
 			roslynator: true,
 			jbSeverityFloor: "WARNING" as const,
 			jbExcludeTypes: ["InconsistentNaming"],
+			codeStyle: true,
+			codeStyleSeverityFloor: "warning" as const,
 		},
 		cpp: {
 			cppcheck: true,

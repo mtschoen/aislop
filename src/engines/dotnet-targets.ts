@@ -67,6 +67,8 @@ export interface DotnetTargetSelection {
 	coldProjects: string[];
 	/** Restored projects dropped by MAXIMUM_PROJECT_TARGETS. */
 	overCapProjects: string[];
+	/** Absolute path of a lint.csharp.solution entry that does not exist. */
+	missingSolution?: string;
 }
 
 const emptySelection = (): DotnetTargetSelection => ({
@@ -140,15 +142,38 @@ const findSolutionOrProjects = (
 	return selectRestoredProjects(visibleProjects, root);
 };
 
+type TargetContext = Pick<EngineContext, "rootDirectory" | "excludePatterns" | "config">;
+
+// A solution named in lint.csharp.solution is analyzed as given, ahead of
+// discovery. Generated solutions (Unity, CMake) are gitignored, often sit below
+// the scan root and carry no restore evidence, so the discovery rules would drop
+// them; naming one is the opt-in. A named solution that is missing is reported
+// rather than silently replaced by discovery.
+const configuredSolutionSelection = (context: TargetContext): DotnetTargetSelection | null => {
+	const configured = context.config.lint.csharp?.solution;
+	if (!configured) return null;
+	const solution = path.resolve(context.rootDirectory, configured);
+	return fs.existsSync(solution)
+		? { ...emptySelection(), targets: [solution] }
+		: { ...emptySelection(), missingSolution: solution };
+};
+
 // Targets for the Roslynator lint pass. Prefer a classic .sln: roslynator loads
 // it natively in a single pass with full project-reference context. Otherwise fall
 // back to the restored .csproj files in the tree: a lone .slnx is not a reliable
 // roslynator target (MSBuild's solution parser fails to load .slnx on some SDKs,
 // notably .NET 10), and projects routinely live in subdirectories rather than at
 // the root.
-export const findDotnetTargets = (
+// Discovery only, for passes that rewrite files: a configured solution can reach
+// code outside the scan root (a host project's scripts, a package cache), which
+// `aislop fix` must never reformat.
+export const findDiscoveredDotnetTargets = (
 	context: Pick<EngineContext, "rootDirectory" | "excludePatterns">,
 ): DotnetTargetSelection =>
+	findSolutionOrProjects(context.rootDirectory, [".sln"], context.excludePatterns);
+
+export const findDotnetTargets = (context: TargetContext): DotnetTargetSelection =>
+	configuredSolutionSelection(context) ??
 	findSolutionOrProjects(context.rootDirectory, [".sln"], context.excludePatterns);
 
 // Targets for the jb (ReSharper CLT) lint pass. Unlike roslynator, jb inspectcode
@@ -157,10 +182,24 @@ export const findDotnetTargets = (
 // at a time loses cross-project symbol resolution and floods CSharpErrors
 // ("Cannot resolve symbol", "has no constructors defined"). Fall back to the
 // restored .csproj files only when no solution file exists.
-export const findJbTargets = (
-	context: Pick<EngineContext, "rootDirectory" | "excludePatterns">,
-): DotnetTargetSelection =>
+export const findJbTargets = (context: TargetContext): DotnetTargetSelection =>
+	configuredSolutionSelection(context) ??
 	findSolutionOrProjects(context.rootDirectory, [".sln", ".slnx"], context.excludePatterns);
+
+// The fix lives in the config entry (or in regenerating the solution), so the
+// notice points at the config file rather than at a path that does not exist.
+const missingSolutionNotice = (solution: string): Diagnostic => ({
+	filePath: ".aislop/config.yaml",
+	engine: "lint",
+	rule: "dotnet/solution-missing",
+	severity: "warning",
+	message: `lint.csharp.solution names ${toPosix(solution)}, which does not exist; build-backed C# lint did not run`,
+	help: "Generate the solution (for Unity, open the project with an External Script Editor set, which writes <Project>.sln) or fix the path in lint.csharp.solution.",
+	line: 0,
+	column: 0,
+	category: "C# Lint",
+	fixable: false,
+});
 
 // One advisory notice per lint pass - never one per project - telling the user
 // which build-backed C# work was skipped and how to include it. Mirrors
@@ -170,6 +209,7 @@ export const projectsSkippedNotice = (
 	selection: DotnetTargetSelection,
 	rootDirectory: string,
 ): Diagnostic[] => {
+	if (selection.missingSolution) return [missingSolutionNotice(selection.missingSolution)];
 	const skipped = [...selection.coldProjects, ...selection.overCapProjects];
 	if (skipped.length === 0) return [];
 	const reasons: string[] = [];
@@ -197,4 +237,25 @@ export const projectsSkippedNotice = (
 			fixable: false,
 		},
 	];
+};
+
+// Solution-wide tools report on every file the solution compiles. A generated
+// solution (Unity) also compiles the host project's own scripts, which may live
+// outside the scan root, and package sources under gitignored caches; neither is
+// this repository's code. Notices (line 0) always survive.
+export const keepRepoOwnedDiagnostics = (
+	diagnostics: Diagnostic[],
+	rootDirectory: string,
+): Diagnostic[] => {
+	const findings = diagnostics.filter((d) => d.line > 0);
+	const insideRoot = findings.filter(
+		(d) => !d.filePath.startsWith("../") && !path.isAbsolute(d.filePath),
+	);
+	const kept = new Set(
+		dropGitIgnoredPaths(
+			rootDirectory,
+			insideRoot.map((d) => path.join(rootDirectory, d.filePath)),
+		),
+	);
+	return diagnostics.filter((d) => d.line === 0 || kept.has(path.join(rootDirectory, d.filePath)));
 };

@@ -1,4 +1,5 @@
 import { findCompileCommandsDir } from "../cpp-targets.js";
+import { keepRepoOwnedDiagnostics } from "../dotnet-targets.js";
 import { findMissingTools, type ToolRequirement, withMissingTools } from "../missing-tools.js";
 import type { Diagnostic, Engine, EngineContext, EngineResult } from "../types.js";
 import { runClangTidy } from "./clang-tidy.js";
@@ -185,7 +186,11 @@ export const lintEngine: Engine = {
 			if (wantJbCsharp)
 				csharpPasses.push(jbPromise.then((d) => d.filter((x) => x.category === "C# Lint")));
 			if (csharpPasses.length > 0)
-				promises.push(Promise.all(csharpPasses).then((p) => dedupeCsharpDiagnostics(p.flat())));
+				promises.push(
+					Promise.all(csharpPasses).then((p) =>
+						dedupeCsharpDiagnostics(keepRepoOwnedDiagnostics(p.flat(), context.rootDirectory)),
+					),
+				);
 		}
 
 		// No linter matched the detected languages/installed tools. Report this as

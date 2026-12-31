@@ -86,6 +86,9 @@ export interface EngineConfig {
 			jbSeverityFloor: "ERROR" | "WARNING" | "SUGGESTION" | "HINT";
 			jbExcludeTypes: string[];
 			jbProjects?: string;
+			solution?: string;
+			codeStyle?: boolean;
+			codeStyleSeverityFloor?: "error" | "warning" | "info";
 		};
 		cpp?: {
 			cppcheck: boolean;

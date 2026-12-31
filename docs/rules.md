@@ -74,6 +74,9 @@ Shells out to the [`roslynator`](https://github.com/dotnet/roslynator) CLI and r
 | `dotnet/CS0219` / `CS0162` | Unused variable / unreachable code (compiler diagnostics) |
 | `dotnet/IDISP001` | An `IDisposable` is created but never disposed (resource leak; from IDisposableAnalyzers) |
 | `dotnet/projects-skipped` | Advisory notice: projects without restore evidence (or beyond the 32-project cap) were not analyzed by the build-backed passes |
+| `dotnet/IDE*` | `.editorconfig` code-style rules (for example `IDE0007` use `var`, `IDE1006` naming) at or above `codeStyleSeverityFloor`, at the severity `.editorconfig` assigns |
+| `dotnet/solution-missing` | `lint.csharp.solution` names a file that does not exist; build-backed lint did not run |
+| `dotnet/codestyle-unavailable` | Advisory notice: `codeStyle` is on but the active .NET SDK's code-style analyzers could not be found |
 
 **Install:**
 
@@ -81,7 +84,7 @@ Shells out to the [`roslynator`](https://github.com/dotnet/roslynator) CLI and r
 dotnet tool install -g roslynator.dotnet.cli
 ```
 
-aislop bundles the AsyncFixer, Meziantou.Analyzer, and IDisposableAnalyzers assemblies so these rules fire even on projects that don't reference them. Where Roslynator reports an accurate async finding, the approximate Phase-1 regex rule (`ai-slop/csharp-async-void` / `ai-slop/csharp-sync-over-async`) at the same line is suppressed so you never see both.
+aislop bundles the AsyncFixer, Meziantou.Analyzer, and IDisposableAnalyzers assemblies so these rules fire even on projects that don't reference them. With `codeStyle` on (the default), it also loads the code-style analyzers of the .NET SDK that `dotnet` resolves from the scan root (`Sdks/Microsoft.NET.Sdk/codestyle/cs`), so `.editorconfig` rules report even for projects whose build does not set `EnforceCodeStyleInBuild`. To make an `.editorconfig` rule block an agent's edit, give it `:warning` (or lower the floor to `codeStyleSeverityFloor: info`). Where Roslynator reports an accurate async finding, the approximate Phase-1 regex rule (`ai-slop/csharp-async-void` / `ai-slop/csharp-sync-over-async`) at the same line is suppressed so you never see both.
 
 #### De-duplication
 
@@ -100,6 +103,9 @@ lint:
     jbSeverityFloor: WARNING              # ERROR | WARNING | SUGGESTION | HINT
     jbExcludeTypes: [InconsistentNaming]  # CLI-unreliable; bound to machine-global config
     # jbProjects: "MyApp*"               # optional --project glob to scope big solutions
+    # solution: Projects/Host/Host.sln   # analyze this solution instead of discovering one
+    codeStyle: true                       # load the SDK's .editorconfig code-style analyzers
+    codeStyleSeverityFloor: warning       # error | warning | info
 ```
 
 | Field | Default | Description |
@@ -110,6 +116,9 @@ lint:
 | `jbSeverityFloor` | `WARNING` | Drop jb findings below this severity |
 | `jbExcludeTypes` | `["InconsistentNaming"]` | Inspection type IDs to exclude from jb results |
 | `jbProjects` | (unset) | Optional `--project` glob passed to jb inspectcode to scope analysis in large solutions |
+| `solution` | (unset) | Solution for both passes to analyze, relative to the scan root. Used as given: a generated solution (a Unity project's `<Project>.sln`, a CMake build tree) is gitignored, often sits below the root and has no restore evidence, so discovery would skip it. Findings in files outside the scan root or under gitignored paths (a host project's own scripts, a package cache) are dropped. `aislop fix` never reformats through a named solution. |
+| `codeStyle` | `true` | Load the active .NET SDK's code-style analyzers into the roslynator pass |
+| `codeStyleSeverityFloor` | `warning` | Lowest `.editorconfig` severity reported for `IDE*` rules (`suggestion` maps to `info`) |
 
 ### C/C++ linting: cppcheck, clang-tidy, and (optional) jb inspectcode
 
